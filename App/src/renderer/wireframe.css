@@ -1,0 +1,83 @@
+/*
+ * ワイヤーフレームの部品のスタイル。Shadow DOM の中で使う。
+ * PNG 出力でも同じ内容を使うため、外側のスタイルや rem に依存させない。
+ */
+.wf-screen {
+  all: initial;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: #fff;
+  color: #222;
+  font-family: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.wf-screen * {
+  box-sizing: border-box;
+}
+
+/* 部品のサイズを受け持つ外枠。中の部品を外枠いっぱいに広げる */
+.wf-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.wf-row,
+.wf-column,
+.wf-box-body {
+  display: flex;
+}
+
+.wf-row {
+  flex-direction: row;
+}
+
+.wf-column,
+.wf-box,
+.wf-box-body {
+  flex-direction: column;
+}
+
+.wf-box {
+  display: flex;
+  border: 1px solid #888;
+}
+
+.wf-box-title {
+  padding: 4px 8px;
+  border-bottom: 1px solid #888;
+  background: #eee;
+  font-weight: bold;
+}
+
+.wf-box-body {
+  flex: 1 0 auto;
+}
+
+.wf-heading {
+  font-weight: bold;
+  line-height: 1.3;
+}
+
+.wf-heading-1 {
+  font-size: 24px;
+}
+
+.wf-heading-2 {
+  font-size: 20px;
+}
+
+.wf-heading-3 {
+  font-size: 16px;
+}
+
+.wf-link {
+  text-decoration: underline;
+}
+
+.wf-divider {
+  background: #888;
+}

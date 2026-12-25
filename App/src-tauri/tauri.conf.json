@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "codebasedwireframecreatetool",
-        "width": 800,
-        "height": 600
+        "title": "コードベースワイヤーフレーム作成ツール",
+        "width": 1280,
+        "height": 800
       }
     ],
     "security": {
