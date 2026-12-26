@@ -33,7 +33,7 @@ export function encodeText(text: string, { eol, bom }: TextFormat): Uint8Array<A
 }
 
 /** 画面かプロジェクトの名前から、ファイル名に使えない文字を除いて名前を作る */
-export function suggestFileName(title: string, extension: "wfdata" | "wfproj" | "png"): string {
+export function suggestFileName(title: string, extension: "wfdata" | "wfproj" | "png" | "zip"): string {
   const base = title
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
     .trim()

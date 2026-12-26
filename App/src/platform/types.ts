@@ -19,6 +19,7 @@ const wireframeType = (extensions: readonly string[]): FileType => ({
 /** 保存先の選択画面で選べる種類。画面とプロジェクトなどを取り違えないよう、1つに絞る */
 export function saveType(name: string): FileType {
   if (/\.png$/i.test(name)) return { description: "PNG 画像", mime: "image/png", extensions: [".png"] };
+  if (/\.zip$/i.test(name)) return { description: "ZIP ファイル", mime: "application/zip", extensions: [".zip"] };
   return wireframeType([/\.wfproj$/i.test(name) ? ".wfproj" : ".wfdata"]);
 }
 export const openType = wireframeType;
@@ -32,6 +33,11 @@ export interface FileTarget {
   ref: FileRef | null;
 }
 
+export type FileContent = Uint8Array<ArrayBuffer> | (() => Promise<Uint8Array<ArrayBuffer>>);
+
+export const toBytes = async (content: FileContent) =>
+  typeof content === "function" ? content() : content;
+
 export interface FilePlatform {
   /** 開いたファイルに上書きできるか。できなければ保存はダウンロードになる */
   canOverwrite: boolean;
@@ -41,6 +47,6 @@ export interface FilePlatform {
   read(ref: FileRef): Promise<Uint8Array | null>;
   /** 選択済みのファイルに上書きする */
   write(ref: FileRef, bytes: Uint8Array<ArrayBuffer>): Promise<void>;
-  /** 保存先を選んで書く。取り消されたら null */
-  saveAs(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<FileTarget | null>;
+  /** 保存先を選んで書く。取り消されたら null。用意に時間がかかる内容は、選んだ後に作る関数で渡す */
+  saveAs(name: string, content: FileContent): Promise<FileTarget | null>;
 }

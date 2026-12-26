@@ -1,4 +1,4 @@
-import { openType, saveType } from "./types";
+import { openType, saveType, toBytes } from "./types";
 import type { FilePlatform, FileRef, FileType } from "./types";
 
 // TypeScript の標準の型に含まれない、Chrome・Edge 系のファイル操作
@@ -63,12 +63,13 @@ export const overwritePlatform: FilePlatform = {
     }
   },
   write: (ref, bytes) => writeHandle(ref as FileSystemFileHandle, bytes),
-  async saveAs(name, bytes) {
+  async saveAs(name, content) {
+    // 選択画面は操作の直後にしか開けないため、内容を作る前に開く
     const handle = await orNull(
       window.showSaveFilePicker!({ ...picker(saveType(name)), suggestedName: name }),
     );
     if (!handle) return null;
-    await writeHandle(handle, bytes);
+    await writeHandle(handle, await toBytes(content));
     return { name: handle.name, ref: handle };
   },
 };
@@ -92,7 +93,8 @@ export const downloadPlatform: FilePlatform = {
   write: async () => {
     throw new Error("この環境では上書き保存できません");
   },
-  async saveAs(name, bytes) {
+  async saveAs(name, content) {
+    const bytes = await toBytes(content);
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
     const link = document.createElement("a");
     link.href = url;

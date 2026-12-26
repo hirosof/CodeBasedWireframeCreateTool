@@ -8,7 +8,7 @@ import type { Project } from "../core/project";
 import { parseXml } from "../core/xml";
 import { exportScreen, readScreenFile } from "../core/exchange";
 import { ALL_EXTENSIONS, SCREEN_EXTENSIONS } from "../platform/types";
-import type { FilePlatform, FileRef } from "../platform/types";
+import type { FileContent, FilePlatform, FileRef } from "../platform/types";
 
 /** 自動保存と復元に使う、編集中のファイルの状態 */
 export interface DocumentState {
@@ -239,9 +239,11 @@ export function useDocument(options: {
   }
 
   /** buildScreen の内容を保存する。編集中のファイルは変えない。取り消されたら false */
-  async function saveScreen(title: string, source: string): Promise<boolean> {
-    const bytes = encodeText(source, file.value.format);
-    const target = await platform.saveAs(suggestFileName(title, "wfdata"), bytes);
+  const saveScreen = (title: string, source: string) =>
+    saveExport(suggestFileName(title, "wfdata"), encodeText(source, file.value.format));
+
+  async function saveExport(name: string, content: FileContent): Promise<boolean> {
+    const target = await platform.saveAs(name, content);
     if (!target) return false;
     dialogs.notify("success", `「${target.name}」に書き出しました`);
     return true;
@@ -250,11 +252,12 @@ export function useDocument(options: {
   /** 画像を作って保存する。編集中のファイルは変えない。取り消されたら false */
   async function saveImage(title: string, createImage: () => Promise<Blob>): Promise<boolean> {
     const bytes = new Uint8Array(await (await createImage()).arrayBuffer());
-    const target = await platform.saveAs(suggestFileName(title, "png"), bytes);
-    if (!target) return false;
-    dialogs.notify("success", `「${target.name}」に書き出しました`);
-    return true;
+    return saveExport(suggestFileName(title, "png"), bytes);
   }
+
+  /** 複数の画像をまとめた ZIP を保存する。createZip は、保存先を選んだ後に呼ぶ */
+  const saveImages = (title: string, createZip: () => Promise<Uint8Array<ArrayBuffer>>) =>
+    saveExport(suggestFileName(title, "zip"), createZip);
 
   // 選択画面や確認の表示中に、別の操作を重ねて始めない
   let busy = false;
@@ -296,6 +299,7 @@ export function useDocument(options: {
     buildScreen,
     saveScreen: exclusive(saveScreen),
     saveImage: exclusive(saveImage),
+    saveImages: exclusive(saveImages),
     save: exclusive(save),
     saveAs: exclusive(saveAs),
     canLeave: exclusive(canLeave),

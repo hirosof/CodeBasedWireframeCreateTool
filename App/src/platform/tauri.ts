@@ -2,7 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { exists, readFile, writeFile } from "@tauri-apps/plugin-fs";
 import type { CloseGuard } from "./index";
-import { openType, saveType } from "./types";
+import { openType, saveType, toBytes } from "./types";
 import type { FilePlatform, FileType } from "./types";
 
 // Tauri では、拡張子の . を付けない
@@ -27,13 +27,13 @@ export const tauriPlatform: FilePlatform = {
     return (await exists(path)) ? readFile(path) : null;
   },
   write: (ref, bytes) => writeFile(ref as string, bytes),
-  async saveAs(name, bytes) {
+  async saveAs(name, content) {
     const path = await save({
       filters: filters(saveType(name)),
       defaultPath: name,
     });
     if (path === null) return null;
-    await writeFile(path, bytes);
+    await writeFile(path, await toBytes(content));
     return { name: fileName(path), ref: path };
   },
 };

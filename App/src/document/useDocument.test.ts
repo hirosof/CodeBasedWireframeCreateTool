@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toBytes } from "../platform/types";
 import type { FilePlatform } from "../platform/types";
 import { createState, useDocument } from "./useDocument";
 import type { DocumentDialogs } from "./useDocument";
@@ -20,9 +21,10 @@ function setup(canOverwrite = true) {
         : { name: opened, ref: canOverwrite ? opened : null, bytes: bytes(files.get(opened)!) },
     read: async (ref) => (files.has(ref as string) ? bytes(files.get(ref as string)!) : null),
     write: async (ref, data) => void files.set(ref as string, new TextDecoder("utf-8", { ignoreBOM: true }).decode(data)),
-    saveAs: async (name, data) => {
+    saveAs: async (name, content) => {
       suggested.push(name);
       if (target === null) return null;
+      const data = await toBytes(content);
       files.set(target, new TextDecoder("utf-8", { ignoreBOM: true }).decode(data));
       return { name: target, ref: canOverwrite ? target : null };
     },
@@ -317,7 +319,15 @@ it("画像を保存しても、編集中のファイルは変えない", async (
   expect(files.get("図.png")).toBe("PNG");
   expect(doc.displayName.value).toBe("a.wfdata");
 
+  target = "図.zip";
+  expect(await doc.saveImages("例", async () => bytes("ZIP"))).toBe(true);
+  expect(suggested.at(-1)).toBe("例.zip");
+  expect(files.get("図.zip")).toBe("ZIP");
+
   target = null;
+  const createZip = vi.fn(async () => bytes("ZIP"));
+  expect(await doc.saveImages("例", createZip)).toBe(false);
+  expect(createZip).not.toHaveBeenCalled();
   expect(await doc.saveImage("一覧", image)).toBe(false);
   expect(await doc.saveImage("一覧", () => Promise.reject(new Error("大きすぎる")))).toBeUndefined();
   expect(dialogs.notify).toHaveBeenLastCalledWith("error", expect.stringContaining("大きすぎる"));

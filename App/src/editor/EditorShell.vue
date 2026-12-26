@@ -2,10 +2,15 @@
 import UButton from "@nuxt/ui/components/Button.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useElementSize, useEventListener, useLocalStorage, watchDebounced } from "@vueuse/core";
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { imageTitle } from "../core/dialogs";
+import { planImages } from "../core/images";
+import type { ImagePlan } from "../core/images";
 import type { Diagnostic, Span } from "../core/model";
 import { projectName } from "../core/project";
+import { suggestFileName } from "../core/textFile";
+import { createZip } from "../core/zip";
+import type { ZipFile } from "../core/zip";
 import { useDocument } from "../document/useDocument";
 import type { DocumentState } from "../document/useDocument";
 import { guardClose, setWindowTheme } from "../platform";
@@ -24,7 +29,7 @@ import NewDialog from "./NewDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import PngDialog from "./PngDialog.vue";
-import type { PngStyle } from "./PngDialog.vue";
+import type { PngScope, PngStyle } from "./PngDialog.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
@@ -139,28 +144,96 @@ const {
   layers: dialogLayers,
 } = useDialogView(screen, revision, selected);
 
-const pngTarget = computed(() =>
-  [label(entries.current.value?.name ?? ""), ...(dialogView.value?.names ?? [])].join(" › "),
-);
+/** 画像の書き出しを始めた時点の、選べる範囲 */
+const pngScopes = shallowRef<PngScope[]>([]);
 
-function openPng() {
+function listPngScopes(): PngScope[] {
+  const current = entries.current.value;
+  if (!current) return [];
+  /** 壊れている間に残している、直前の内容は使わない */
+  const source = (item: EntryView) => ({ name: item.name, screen: item.broken ? null : item.screen });
+  const skippedIn = (items: EntryView[]) =>
+    items.filter((item) => item.broken).map((item) => label(item.name));
+
+  const { screen: shown } = source(current);
+  const scopes: PngScope[] = [
+    {
+      label: "表示中の1枚",
+      note: [label(current.name), ...(dialogView.value?.names ?? [])].join(" › "),
+      images: shown
+        ? [
+            {
+              fileName: suggestFileName(imageTitle(current.name, dialogView.value), "png"),
+              screen: shown,
+              dialogs: dialogLayers.value,
+            },
+          ]
+        : [],
+      skipped: skippedIn([current]),
+      zipName: null,
+    },
+  ];
+  // dialog がなければ「表示中の1枚」と同じになる
+  if (shown && dialogViews.value.length > 0) {
+    const images = planImages([source(current)]);
+    scopes.push({
+      label: current.kind === "screen" ? "この画面のすべての状態" : "この共通部品のすべての状態",
+      note: `${images.length}枚`,
+      images,
+      skipped: [],
+      zipName: current.name,
+    });
+  }
+  if (project.value) {
+    const screens = entries.items.value.filter(({ kind }) => kind === "screen");
+    const images = planImages(screens.map(source));
+    scopes.push({
+      label: "プロジェクトのすべての画面",
+      note: `${images.length}枚`,
+      images,
+      skipped: skippedIn(screens),
+      zipName: projectName(project.value),
+    });
+  }
+  return scopes;
+}
+
+async function openPng() {
   // 入力の直後でも、最新の内容を画像にする
   entries.refresh();
+  // dialog の選択が、最新の内容に合うのを待つ
+  await nextTick();
+  pngScopes.value = listPngScopes();
   pngOpen.value = true;
 }
 
-const createPng = (style: PngStyle) =>
-  toPng({ screen: screen.value!, dialogs: dialogLayers.value, ...style });
+const createPng = ({ screen, dialogs }: ImagePlan, style: PngStyle) =>
+  toPng({ screen, dialogs, ...style });
 
-const savePng = async (style: PngStyle) => {
-  const title = imageTitle(entries.current.value?.name ?? "", dialogView.value);
-  return (await doc.saveImage(title, () => createPng(style))) === true;
-};
+async function savePng({ images, zipName }: PngScope, style: PngStyle) {
+  if (zipName === null) {
+    const title = imageTitle(entries.current.value?.name ?? "", dialogView.value);
+    return (await doc.saveImage(title, () => createPng(images[0], style))) === true;
+  }
+  const saved = await doc.saveImages(zipName, async () => {
+    const files: ZipFile[] = [];
+    // メモリを使いすぎないよう、1枚ずつ作る
+    for (const image of images) {
+      const blob = await createPng(image, style).catch((error: unknown) => {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(`「${image.fileName}」：${reason}`, { cause: error });
+      });
+      files.push({ name: image.fileName, bytes: new Uint8Array(await blob.arrayBuffer()) });
+    }
+    return createZip(files, new Date());
+  });
+  return saved === true;
+}
 
-async function copyPng(style: PngStyle) {
+async function copyPng(image: ImagePlan, style: PngStyle) {
   try {
     // Safari では、押した直後に書き込みを始める必要があるため、画像ができるのを待たずに渡す
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": createPng(style) })]);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": createPng(image, style) })]);
     toast.add({ title: "画像をコピーしました", color: "success", duration: 2500 });
   } catch (error) {
     const description = error instanceof Error ? error.message : String(error);
@@ -455,9 +528,9 @@ watch(
     <ProblemList :sources="problems" :show-names="project !== null" @select="openProblem" />
     <SettingsDialog v-model:open="settingsOpen" />
     <PngDialog
+      v-if="pngScopes.length > 0"
       v-model:open="pngOpen"
-      :target="pngTarget"
-      :problem="broken || !screen ? 'XML に誤りがあるため、書き出せません' : null"
+      :scopes="pngScopes"
       :save="savePng"
       :copy="copyPng"
     />
