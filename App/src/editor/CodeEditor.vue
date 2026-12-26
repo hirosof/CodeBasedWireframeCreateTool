@@ -10,6 +10,7 @@ import { keymap } from "@codemirror/view";
 import type { Command } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
+import { locate } from "../core/locate";
 import type { Diagnostic, Span } from "../core/model";
 import { completionElements } from "./schema";
 
@@ -82,7 +83,11 @@ function reveal({ from, to }: Span) {
   });
   view.focus();
 }
-defineExpose({ reveal });
+
+/** カーソルを囲む要素と属性。要素の外なら null */
+const locateCursor = () => view && locate(view.state.doc.toString(), view.state.selection.main.head);
+const hasFocus = () => view?.hasFocus ?? false;
+defineExpose({ reveal, locateCursor, hasFocus });
 
 watch(
   () => props.dark,
@@ -113,5 +118,11 @@ watch(code, (value) => {
 
 .code-editor :deep(.cm-scroller) {
   font-family: Consolas, Menlo, "BIZ UDGothic", monospace;
+}
+
+.code-editor :deep(.cm-completionDetail) {
+  font-family: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-style: normal;
+  opacity: 0.75;
 }
 </style>

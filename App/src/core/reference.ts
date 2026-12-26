@@ -1,0 +1,664 @@
+import type { WfNode } from "./model";
+import { ELEMENTS, PART_NAMES, STRUCTURE_SPECS } from "./spec";
+import type { AttrSpec } from "./spec";
+
+/*
+ * リファレンスと補完に出す説明文と記述例。
+ * 使える値や書ける場所は spec.ts から作り、ここには書かない。
+ * 文中の `<tabs>` のような要素名は、その要素の説明へのリンクになる。
+ */
+
+export type ElementName = WfNode["type"] | keyof typeof STRUCTURE_SPECS;
+
+export interface AttrDoc {
+  summary: string;
+  /** 省略したときの動作 */
+  omitted: string;
+}
+
+export interface Example {
+  xml: string;
+  /** 表示に使う画面の大きさ（px）。`<screen>` から書いた例では使わない */
+  width?: number;
+  height?: number;
+}
+
+interface Doc {
+  summary: string;
+  /** 検索用の別名 */
+  keywords: readonly string[];
+  notes?: readonly string[];
+  examples: readonly Example[];
+}
+
+export interface ElementDoc extends Doc {
+  attrs?: Record<string, AttrDoc>;
+}
+
+export interface TopicDoc extends Doc {
+  title: string;
+  /** 書き方と意味 */
+  rows: readonly (readonly [string, string])[];
+}
+
+/** 複数の要素で同じ意味の属性。要素側に説明があれば、そちらを優先する */
+export const SHARED_ATTRS: Record<string, AttrDoc> = {
+  width: { summary: "幅", omitted: "内容に合わせる。縦並びの中では横いっぱい" },
+  height: { summary: "高さ", omitted: "内容に合わせる。横並びの中では並びの高さに揃える" },
+  margin: { summary: "外側の余白", omitted: "0" },
+  gap: { summary: "中の部品どうしの間隔", omitted: "0" },
+  padding: { summary: "内側の余白", omitted: "0" },
+  align: { summary: "並びと直交する方向の揃え", omitted: "`stretch`（いっぱいに広げる）" },
+  justify: { summary: "並び方向の揃え。`between` は両端に寄せて等間隔", omitted: "`start`" },
+  text: { summary: "表示する文字。要素の中に書く代わりに使う", omitted: "要素の中の文字を使う" },
+  label: { summary: "欄の上に出す文字", omitted: "表示しない" },
+  placeholder: { summary: "未入力のときの薄い文字", omitted: "表示しない" },
+  value: { summary: "入力済みの文字。`placeholder` より優先", omitted: "未入力" },
+  checked: { summary: "選択中にするか", omitted: "`false`（選択なし）" },
+};
+
+const FIELD_WIDTH: AttrDoc = {
+  summary: "幅",
+  omitted: "縦並びの中では横いっぱい。それ以外では200",
+};
+
+export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
+  row: {
+    summary: "横並び",
+    keywords: ["横", "行", "配置", "レイアウト"],
+    notes: ["中の部品を左から順に並べます。右端に寄せるには `justify` か `<spacer>` を使います。"],
+    examples: [
+      {
+        xml: `<row gap="8" justify="between" align="center">
+    <heading level="2">ユーザー一覧</heading>
+    <button variant="primary">追加</button>
+</row>`,
+      },
+    ],
+  },
+  column: {
+    summary: "縦並び",
+    keywords: ["縦", "列", "カラム", "配置", "レイアウト"],
+    notes: ["`<row>` の中に置くと、左右に分かれた画面を作れます。"],
+    examples: [
+      {
+        xml: `<row gap="16">
+    <column width="100" gap="8">
+        <link>ホーム</link>
+        <link>設定</link>
+    </column>
+    <column width="fill" gap="8">
+        <heading level="2">ホーム</heading>
+        <text>ようこそ</text>
+    </column>
+</row>`,
+      },
+    ],
+  },
+  box: {
+    summary: "枠付きの領域",
+    keywords: ["枠", "カード", "パネル", "グループ"],
+    attrs: { title: { summary: "枠の上部に付ける見出し", omitted: "見出しなし" } },
+    notes: ["中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。"],
+    examples: [
+      {
+        xml: `<box title="詳細" padding="16" gap="8">
+    <text>名前：山田</text>
+    <text>所属：開発部</text>
+</box>`,
+      },
+    ],
+  },
+  spacer: {
+    summary: "余白",
+    keywords: ["空白", "間隔", "スペース", "寄せる"],
+    attrs: {
+      width: { summary: "幅", omitted: "横並びの中では、残りの幅をすべて埋める" },
+      height: { summary: "高さ", omitted: "縦並びの中では、残りの高さをすべて埋める" },
+    },
+    notes: [
+      "大きさを1つも書かないと、並び方向の残りをすべて埋めます。残りがなければ広がりません。",
+      "部品どうしの間隔を揃えるだけなら、親の `gap` を使います。",
+    ],
+    examples: [
+      {
+        xml: `<row gap="8">
+    <button>戻る</button>
+    <spacer />
+    <button>下書き</button>
+    <button variant="primary">送信</button>
+</row>`,
+      },
+    ],
+  },
+  divider: {
+    summary: "区切り線",
+    keywords: ["線", "罫線", "仕切り"],
+    attrs: {
+      width: { summary: "幅。横並びの中では線の太さ", omitted: "縦並びの中では横いっぱい、横並びの中では太さ1" },
+      height: { summary: "高さ。縦並びの中では線の太さ", omitted: "縦並びの中では太さ1、横並びの中では並びの高さいっぱい" },
+    },
+    notes: ["縦並びの中では横線、横並びの中では縦線になります。"],
+    examples: [
+      {
+        xml: `<column gap="8">
+    <text>上</text>
+    <divider />
+    <row gap="8">
+        <text>左</text>
+        <divider />
+        <text>右</text>
+    </row>
+</column>`,
+      },
+    ],
+  },
+  heading: {
+    summary: "見出し",
+    keywords: ["タイトル", "題名"],
+    attrs: { level: { summary: "見出しの大きさ。`1` が最も大きい", omitted: "`1`" } },
+    examples: [
+      {
+        xml: `<heading>画面の題名</heading>
+<heading level="2">大きな区切り</heading>
+<heading level="3">小さな区切り</heading>`,
+      },
+    ],
+  },
+  text: {
+    summary: "本文",
+    keywords: ["文字", "文章", "テキスト", "段落"],
+    notes: ["幅に収まらない文字は折り返します。改行を指定する書き方はないため、行を分けるときは `<text>` を分けます。"],
+    examples: [{ xml: `<text>登録した内容は、あとから変更できます。</text>` }],
+  },
+  link: {
+    summary: "リンク",
+    keywords: ["下線", "URL", "アンカー"],
+    notes: ["見た目だけです。押しても移動しません。"],
+    examples: [{ xml: `<link>パスワードを忘れた場合</link>` }],
+  },
+  input: {
+    summary: "1行の入力欄",
+    keywords: ["入力", "テキストボックス", "フォーム"],
+    attrs: { width: FIELD_WIDTH },
+    examples: [
+      {
+        xml: `<input label="氏名" placeholder="例：山田太郎" />
+<input label="メールアドレス" value="yamada@example.com" />`,
+      },
+    ],
+  },
+  textarea: {
+    summary: "複数行の入力欄",
+    keywords: ["入力", "テキストエリア", "フォーム", "備考"],
+    attrs: {
+      width: FIELD_WIDTH,
+      height: { summary: "高さ。`label` を含む", omitted: "3行分ほど。横並びの中では並びの高さに揃える" },
+    },
+    examples: [{ xml: `<textarea label="備考" placeholder="自由に入力" height="120" />` }],
+  },
+  select: {
+    summary: "選択欄",
+    keywords: ["選択", "プルダウン", "ドロップダウン", "セレクトボックス", "フォーム"],
+    attrs: {
+      selected: { summary: "選択中にする項目の名前", omitted: "最初の項目を選択中にする" },
+      width: FIELD_WIDTH,
+    },
+    notes: ["項目は `<item>` で書きます。選択中の項目だけを表示し、候補の一覧は開きません。"],
+    examples: [
+      {
+        xml: `<select label="権限" selected="一般">
+    <item>管理者</item>
+    <item>一般</item>
+</select>`,
+      },
+    ],
+  },
+  checkbox: {
+    summary: "チェックボックス",
+    keywords: ["チェック", "選択", "フォーム"],
+    examples: [
+      {
+        xml: `<checkbox checked="true">通知を受け取る</checkbox>
+<checkbox>利用規約に同意する</checkbox>`,
+      },
+    ],
+  },
+  radio: {
+    summary: "単一選択のボタン",
+    keywords: ["ラジオボタン", "選択", "フォーム"],
+    notes: ["1つずつ独立して扱います。複数を選択中にしても警告しません。"],
+    examples: [
+      {
+        xml: `<row gap="16">
+    <radio checked="true">メール</radio>
+    <radio>電話</radio>
+</row>`,
+      },
+    ],
+  },
+  button: {
+    summary: "ボタン",
+    keywords: ["押す", "操作", "送信"],
+    attrs: {
+      variant: { summary: "`primary` で主要なボタンにする", omitted: "通常のボタン（白地に枠線）" },
+      width: { summary: "幅", omitted: "文字の幅に合わせる" },
+      height: { summary: "高さ", omitted: "文字の高さに合わせる" },
+    },
+    notes: ["横いっぱいに広げるには `width=\"fill\"` と書きます。"],
+    examples: [
+      {
+        xml: `<row gap="8">
+    <button variant="primary">保存</button>
+    <button>キャンセル</button>
+</row>
+<button width="fill">横いっぱい</button>`,
+      },
+    ],
+  },
+  image: {
+    summary: "画像の仮枠",
+    keywords: ["画像", "写真", "イラスト", "アイコン", "図"],
+    attrs: {
+      width: { summary: "幅", omitted: "縦並びの中では横いっぱい。それ以外では160" },
+      height: { summary: "高さ", omitted: "120。横並びの中では、並びが120より高ければその高さに揃える" },
+    },
+    notes: ["×印の枠に説明文を重ねます。実際の画像は表示できません。"],
+    examples: [{ xml: `<image width="200" height="120">商品写真</image>` }],
+  },
+  list: {
+    summary: "箇条書き",
+    keywords: ["リスト", "一覧", "項目"],
+    notes: ["項目は `<item>` で書きます。"],
+    examples: [
+      {
+        xml: `<list>
+    <item>項目1</item>
+    <item>項目2</item>
+</list>`,
+      },
+    ],
+  },
+  table: {
+    summary: "表",
+    keywords: ["テーブル", "一覧", "グリッド"],
+    notes: ["行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。"],
+    examples: [
+      {
+        xml: `<table>
+    <tr><th>名前</th><th width="80">操作</th></tr>
+    <tr><td>山田</td><td><link>編集</link></td></tr>
+    <tr><td>佐藤</td><td><link>編集</link></td></tr>
+</table>`,
+      },
+    ],
+  },
+  menu: {
+    summary: "メニュー",
+    keywords: ["ナビゲーション", "ナビ", "サイドバー", "項目"],
+    attrs: {
+      direction: { summary: "並べる向き。`column` は縦、`row` は横", omitted: "`column`（縦）" },
+      selected: { summary: "選択中にする項目の名前", omitted: "選択なし" },
+    },
+    notes: ["項目は `<item>` で書きます。"],
+    examples: [
+      {
+        xml: `<menu selected="ユーザー">
+    <item>ホーム</item>
+    <item>ユーザー</item>
+</menu>
+<menu direction="row" selected="ホーム">
+    <item>ホーム</item>
+    <item>設定</item>
+</menu>`,
+      },
+    ],
+  },
+  tabs: {
+    summary: "タブの見出し",
+    keywords: ["タブ", "切り替え"],
+    attrs: { selected: { summary: "選択中にする項目の名前", omitted: "最初の項目を選択中にする" } },
+    notes: [
+      "項目は `<item>` で書きます。",
+      "描くのは見出しだけです。選択中のタブの中身は、`<tabs>` の下に普通の部品として書きます。",
+    ],
+    examples: [
+      {
+        xml: `<tabs selected="履歴">
+    <item>基本情報</item>
+    <item>履歴</item>
+</tabs>
+<text>履歴の内容</text>`,
+      },
+    ],
+  },
+  dialog: {
+    summary: "画面中央に重ねる領域",
+    keywords: ["ダイアログ", "モーダル", "ポップアップ", "確認画面"],
+    attrs: {
+      title: { summary: "上部に付ける見出し", omitted: "見出しなし" },
+      width: { summary: "幅", omitted: "480。画面の幅が足りなければ画面に合わせる" },
+      height: { summary: "高さ", omitted: "内容に合わせる" },
+    },
+    notes: [
+      "`<screen>` の直下にだけ書けます。背景は薄いグレーで覆います。",
+      "中の部品は縦に並びます。常に中央に置くため、`margin` は使えません。",
+    ],
+    examples: [
+      {
+        width: 400,
+        height: 220,
+        xml: `<text>背景の画面</text>
+<dialog title="削除の確認" width="280" padding="16" gap="16">
+    <text>このユーザーを削除しますか？</text>
+    <row gap="8" justify="end">
+        <button>キャンセル</button>
+        <button variant="primary">削除</button>
+    </row>
+</dialog>`,
+      },
+    ],
+  },
+  screen: {
+    summary: "1つの画面。最上位に書く",
+    keywords: ["画面", "ページ", "スクリーン", "サイズ", "スマートフォン"],
+    attrs: {
+      version: { summary: "ファイル形式の版", omitted: "`1`" },
+      name: { summary: "画面の名前。初回保存のファイル名にも使う", omitted: "名前なし" },
+      device: {
+        summary: "定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800",
+        omitted: "`desktop`",
+      },
+      width: { summary: "画面の幅。`device` より優先", omitted: "`device` の幅" },
+      height: { summary: "画面の高さ。`device` より優先", omitted: "`device` の高さ" },
+    },
+    notes: ["中の部品は縦に並びます。中身が高さを超えると、画面を下に伸ばして全体を表示します。"],
+    examples: [
+      {
+        xml: `<screen version="1" name="ログイン" width="320" height="200" padding="16" gap="16">
+    <heading>ログイン</heading>
+    <input label="メールアドレス" />
+    <button variant="primary">次へ</button>
+</screen>`,
+      },
+    ],
+  },
+  item: {
+    summary: "項目",
+    keywords: ["選択肢", "リスト", "メニュー", "タブ"],
+    attrs: {
+      name: { summary: "`selected` で指定するときの名前", omitted: "表示する文字が名前になる" },
+    },
+    notes: ["表示する文字が長いときや、同じ文字の項目があるときは、`name` を付けると選びやすくなります。"],
+    examples: [
+      {
+        xml: `<tabs selected="history">
+    <item name="basic">基本情報</item>
+    <item name="history" text="変更履歴（過去1年分）" />
+</tabs>`,
+      },
+    ],
+  },
+  tr: {
+    summary: "表の行",
+    keywords: ["表", "テーブル", "行"],
+    examples: [
+      {
+        xml: `<table>
+    <tr><th>名前</th><th>所属</th></tr>
+    <tr><td>山田</td><td>開発部</td></tr>
+</table>`,
+      },
+    ],
+  },
+  th: {
+    summary: "表の見出しのセル",
+    keywords: ["表", "テーブル", "セル", "列幅"],
+    attrs: { width: { summary: "列の幅", omitted: "内容から自動で決まる" } },
+    notes: ["文字も部品も置けます。複数あれば横に並びます。"],
+    examples: [
+      {
+        xml: `<table>
+    <tr><th width="80">番号</th><th>名前</th></tr>
+    <tr><td>1</td><td>山田</td></tr>
+</table>`,
+      },
+    ],
+  },
+  td: {
+    summary: "表のセル",
+    keywords: ["表", "テーブル", "セル", "列幅"],
+    attrs: { width: { summary: "列の幅", omitted: "内容から自動で決まる" } },
+    notes: ["文字も部品も置けます。複数あれば横に並びます。"],
+    examples: [
+      {
+        xml: `<table>
+    <tr><th>名前</th><th>操作</th></tr>
+    <tr><td>山田</td><td><button>編集</button><button>削除</button></td></tr>
+</table>`,
+      },
+    ],
+  },
+};
+
+export const TOPIC_DOCS = {
+  size: {
+    title: "サイズ",
+    summary: "`width` と `height` の書き方",
+    keywords: ["幅", "高さ", "大きさ", "比率", "割合"],
+    rows: [
+      ["200", "固定の大きさ（px）"],
+      ["auto", "内容に合わせる。省略したときと同じ"],
+      ["fill", "残りをすべて使う。`1fr` と同じ"],
+      ["2fr", "残りを比率で分ける"],
+    ],
+    notes: [
+      "縦並びの中の部品は、幅を省略すると横いっぱいに広がります。親の `align` が `stretch` 以外なら、内容に合わせた幅になります。",
+      "`height=\"fill\"` は、親の高さに余りがあるときに広がります。",
+      "`margin` は、`width` と `height` に含みません。",
+    ],
+    examples: [
+      {
+        xml: `<row gap="8">
+    <box width="80" padding="8"><text>80</text></box>
+    <box width="2fr" padding="8"><text>2fr</text></box>
+    <box width="1fr" padding="8"><text>1fr</text></box>
+</row>`,
+      },
+    ],
+  },
+  spacing: {
+    title: "余白",
+    summary: "`gap`・`padding`・`margin` の使い分け",
+    keywords: ["間隔", "スペース", "パディング", "マージン"],
+    rows: [
+      ["8", "上下左右すべて8"],
+      ["8 16", "上下8、左右16"],
+      ["8 16 24 16", "上8、右16、下24、左16"],
+    ],
+    notes: [
+      "表の書き方は `padding` と `margin` のものです。順番は CSS と同じです。`gap` には数値を1つだけ書きます。",
+      "普段の間隔は親の `gap` で揃え、一部の部品だけ離したいときに `margin` を使います。",
+      "`gap` と `margin` は足し合わせます。負の値と `auto` は使えません。",
+    ],
+    examples: [
+      {
+        xml: `<box padding="8 24" gap="8">
+    <text>1行目</text>
+    <text>gap だけ離れる</text>
+    <text margin="16 0 0 0">gap と margin の分だけ離れる</text>
+</box>`,
+      },
+    ],
+  },
+  text: {
+    title: "文字の書き方",
+    summary: "要素の中と `text` 属性、記号の書き方",
+    keywords: ["記号", "エスケープ", "改行", "空白", "コメント"],
+    rows: [
+      ["<button>保存</button>", "要素の中に書く"],
+      ["<button text=\"保存\" />", "`text` 属性に書く。表示は同じ"],
+      ["&lt;", "「<」を表示する"],
+      ["&amp;", "「&」を表示する"],
+      ["<!-- メモ -->", "表示しないメモ（コメント）"],
+    ],
+    notes: [
+      "両方に書いた場合は、要素の中の文字を使い、警告します。",
+      "前後の空白は除き、途中の改行と連続する空白は1つにまとめます。",
+      "`<row>` や `<box>` に直接書いた文字は表示されません。`<text>` で囲みます。",
+    ],
+    examples: [
+      {
+        xml: `<row gap="8">
+    <button>保存</button>
+    <button text="保存" />
+</row>
+<text>A &amp; B &lt; C</text>`,
+      },
+    ],
+  },
+} satisfies Record<string, TopicDoc>;
+
+export type TopicId = keyof typeof TOPIC_DOCS;
+export const TOPIC_IDS = Object.keys(TOPIC_DOCS) as TopicId[];
+
+/** 一覧での分類と並び順 */
+export const GROUPS: readonly { title: string; names: readonly ElementName[] }[] = [
+  { title: "配置", names: ["row", "column", "box", "spacer", "divider"] },
+  { title: "文字", names: ["heading", "text", "link"] },
+  { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "button"] },
+  { title: "表示", names: ["image", "list", "table", "menu", "tabs"] },
+  { title: "重ね表示", names: ["dialog"] },
+  { title: "画面と項目", names: ["screen", "item", "tr", "th", "td"] },
+];
+const ELEMENT_NAMES = GROUPS.flatMap((group) => group.names);
+
+export const isElementName = (name: string): name is ElementName =>
+  Object.hasOwn(ELEMENT_DOCS, name);
+
+export const findAttrDoc = (element: ElementName, attr: string): AttrDoc | undefined =>
+  ELEMENT_DOCS[element].attrs?.[attr] ?? SHARED_ATTRS[attr];
+
+/** 説明文から、コードを示す記号を除く */
+export const plainText = (text: string) => text.replace(/`/g, "");
+
+function describeValues(spec: AttrSpec): string {
+  switch (spec.kind) {
+    case "string":
+      return "文字";
+    case "number":
+      return "数値（px）";
+    case "size":
+      return "`200` / `auto` / `fill` / `2fr`";
+    case "edges":
+      return "`8` / `8 16` / `8 16 24 16`";
+    case "enum":
+      return spec.values.map((value) => `\`${value}\``).join(" / ");
+  }
+}
+
+const COMMON_ATTRS = ["width", "height", "margin"];
+
+/** 属性の表。多くの部品に共通する属性は後に置く */
+export function listAttrs(element: ElementName) {
+  const names = Object.keys(ELEMENTS[element].attrs);
+  const own = names.filter((name) => !COMMON_ATTRS.includes(name));
+  const common = COMMON_ATTRS.filter((name) => names.includes(name));
+  return [...own, ...common].map((name) => ({
+    name,
+    values: describeValues(ELEMENTS[element].attrs[name]),
+    ...findAttrDoc(element, name)!,
+  }));
+}
+
+const link = (name: string) => `\`<${name}>\``;
+
+/** 書ける場所 */
+export function describeParents(element: ElementName): string {
+  if (element === "screen") return "最上位";
+  return ELEMENT_NAMES.filter((name) => ELEMENTS[name].children.includes(element))
+    .map(link)
+    .join("・");
+}
+
+/** 中に書けるもの */
+export function describeChildren(element: ElementName): string {
+  const { attrs, children } = ELEMENTS[element];
+  if (children.length === 0) return Object.hasOwn(attrs, "text") ? "文字" : "なし";
+  const anyPart = PART_NAMES.every((name) => children.includes(name));
+  if (!anyPart) return children.map(link).join("・");
+  const rest = children.filter((name) => !(PART_NAMES as string[]).includes(name)).map(link);
+  const text = element === "th" || element === "td" ? ["文字"] : [];
+  return [...text, "すべての部品", ...rest].join("・");
+}
+
+/** 記述例を、単独で表示できる画面の XML にする */
+export function toScreenSource({ xml, width = 400, height = 0 }: Example): string {
+  if (xml.startsWith("<screen")) return xml;
+  return `<screen width="${width}" height="${height}" padding="16" gap="16">${xml}</screen>`;
+}
+
+export type Entry = { kind: "element"; name: ElementName } | { kind: "topic"; id: TopicId };
+
+export interface SearchHit {
+  entry: Entry;
+  /** 名前が検索語に一致した属性 */
+  attrs: string[];
+}
+
+const fold = (text: string) => text.normalize("NFKC").toLowerCase();
+
+interface IndexItem {
+  entry: Entry;
+  /** 名前と別名 */
+  names: string[];
+  attrs: string[];
+  body: string;
+}
+
+const docText = (doc: Doc) => [doc.summary, ...(doc.notes ?? [])];
+
+const SEARCH_INDEX: IndexItem[] = [
+  ...TOPIC_IDS.map((id): IndexItem => {
+    const doc: TopicDoc = TOPIC_DOCS[id];
+    return {
+      entry: { kind: "topic", id },
+      names: [doc.title, ...doc.keywords].map(fold),
+      attrs: [],
+      body: fold(plainText([...docText(doc), ...doc.rows.flat()].join("\n"))),
+    };
+  }),
+  ...ELEMENT_NAMES.map((name): IndexItem => {
+    const doc = ELEMENT_DOCS[name];
+    const attrs = listAttrs(name);
+    return {
+      entry: { kind: "element", name },
+      names: [name, doc.summary, ...doc.keywords].map(fold),
+      attrs: attrs.map((attr) => attr.name),
+      body: fold(
+        plainText(
+          [...docText(doc), ...attrs.flatMap((attr) => [attr.summary, attr.omitted])].join("\n"),
+        ),
+      ),
+    };
+  }),
+];
+
+/** すべての語を含む項目を探す。名前、属性名、説明文の順に近いものを先に出す */
+export function searchReference(query: string): SearchHit[] {
+  const terms = fold(query).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return [];
+  const hits: (SearchHit & { rank: number })[] = [];
+  for (const { entry, names, attrs, body } of SEARCH_INDEX) {
+    const ranks = terms.map((term) => {
+      if (names[0] === term) return 0;
+      if (names.some((name) => name.includes(term))) return 1;
+      if (attrs.some((attr) => attr.includes(term))) return 2;
+      return body.includes(term) ? 3 : Infinity;
+    });
+    const rank = Math.max(...ranks);
+    if (rank === Infinity) continue;
+    hits.push({ entry, attrs: attrs.filter((a) => terms.some((t) => a.includes(t))), rank });
+  }
+  return hits.sort((a, b) => a.rank - b.rank).map(({ entry, attrs }) => ({ entry, attrs }));
+}

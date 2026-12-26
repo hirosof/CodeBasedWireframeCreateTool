@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { parseScreen } from "./parse";
+import {
+  ELEMENT_DOCS,
+  GROUPS,
+  SHARED_ATTRS,
+  TOPIC_DOCS,
+  describeChildren,
+  describeParents,
+  findAttrDoc,
+  isElementName,
+  listAttrs,
+  searchReference,
+  toScreenSource,
+} from "./reference";
+import type { ElementName, Example, TopicDoc } from "./reference";
+import { ELEMENTS } from "./spec";
+import { parseXml } from "./xml";
+import type { XmlElement } from "./xml";
+
+const elements = Object.keys(ELEMENTS) as ElementName[];
+
+function namesIn(element: XmlElement): string[] {
+  return [
+    element.name,
+    ...element.children.flatMap((child) => (child.kind === "element" ? namesIn(child) : [])),
+  ];
+}
+
+describe("説明の過不足", () => {
+  it("すべての要素に説明があり、定義にない要素の説明がない", () => {
+    expect(Object.keys(ELEMENT_DOCS).sort()).toEqual([...elements].sort());
+    for (const doc of Object.values(ELEMENT_DOCS)) expect(doc.summary).not.toBe("");
+  });
+
+  it("すべての要素が、一覧に1回ずつ載っている", () => {
+    expect(GROUPS.flatMap((group) => group.names).sort()).toEqual([...elements].sort());
+  });
+
+  it.each(elements)("<%s> のすべての属性に説明があり、定義にない属性の説明がない", (name) => {
+    const attrs = Object.keys(ELEMENTS[name].attrs);
+    for (const attr of attrs) {
+      const doc = findAttrDoc(name, attr);
+      expect(doc?.summary, attr).toBeTruthy();
+      expect(doc?.omitted, attr).toBeTruthy();
+    }
+    expect(attrs).toEqual(expect.arrayContaining(Object.keys(ELEMENT_DOCS[name].attrs ?? {})));
+    expect(listAttrs(name).map((attr) => attr.name).sort()).toEqual([...attrs].sort());
+  });
+
+  it("使われていない共通の属性の説明がない", () => {
+    for (const attr of Object.keys(SHARED_ATTRS)) {
+      const used = elements.some(
+        (name) => attr in ELEMENTS[name].attrs && !ELEMENT_DOCS[name].attrs?.[attr],
+      );
+      expect(used, attr).toBe(true);
+    }
+  });
+
+  it("文中の要素名が、すべて実在する", () => {
+    const texts = JSON.stringify([ELEMENT_DOCS, TOPIC_DOCS, SHARED_ATTRS]);
+    for (const [, name] of texts.matchAll(/`<([a-z]+)>`/g)) expect(isElementName(name), name).toBe(true);
+  });
+});
+
+describe("記述例", () => {
+  const examples: [string, Example][] = [
+    ...Object.entries(ELEMENT_DOCS),
+    ...Object.entries(TOPIC_DOCS as Record<string, TopicDoc>),
+  ].flatMap(([name, doc]) => doc.examples.map((example): [string, Example] => [name, example]));
+
+  it.each(examples)("%s の例に指摘が出ない", (_, example) => {
+    const { screen, diagnostics } = parseScreen(toScreenSource(example));
+    expect(diagnostics).toEqual([]);
+    expect(screen).not.toBeNull();
+  });
+
+  it.each(elements)("<%s> の例が、その要素を含んでいる", (name) => {
+    const { examples } = ELEMENT_DOCS[name];
+    expect(examples.length).toBeGreaterThan(0);
+    for (const example of examples) {
+      expect(namesIn(parseXml(toScreenSource(example)).root!)).toContain(name);
+      if (name === "screen") expect(example.xml).toMatch(/^<screen/);
+    }
+  });
+});
+
+it("書ける場所と、中に書けるものを定義から作る", () => {
+  expect(describeParents("item")).toBe("`<select>`・`<list>`・`<menu>`・`<tabs>`");
+  expect(describeParents("screen")).toBe("最上位");
+  expect(describeChildren("screen")).toBe("すべての部品・`<dialog>`");
+  expect(describeChildren("td")).toBe("文字・すべての部品");
+  expect(describeChildren("tr")).toBe("`<th>`・`<td>`");
+  expect(describeChildren("button")).toBe("文字");
+  expect(describeChildren("input")).toBe("なし");
+});
+
+describe("検索", () => {
+  const names = (query: string) =>
+    searchReference(query).map(({ entry }) => (entry.kind === "element" ? entry.name : entry.id));
+
+  it("要素名、日本語の別名で探せる", () => {
+    expect(names("tabs")[0]).toBe("tabs");
+    expect(names("プルダウン")).toEqual(["select"]);
+    expect(names("ボタン")).toContain("button");
+  });
+
+  it("名前が完全に一致する要素を先に出す", () => {
+    expect(names("text")[0]).toBe("text");
+    expect(names("row")[0]).toBe("row");
+  });
+
+  it("大文字と全角を区別しない", () => {
+    expect(names("ＴＡＢＳ")).toEqual(names("tabs"));
+  });
+
+  it("属性名で見つかったときは、その属性を示す", () => {
+    const hits = searchReference("placeholder");
+    expect(hits).toContainEqual({ entry: { kind: "element", name: "input" }, attrs: ["placeholder"] });
+    expect(names("placeholder")).toEqual(["input", "textarea"]);
+  });
+
+  it("空白で区切ると、すべての語を含むものに絞る", () => {
+    expect(names("selected 縦")).toEqual(["select", "menu", "tabs"]);
+    expect(names("tabs 存在しない語")).toEqual([]);
+  });
+
+  it("空の検索では何も返さない", () => {
+    expect(searchReference("　 ")).toEqual([]);
+  });
+});

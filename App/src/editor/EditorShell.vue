@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useEventListener, watchDebounced } from "@vueuse/core";
-import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { parseScreen } from "../core/parse";
 import { useDocument } from "../document/useDocument";
 import type { DocumentState } from "../document/useDocument";
@@ -13,8 +13,10 @@ import AppToolbar from "./AppToolbar.vue";
 import CodeEditor from "./CodeEditor.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import ProblemList from "./ProblemList.vue";
+import ReferencePane from "./reference/ReferencePane.vue";
 import SettingsDialog from "./SettingsDialog.vue";
-import { ask } from "./useConfirm";
+import { ask, confirmRequest } from "./useConfirm";
+import { useReference } from "./useReference";
 import { colorMode, settings } from "./useSettings";
 
 const props = defineProps<{
@@ -116,7 +118,35 @@ void guardClose({
   beforeClose: autosave,
 });
 
+const reference = useReference();
+const { visible: referenceVisible, page: referencePage, query: referenceQuery } = reference;
+
+// 非表示の間はスクロール位置が失われるため、控えておいて戻す
+const previewBody = useTemplateRef("previewBody");
+let previewScroll = { left: 0, top: 0 };
+watch(referenceVisible, async (visible) => {
+  if (!previewBody.value) return;
+  if (visible) {
+    previewScroll = { left: previewBody.value.scrollLeft, top: previewBody.value.scrollTop };
+    return;
+  }
+  await nextTick();
+  previewBody.value.scrollTo(previewScroll);
+});
+
+function handleHelpKey() {
+  if (settingsOpen.value || confirmRequest.value) return;
+  if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
+  else reference.toggle();
+}
+
 useEventListener(window, "keydown", (event) => {
+  if (event.key === "F1" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+    // ブラウザのヘルプを開かせない
+    event.preventDefault();
+    if (!event.repeat && !event.isComposing) handleHelpKey();
+    return;
+  }
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
   const key = event.key.toLowerCase();
   if (key === "s") void (event.shiftKey ? doc.saveAs() : doc.save());
@@ -158,10 +188,26 @@ watch(
           />
         </div>
       </section>
-      <section class="pane" aria-label="プレビュー">
-        <header class="pane-header">
-          プレビュー
-          <span v-if="broken" class="pane-note" role="status">
+      <section class="pane" :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'">
+        <header class="pane-header pane-tabs">
+          <button
+            type="button"
+            class="pane-tab"
+            :aria-pressed="!referenceVisible"
+            @click="referenceVisible = false"
+          >
+            プレビュー
+          </button>
+          <button
+            type="button"
+            class="pane-tab"
+            title="F1"
+            :aria-pressed="referenceVisible"
+            @click="referenceVisible = true"
+          >
+            リファレンス
+          </button>
+          <span v-if="broken && !referenceVisible" class="pane-note" role="status">
             {{
               screen
                 ? "XML に誤りがあるため、直前の表示を残しています"
@@ -169,9 +215,17 @@ watch(
             }}
           </span>
         </header>
-        <div class="pane-body preview">
+        <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
           <WireframePreview v-if="screen" :screen="screen" class="preview-screen" />
         </div>
+        <ReferencePane
+          v-show="referenceVisible"
+          v-model:query="referenceQuery"
+          class="pane-body"
+          :page="referencePage"
+          :visible="referenceVisible"
+          @open="reference.open($event)"
+        />
       </section>
     </main>
     <ProblemList :code="code" :diagnostics="result.diagnostics" @select="editor?.reveal($event)" />
@@ -204,6 +258,28 @@ watch(
   border-bottom: 1px solid var(--ui-border);
   background: var(--ui-bg-muted);
   font-size: 13px;
+}
+
+.pane-tabs {
+  display: flex;
+  align-items: center;
+  padding-block: 0;
+}
+
+.pane-tab {
+  margin-bottom: -1px;
+  padding: 6px 8px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.pane-tab:first-child {
+  margin-left: -8px;
+}
+
+.pane-tab[aria-pressed="true"] {
+  border-bottom-color: var(--ui-primary);
+  font-weight: bold;
 }
 
 .pane-note {
