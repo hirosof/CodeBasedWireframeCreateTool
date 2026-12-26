@@ -18,9 +18,9 @@ declare global {
   }
 }
 
-const picker = (extensions: string[]): PickerOptions => ({
+const picker = (extensions: readonly string[]): PickerOptions => ({
   id: "wireframe",
-  types: [{ description: "ワイヤーフレーム", accept: { "application/xml": extensions } }],
+  types: [{ description: "ワイヤーフレーム", accept: { "application/xml": [...extensions] } }],
 });
 
 /** 選択の取り消しを null に置き換える */
@@ -44,8 +44,8 @@ async function writeHandle(handle: FileSystemFileHandle, bytes: Uint8Array<Array
 /** Chrome・Edge 系：開いたファイルに上書きできる */
 export const overwritePlatform: FilePlatform = {
   canOverwrite: true,
-  async open() {
-    const handles = await orNull(window.showOpenFilePicker!(picker([".wfdata", ".wfproj"])));
+  async open(extensions) {
+    const handles = await orNull(window.showOpenFilePicker!(picker(extensions)));
     if (!handles) return null;
     const file = await handles[0].getFile();
     return { name: file.name, ref: handles[0], bytes: await readFile(file) };

@@ -207,13 +207,18 @@ export function removeEntry(project: Project, id: number): { project: Project; n
 /** 項目に付いているコメントがあるか */
 export const hasComment = ({ before, after }: ProjectEntry) => `${before}${after}`.includes("<!--");
 
-/** .wfdata の内容を入れたプロジェクトを作る。画面の外のコメントは、画面と一緒に残す */
-export function wrapScreen(source: string): Project {
+/** .wfdata の内容を、プロジェクトの中に置く形にする。画面の外のコメントは、画面と一緒に残す */
+export function takeScreen(source: string): string {
   let code = source.replace(/^\s*<\?xml[^]*?\?>/, "").trim();
   // version は最上位の要素に書く決まりのため、<project> に移す
   const tag = listTags(code)[0];
   const version = tag?.name === "screen" && findAttr(code, tag.node, "version")?.attr;
   if (version) code = code.slice(0, version.from).trimEnd() + code.slice(version.to);
+  return code;
+}
+
+/** .wfdata の内容を入れたプロジェクトを作る */
+export function wrapScreen(source: string): Project {
   const empty = { head: '<project version="1" name="無題">', entries: [], tail: "\n</project>\n", nextId: 0 };
-  return addEntry(empty, "screen", code).project;
+  return addEntry(empty, "screen", takeScreen(source)).project;
 }

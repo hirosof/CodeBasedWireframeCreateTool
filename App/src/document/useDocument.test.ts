@@ -181,6 +181,33 @@ describe("プロジェクト", () => {
     expect(suggested).toEqual(["例.wfproj"]);
   });
 
+  it("画面を書き出しても、編集中のファイルは変えない", async () => {
+    const doc = await open(SOURCE.replaceAll("\n", "\r\n"));
+    doc.code.value = '<screen name="一">\n  <use component="部品"/>\n</screen>';
+    target = "一.wfdata";
+    await doc.saveScreen(1, "一");
+    expect(suggested).toEqual(["一.wfdata"]);
+    // 改行は、元のプロジェクトに合わせる
+    expect(files.get("一.wfdata")).toBe('<screen version="1" name="一">\r\n  <column />\r\n</screen>\r\n');
+    expect([doc.displayName.value, doc.dirty.value]).toEqual(["p.wfproj", true]);
+
+    doc.code.value = '<screen name="一"><use component="x"/></screen>';
+    await doc.saveScreen(1, "一");
+    expect(dialogs.notify).toHaveBeenLastCalledWith("error", expect.stringContaining("「x」"));
+    expect(suggested).toHaveLength(1);
+  });
+
+  it("取り込む画面を読む。使えないファイルは理由を知らせる", async () => {
+    const doc = await open();
+    files.set("a.wfdata", '<screen version="1" name="三"/>');
+    opened = "a.wfdata";
+    expect(await doc.pickScreen()).toEqual({ name: "三", code: '<screen name="三"/>' });
+    opened = "p.wfproj";
+    expect(await doc.pickScreen()).toBeNull();
+    expect(dialogs.notify).toHaveBeenLastCalledWith("error", expect.stringContaining("取り込めません"));
+    expect(doc.displayName.value).toBe("p.wfproj");
+  });
+
   it("画面がなければ、何も選ばない", async () => {
     const doc = await open("<project/>");
     expect([doc.selected.value, doc.code.value, doc.dirty.value]).toEqual([null, "", false]);

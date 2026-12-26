@@ -113,8 +113,8 @@ export function joinProject({ head, entries, tail }: Omit<Project, "nextId">): s
   return head + body.join("") + tail;
 }
 
-const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
-const nameOf = (element: XmlElement | null) =>
+export const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
+export const nameOf = (element: XmlElement | null) =>
   normalize(element?.attrs.find((attr) => attr.name === "name")?.value ?? "");
 
 /** プロジェクトの名前。書かれていなければ空文字 */

@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { exportScreen, readScreenFile } from "./exchange";
+import { parseScreen } from "./parse";
+import { createProjectParser, splitProject } from "./project";
+
+function entriesOf(source: string) {
+  const result = splitProject(source);
+  if ("errors" in result) throw new Error(result.errors[0].message);
+  return result.project.entries;
+}
+/** 最後の画面を書き出す */
+function exportLast(source: string) {
+  const entries = entriesOf(source);
+  return exportScreen(entries, entries.at(-1)!.id);
+}
+/** 位置を除いた表示内容 */
+const shapeOf = (value: unknown) =>
+  JSON.parse(JSON.stringify(value, (key, item) => (key === "span" ? undefined : item)));
+
+describe("取り込み", () => {
+  it("version を除き、前後のコメントを残す", () => {
+    expect(readScreenFile('<?xml version="1.0"?>\n<!-- 注 -->\n<screen version="1" name=" ログ  イン ">\n</screen>\n')).toEqual({
+      name: "ログ イン",
+      code: '<!-- 注 -->\n<screen name=" ログ  イン ">\n</screen>',
+    });
+  });
+
+  it.each([
+    ["<screen>\n<row>\n</screen>", "2行目"],
+    ["", "XML に誤り"],
+    ["<project/>", ".wfdata"],
+    ["<box/>", "<screen>"],
+  ])("取り込めない: %j", (source, reason) => {
+    expect(readScreenFile(source)).toEqual({ error: expect.stringContaining(reason) });
+  });
+});
+
+describe("書き出し", () => {
+  const SOURCE = `<project>
+  <component name="ロゴ">
+    <text>a &gt; b</text>
+  </component>
+  <component name="上部" padding="16" gap='8'>
+    <!-- 注 -->
+    <use component="ロゴ" margin="4" />
+    <button>出る</button>
+  </component>
+  <component name="空"/>
+  <component name="確認">
+    <dialog title="確認" width="240">
+      <use component="ロゴ" />
+      <dialog title="中"/>
+    </dialog>
+  </component>
+  <screen name="一覧" device="phone">
+    <!-- <use component="なし" /> -->
+    <row>
+      <use component=" 上部 " width="fill" />
+      <use component="空" height="20" />
+    </row>
+    <table><tr><td><use component="ロゴ" /></td></tr></table>
+    <use component="確認" />
+  </screen>
+</project>`;
+
+  it("共通部品を展開し、字下げを揃える", () => {
+    expect(exportLast(SOURCE)).toEqual({
+      source: `<screen version="1" name="一覧" device="phone">
+  <!-- <use component="なし" /> -->
+  <row>
+    <column width="fill" padding="16" gap='8'>
+      <!-- 注 -->
+      <column margin="4">
+        <text>a &gt; b</text>
+      </column>
+      <button>出る</button>
+    </column>
+    <column height="20" />
+  </row>
+  <table><tr><td><column>
+    <text>a &gt; b</text>
+  </column></td></tr></table>
+  <dialog title="確認" width="240">
+    <column>
+      <text>a &gt; b</text>
+    </column>
+    <dialog title="中"/>
+  </dialog>
+</screen>
+`,
+    });
+  });
+
+  it.each([
+    ["さまざまな呼び出し", SOURCE],
+    [
+      "属性の中の >",
+      '<project><component name="a>b" gap="8"><box title="x>y"/></component><screen><use component="a>b"/></screen></project>',
+    ],
+    [
+      "dialog とほかの部品の混在、使えない場所の dialog",
+      '<project><component name="m"><dialog title="x"/><text>y</text></component><component name="d"><dialog/></component><screen><use component="m"/><row><use component="d"/></row></screen></project>',
+    ],
+  ])("プロジェクトの中と同じ表示になる: %s", (_, source) => {
+    const entries = entriesOf(source);
+    const { id } = entries.at(-1)!;
+    const result = exportScreen(entries, id);
+    if ("error" in result) throw new Error(result.error);
+    const exported = parseScreen(result.source);
+    expect(exported.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(shapeOf(exported.screen)).toEqual(shapeOf(createProjectParser()(entries).get(id)!.screen));
+  });
+
+  it.each([
+    ["画面が壊れている", "<row>", "XML に誤り"],
+    ["共通部品がない", '<screen><use component="x"/></screen>', "「x」"],
+    ["共通部品の名前がない", "<screen><use/></screen>", "component"],
+    ["循環している", '<screen><use component="a"/></screen>', "循環"],
+    ["中の共通部品がない", '<screen><use component="c"/></screen>', "「y」"],
+    ["共通部品が壊れている", '<screen><use component="e"/></screen>', "「e」"],
+  ])("書き出せない: %s", (_, code, reason) => {
+    const entries = [
+      { id: 0, kind: "component", code: '<component name="a"><use component="b"/></component>' },
+      { id: 1, kind: "component", code: '<component name="b"><use component="a"/></component>' },
+      { id: 2, kind: "component", code: '<component name="c"><use component="y"/></component>' },
+      { id: 3, kind: "component", code: '<component name="e"><row>' },
+      { id: 4, kind: "screen", code },
+    ] as const;
+    expect(exportScreen(entries, 4)).toEqual({ error: expect.stringContaining(reason) });
+  });
+});

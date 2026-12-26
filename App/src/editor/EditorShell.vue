@@ -259,6 +259,8 @@ watch(
         :selected="project ? selected : 0"
         @select="project && (selected = $event)"
         @add="actions.add"
+        @import="actions.importScreen"
+        @export="actions.exportScreen"
         @rename="actions.rename"
         @rename-title="actions.renameTitle"
         @duplicate="actions.duplicate"

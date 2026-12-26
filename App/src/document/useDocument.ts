@@ -6,6 +6,8 @@ import type { NewFile } from "../core/newFile";
 import { joinProject, projectName, splitProject } from "../core/project";
 import type { Project } from "../core/project";
 import { parseXml } from "../core/xml";
+import { exportScreen, readScreenFile } from "../core/exchange";
+import { ALL_EXTENSIONS, SCREEN_EXTENSIONS } from "../platform/types";
 import type { FilePlatform, FileRef } from "../platform/types";
 
 /** 自動保存と復元に使う、編集中のファイルの状態 */
@@ -198,32 +200,56 @@ export function useDocument(options: {
     if (file) load(createState(newFileCode(file)));
   }
 
-  async function open() {
-    if (!(await canLeave())) return;
-    const opened = await platform.open();
-    if (!opened) return;
+  /** ファイルを選んで、文字として読む。取り消されたときや、読めなければ null */
+  async function pick(extensions: readonly string[]) {
+    const opened = await platform.open(extensions);
+    if (!opened) return null;
     const decoded = decodeText(opened.bytes);
     if (!decoded) {
       dialogs.notify("error", `「${opened.name}」は UTF-8 のテキストではないため、開けません`);
+      return null;
+    }
+    return { name: opened.name, ref: opened.ref, ...decoded };
+  }
+
+  async function open() {
+    if (!(await canLeave())) return;
+    const picked = await pick(ALL_EXTENSIONS);
+    if (!picked) return;
+    const { name, ref: fileRef, text: content, format } = picked;
+    load({ code: content, savedCode: content, name, fileRef, format });
+  }
+
+  /** プロジェクトに加える画面を、.wfdata から読む。取り消されたときや、読めなければ null */
+  async function pickScreen() {
+    const picked = await pick(SCREEN_EXTENSIONS);
+    if (!picked) return null;
+    const result = readScreenFile(picked.text);
+    if (!("error" in result)) return result;
+    dialogs.notify("error", `「${picked.name}」を取り込めません。${result.error}`);
+    return null;
+  }
+
+  /** プロジェクトの1画面を、.wfdata に書き出す。編集中のファイルは変えない */
+  async function saveScreen(id: number, title: string) {
+    const result = exportScreen(project.value?.entries ?? [], id);
+    if ("error" in result) {
+      dialogs.notify("error", `「${title || "名前なし"}」を書き出せません。${result.error}`);
       return;
     }
-    load({
-      code: decoded.text,
-      savedCode: decoded.text,
-      name: opened.name,
-      fileRef: opened.ref,
-      format: decoded.format,
-    });
+    const bytes = encodeText(result.source, file.value.format);
+    const target = await platform.saveAs(suggestFileName(title, "wfdata"), bytes);
+    if (target) dialogs.notify("success", `「${target.name}」に書き出しました`);
   }
 
   // 選択画面や確認の表示中に、別の操作を重ねて始めない
   let busy = false;
-  function exclusive<T>(action: () => Promise<T>) {
-    return async (): Promise<T | undefined> => {
+  function exclusive<A extends unknown[], T>(action: (...args: A) => Promise<T>) {
+    return async (...args: A): Promise<T | undefined> => {
       if (busy) return undefined;
       busy = true;
       try {
-        return await action();
+        return await action(...args);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         dialogs.notify("error", `操作を完了できませんでした。${reason}`);
@@ -252,6 +278,8 @@ export function useDocument(options: {
     revert,
     createNew: exclusive(createNew),
     open: exclusive(open),
+    pickScreen: exclusive(pickScreen),
+    saveScreen: exclusive(saveScreen),
     save: exclusive(save),
     saveAs: exclusive(saveAs),
     canLeave: exclusive(canLeave),

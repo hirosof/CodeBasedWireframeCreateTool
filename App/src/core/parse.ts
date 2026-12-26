@@ -94,7 +94,7 @@ const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
  */
 export type FindComponent = (name: string) => ComponentContent | "unknown" | "broken" | "cycle";
 
-const COMPONENT_PROBLEMS = {
+export const COMPONENT_PROBLEMS = {
   unknown: "という共通部品はありません",
   broken: "は XML に誤りがあるため、表示できません",
   cycle: "は、この共通部品を呼び出しています。循環する呼び出しは表示できません",

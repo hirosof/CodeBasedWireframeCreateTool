@@ -22,7 +22,10 @@ import { askNewScreen } from "./useNewPrompt";
 
 export const KIND_LABELS = { screen: "画面", component: "共通部品" } as const;
 
-type Doc = Pick<ReturnType<typeof useDocument>, "code" | "project" | "selected" | "updateProject" | "convert">;
+type Doc = Pick<
+  ReturnType<typeof useDocument>,
+  "code" | "project" | "selected" | "updateProject" | "convert" | "pickScreen" | "saveScreen"
+>;
 
 /** 一覧の「＋」と「…」から行う操作 */
 export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof useEntries>) {
@@ -56,7 +59,16 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     return name === null ? null : newComponentCode(name);
   }
 
-  async function add(kind: EntryKind) {
+  /** 取り込む画面を .wfdata から選ぶ。名前が重なれば変える */
+  async function pickCode(): Promise<string | null> {
+    const picked = await doc.pickScreen();
+    if (!picked) return null;
+    const { name, code } = picked;
+    const unique = name === "" ? name : uniqueName(name, namesOf("screen"));
+    return unique === name ? code : setName(code, unique);
+  }
+
+  async function insert(kind: EntryKind, readCode: () => Promise<string | null>) {
     if (!doc.project.value) {
       const answer = await ask(
         "プロジェクトに変えますか？",
@@ -68,13 +80,17 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
       );
       if (answer !== "convert") return;
     }
-    const code = await askCode(kind);
+    const code = await readCode();
     if (code === null) return;
-    // 名前の入力を取り消したときは、.wfdata のまま残す
+    // 名前の入力やファイルの選択を取り消したときは、.wfdata のまま残す
     if (!doc.project.value) doc.convert(wrapScreen(doc.code.value));
     const { project, id } = addEntry(doc.project.value!, kind, code);
     apply(project, id);
   }
+
+  const add = (kind: EntryKind) => insert(kind, () => askCode(kind));
+  const importScreen = () => insert("screen", pickCode);
+  const exportScreen = (item: EntryView) => doc.saveScreen(item.id, item.name);
 
   async function rename(item: EntryView) {
     const name = await askName({
@@ -136,5 +152,5 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     apply(removed, doc.selected.value === item.id ? next : doc.selected.value);
   }
 
-  return { add, rename, renameTitle, duplicate, move, remove };
+  return { add, importScreen, exportScreen, rename, renameTitle, duplicate, move, remove };
 }

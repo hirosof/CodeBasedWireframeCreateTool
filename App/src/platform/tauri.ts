@@ -5,14 +5,17 @@ import type { CloseGuard } from "./index";
 import { saveExtension } from "./types";
 import type { FilePlatform } from "./types";
 
-const filters = (extensions: string[]) => [{ name: "ワイヤーフレーム", extensions }];
+// Tauri では、拡張子の . を付けない
+const filters = (extensions: readonly string[]) => [
+  { name: "ワイヤーフレーム", extensions: extensions.map((extension) => extension.slice(1)) },
+];
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 export const tauriPlatform: FilePlatform = {
   canOverwrite: true,
-  async open() {
+  async open(extensions) {
     const path = await open({
-      filters: filters(["wfdata", "wfproj"]),
+      filters: filters(extensions),
       multiple: false,
       directory: false,
     });
@@ -26,7 +29,7 @@ export const tauriPlatform: FilePlatform = {
   write: (ref, bytes) => writeFile(ref as string, bytes),
   async saveAs(name, bytes) {
     const path = await save({
-      filters: filters([saveExtension(name).slice(1)]),
+      filters: filters([saveExtension(name)]),
       defaultPath: name,
     });
     if (path === null) return null;

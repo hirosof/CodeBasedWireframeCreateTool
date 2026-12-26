@@ -15,6 +15,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [id: number];
   add: [kind: EntryKind];
+  import: [];
+  export: [item: EntryView];
   rename: [item: EntryView];
   renameTitle: [];
   duplicate: [item: EntryView];
@@ -30,6 +32,11 @@ const groups = computed(() =>
   })),
 );
 
+const ADD_SCREEN_ITEMS = [
+  { label: "新しい画面", onSelect: () => emit("add", "screen") },
+  { label: ".wfdata を取り込む", onSelect: () => emit("import") },
+];
+
 const button = { color: "neutral", variant: "ghost", size: "xs" } as const;
 
 function menuOf(item: EntryView, index: number, count: number) {
@@ -37,8 +44,13 @@ function menuOf(item: EntryView, index: number, count: number) {
   const rename = { label: "名前の変更", disabled: item.broken, onSelect: () => emit("rename", item) };
   if (props.title === null) return [[rename]];
   const duplicate = { label: "複製", disabled: item.broken, onSelect: () => emit("duplicate", item) };
+  const exporting = {
+    label: ".wfdata に書き出す",
+    disabled: item.broken,
+    onSelect: () => emit("export", item),
+  };
   return [
-    item.kind === "screen" ? [rename, duplicate] : [rename],
+    item.kind === "screen" ? [rename, duplicate, exporting] : [rename],
     [
       { label: "上へ", disabled: index === 0, onSelect: () => emit("move", item, -1) },
       { label: "下へ", disabled: index === count - 1, onSelect: () => emit("move", item, 1) },
@@ -61,7 +73,11 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
     <section v-for="group in groups" :key="group.label">
       <div class="group">
         <h2>{{ group.label }}</h2>
+        <UDropdownMenu v-if="group.kind === 'screen'" :items="ADD_SCREEN_ITEMS">
+          <UButton v-bind="button" icon="i-lucide-plus" aria-label="画面を追加" title="画面を追加" />
+        </UDropdownMenu>
         <UButton
+          v-else
           v-bind="button"
           icon="i-lucide-plus"
           :aria-label="`${group.label}を追加`"
