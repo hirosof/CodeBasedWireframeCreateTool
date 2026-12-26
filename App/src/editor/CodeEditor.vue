@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { acceptCompletion } from "@codemirror/autocomplete";
 import { indentLess, indentMore } from "@codemirror/commands";
-import { xml } from "@codemirror/lang-xml";
+import { xml, xmlLanguage } from "@codemirror/lang-xml";
 import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
@@ -12,6 +12,7 @@ import { EditorView, basicSetup } from "codemirror";
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
 import { locate } from "../core/locate";
 import type { Diagnostic, Span } from "../core/model";
+import { completeDialogButtons } from "./dialogButtons";
 import { completionElements } from "./schema";
 
 const code = defineModel<string>({ required: true });
@@ -45,6 +46,7 @@ onMounted(() => {
         basicSetup,
         theme.of(themeExtension()),
         xml({ elements: completionElements }),
+        xmlLanguage.data.of({ autocomplete: completeDialogButtons }),
         lintGutter(),
         indentUnit.of(INDENT),
         // Esc の直後の Tab は CodeMirror が処理せず、コード欄の外へ移動できる
