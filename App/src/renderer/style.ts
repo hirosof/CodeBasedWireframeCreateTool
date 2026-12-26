@@ -36,19 +36,27 @@ export function layoutStyle(layout: Layout): CSSProperties {
   };
 }
 
+/** 数値で指定された高さ。中身が収まらなければ伸ばすため、最小値として扱う */
+function fixedHeight(value: number): CSSProperties {
+  return { minHeight: `${value}px`, "--wf-height": `${value}px` };
+}
+
 /** 親の並べ方に応じた、部品自身のサイズと外側の余白 */
 export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSProperties {
   const horizontal = direction === "row";
   const main = horizontal ? node.width : node.height;
   const cross = horizontal ? node.height : node.width;
-  const crossName = horizontal ? "height" : "width";
-  const minMain = horizontal ? "minWidth" : "minHeight";
   const defaultWidth = DEFAULT_WIDTH[node.type];
   const style: CSSProperties = { margin: edges(node.margin) };
 
   if (main.kind === "px") {
-    style.flex = `0 0 ${main.value}px`;
-    style[minMain] = "0";
+    if (horizontal) {
+      style.flex = `0 0 ${main.value}px`;
+      style.minWidth = "0";
+    } else {
+      style.flex = "0 0 auto";
+      Object.assign(style, fixedHeight(main.value));
+    }
   } else if (main.kind === "fr") {
     style.flex = `${main.value} 1 0px`;
     // 横は比率を優先して中身を折り返す。縦は中身の高さを下回らせない
@@ -62,7 +70,13 @@ export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSPro
   }
 
   if (cross.kind === "px") {
-    style[crossName] = `${cross.value}px`;
+    if (horizontal) {
+      Object.assign(style, fixedHeight(cross.value));
+      // 最小値だけでは、並びの高さまで広がってしまう
+      if (align === "stretch") style.alignSelf = "flex-start";
+    } else {
+      style.width = `${cross.value}px`;
+    }
   } else if (cross.kind === "fr") {
     style.alignSelf = "stretch";
   } else if (node.type === "button" && align === "stretch") {
@@ -91,6 +105,6 @@ function dialogSize(size: Size, auto: string): string {
 export function dialogStyle({ width, height }: Dialog): CSSProperties {
   return {
     width: dialogSize(width, "min(480px, 100%)"),
-    height: dialogSize(height, "auto"),
+    ...(height.kind === "px" ? fixedHeight(height.value) : { height: dialogSize(height, "auto") }),
   };
 }

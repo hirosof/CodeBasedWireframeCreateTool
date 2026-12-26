@@ -232,7 +232,7 @@ watch(
         </header>
         <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
           <div v-if="screen" ref="previewScreen" class="preview-screen">
-            <WireframePreview :screen="screen" :dark="wireframeDark" />
+            <WireframePreview :screen="screen" :dark="wireframeDark" guides />
             <div
               v-if="screenSize?.extended"
               class="fold"

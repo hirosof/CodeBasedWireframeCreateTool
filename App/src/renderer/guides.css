@@ -1,0 +1,14 @@
+/* エディタの補助表示。PNG 出力には含めないため、部品のスタイルと分ける */
+[data-stretched] {
+  position: relative;
+}
+
+[data-stretched]::after {
+  position: absolute;
+  top: calc(var(--wf-height) - 1px);
+  right: 0;
+  left: 0;
+  border-top: 2px dashed #d97706;
+  content: "";
+  pointer-events: none;
+}
