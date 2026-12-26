@@ -14,8 +14,8 @@ const items = computed(() => [
 </script>
 
 <template>
-  <div class="dialog-select">
-    <span>ダイアログ</span>
+  <div class="dialog-select" title="表示するダイアログ">
+    <span class="pane-detail">ダイアログ</span>
     <USelect
       v-model="selected"
       :items="items"

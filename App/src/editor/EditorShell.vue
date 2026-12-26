@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { useElementSize, useEventListener, watchDebounced } from "@vueuse/core";
+import { useElementSize, useEventListener, useLocalStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import type { Diagnostic } from "../core/model";
 import { parseScreen } from "../core/parse";
@@ -15,10 +15,12 @@ import CodeEditor from "./CodeEditor.vue";
 import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
+import PaneSplitter from "./PaneSplitter.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
 import SettingsDialog from "./SettingsDialog.vue";
+import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
 import { useDialogView } from "./useDialogView";
 import { useReference } from "./useReference";
@@ -149,6 +151,16 @@ const screenSize = computed(() =>
     : null,
 );
 
+// 左右の幅の割合。ウィンドウが狭い間だけ最小の幅に合わせ、保存した割合は変えない
+const savedRatio = useLocalStorage("wireframe-split", EVEN);
+const { width: panesWidth } = useElementSize(useTemplateRef("panes"));
+// 境界の線の1を除く
+const splitWidth = computed(() => Math.max(panesWidth.value - 1, 0));
+const splitRatio = computed({
+  get: () => clampRatio(savedRatio.value, splitWidth.value),
+  set: (ratio) => (savedRatio.value = ratio),
+});
+
 function notifyFormatFailed({ from, message }: Diagnostic) {
   const line = code.value.slice(0, from).split("\n").length;
   toast.add({
@@ -200,7 +212,11 @@ watch(
       @save-as="doc.saveAs()"
       @settings="settingsOpen = true"
     />
-    <main class="panes">
+    <main
+      ref="panes"
+      class="panes"
+      :style="{ gridTemplateColumns: `${splitRatio}fr 1px ${1 - splitRatio}fr` }"
+    >
       <section class="pane" aria-label="コード">
         <header class="pane-header code-header">
           <span>コード</span>
@@ -223,6 +239,7 @@ watch(
           />
         </div>
       </section>
+      <PaneSplitter v-model="splitRatio" :width="splitWidth" />
       <section class="pane" :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'">
         <header class="pane-header pane-tabs">
           <button
@@ -255,9 +272,12 @@ watch(
               v-model="selectedDialog"
               :views="dialogViews"
             />
-            <span v-if="screenSize" :class="['screen-size', { extended: screenSize.extended }]">
-              {{ screenSize.text }}
-            </span>
+            <span
+              v-if="screenSize"
+              :class="['screen-size', { extended: screenSize.extended }]"
+              :title="screenSize.text + screenSize.detail"
+              >{{ screenSize.text }}<span class="pane-detail">{{ screenSize.detail }}</span></span
+            >
           </div>
         </header>
         <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
@@ -297,20 +317,18 @@ watch(
 <style scoped>
 .panes {
   display: grid;
+  /* 境界の線の重なり順を、ダイアログなど外側の要素に影響させない */
+  isolation: isolate;
   flex: 1;
-  grid-template-columns: 1fr 1fr;
   min-height: 0;
 }
 
 .pane {
   display: flex;
   flex-direction: column;
+  container: pane / inline-size;
   min-width: 0;
   min-height: 0;
-}
-
-.pane + .pane {
-  border-left: 1px solid var(--ui-border-accented);
 }
 
 .pane-header {
@@ -352,7 +370,9 @@ watch(
   font-weight: bold;
 }
 
+/* 同じ誤りは下部にも出るため、狭いときは先に縮める */
 .pane-note {
+  flex: 0 100 auto;
   overflow: hidden;
   margin-left: 12px;
   color: var(--ui-error);
@@ -367,6 +387,21 @@ watch(
   min-width: 0;
   margin-left: auto;
   padding-left: 12px;
+}
+
+/* 見出しが狭いときは、補足の文字を省く */
+@container pane (width < 580px) {
+  .pane-tools :deep(.pane-detail) {
+    display: none;
+  }
+
+  .pane-tools {
+    gap: 8px;
+  }
+}
+
+.screen-size {
+  flex: none;
 }
 
 .screen-size.extended {
