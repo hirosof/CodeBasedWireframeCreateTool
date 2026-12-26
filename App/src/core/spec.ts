@@ -123,8 +123,23 @@ export const STRUCTURE_SPECS = {
 
 export const ELEMENTS: Record<string, ElementSpec> = { ...STRUCTURE_SPECS, ...PART_SPECS };
 
-/** .wfproj だけで使う要素。補完とリファレンスには、まだ載せない */
+/** .wfproj だけで使える要素 */
 export const PROJECT_SPECS = {
+  project: {
+    attrs: { version: { kind: "enum", values: ["1"] }, name: STRING },
+    children: ["screen", "component"],
+  },
   component: { attrs: { name: STRING, ...LAYOUT }, children: [...PART_NAMES, "dialog", "use"] },
   use: { attrs: { component: STRING, ...COMMON }, children: [] },
 } satisfies Record<string, ElementSpec>;
+
+/** 普通の部品を置ける場所には、use も書ける */
+const withUse = ({ attrs, children }: ElementSpec): ElementSpec => ({
+  attrs,
+  children: children.includes(PART_NAMES[0]) ? [...new Set([...children, "use"])] : children,
+});
+
+/** .wfproj で使えるすべての要素。補完とリファレンスで使う */
+export const ALL_ELEMENTS: Record<string, ElementSpec> = Object.fromEntries(
+  Object.entries({ ...ELEMENTS, ...PROJECT_SPECS }).map(([name, spec]) => [name, withUse(spec)]),
+);

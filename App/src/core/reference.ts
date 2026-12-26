@@ -1,6 +1,8 @@
-import type { WfNode } from "./model";
-import { ELEMENTS, PART_NAMES, STRUCTURE_SPECS } from "./spec";
-import type { AttrSpec } from "./spec";
+import type { Diagnostic, Screen, WfNode } from "./model";
+import { createProjectParser, splitProject } from "./project";
+import type { EntrySource } from "./project";
+import { ALL_ELEMENTS, PART_NAMES } from "./spec";
+import type { AttrSpec, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 
 /*
  * リファレンスと補完に出す説明文と記述例。
@@ -8,7 +10,10 @@ import type { AttrSpec } from "./spec";
  * 文中の `<tabs>` のような要素名は、その要素の説明へのリンクになる。
  */
 
-export type ElementName = WfNode["type"] | keyof typeof STRUCTURE_SPECS;
+export type ElementName =
+  | WfNode["type"]
+  | keyof typeof STRUCTURE_SPECS
+  | keyof typeof PROJECT_SPECS;
 
 export interface AttrDoc {
   summary: string;
@@ -18,7 +23,9 @@ export interface AttrDoc {
 
 export interface Example {
   xml: string;
-  /** 表示に使う画面の大きさ（px）。`<screen>` から書いた例では使わない */
+  /** 一緒に使う共通部品のコード。あれば、xml には画面のコードを書く */
+  component?: string;
+  /** 表示に使う画面の大きさ（px）。`<screen>` か `<project>` から書いた例では使わない */
   width?: number;
   height?: number;
   /** 表示する dialog の番号（書いた順、0から）。省略時は最初のもの */
@@ -554,6 +561,101 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
     ],
   },
+  project: {
+    summary: "複数の画面をまとめる。.wfproj の最上位に書く",
+    keywords: ["プロジェクト", "複数画面", "まとめる"],
+    attrs: {
+      version: { summary: "ファイル形式の版", omitted: "`1`" },
+      name: { summary: "プロジェクトの名前。初回保存のファイル名にも使う", omitted: "名前なし" },
+    },
+    notes: [
+      "`<screen>` と `<component>` は、どの順番で書いても構いません。",
+      "普段はツールが書くため、コード欄には表示しません。コード欄には、一覧で選んだ画面か共通部品だけを表示します。",
+      "別のエディタで書くときや、誤りのある `.wfproj` を直すときに使います。",
+    ],
+    examples: [
+      {
+        xml: `<project version="1" name="サンプルアプリ">
+    <screen name="ログイン" width="320" height="120" padding="16" gap="16">
+        <heading>ログイン</heading>
+        <button variant="primary">次へ</button>
+    </screen>
+
+    <screen name="ホーム" width="320" height="120" padding="16">
+        <text>ようこそ</text>
+    </screen>
+</project>`,
+      },
+    ],
+  },
+  component: {
+    summary: "共通部品。複数の画面で使い回す部品をまとめる",
+    keywords: ["共通部品", "コンポーネント", "使い回し", "再利用", "テンプレート"],
+    attrs: {
+      name: {
+        summary: "共通部品の名前。`<use>` で呼び出すときに使う",
+        omitted: "名前なし。呼び出せないため警告する",
+      },
+    },
+    notes: [
+      "`.wfproj` で使えます。一覧の「共通部品」の「＋」で追加できます。",
+      "中の部品は縦に並びます。別の共通部品も呼び出せますが、互いに呼び出し合うとエラーになります。",
+      "`<dialog>` を入れると、同じダイアログを複数の画面で使い回せます。1つの共通部品に、`<dialog>` とほかの部品は混ぜられません。",
+      "一覧で名前を変えると、呼び出している `<use>` も書き換わります。",
+    ],
+    examples: [
+      {
+        component: `<component name="上部" padding="8" gap="8">
+    <heading level="2">サンプルアプリ</heading>
+    <divider />
+</component>`,
+        xml: `<screen name="ホーム" width="320" height="120">
+    <use component="上部" />
+    <text margin="8">ようこそ</text>
+</screen>`,
+      },
+      {
+        component: `<component name="削除の確認">
+    <dialog title="削除の確認" width="240" padding="16">
+        <text>削除しますか？</text>
+    </dialog>
+</component>`,
+        xml: `<screen name="ユーザー一覧" width="400" height="200" padding="16">
+    <text>背景の画面</text>
+    <use component="削除の確認" />
+</screen>`,
+      },
+    ],
+  },
+  use: {
+    summary: "共通部品を呼び出して置く",
+    keywords: ["共通部品", "コンポーネント", "呼び出し", "使い回し", "再利用"],
+    attrs: {
+      component: {
+        summary: "呼び出す `<component>` の名前",
+        omitted: "省略できない。エラーになり、何も表示しない",
+      },
+    },
+    notes: [
+      "`.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。",
+      "中身を入れた `<column>` と同じように並びます。",
+      "`<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。",
+    ],
+    examples: [
+      {
+        component: `<component name="利用者" padding="8" gap="8">
+    <image width="64" height="48">写真</image>
+    <text>名前</text>
+</component>`,
+        xml: `<screen name="一覧" width="400" height="160" padding="16">
+    <row gap="16">
+        <use component="利用者" width="1fr" />
+        <use component="利用者" width="1fr" />
+    </row>
+</screen>`,
+      },
+    ],
+  },
 };
 
 export const TOPIC_DOCS = {
@@ -646,6 +748,7 @@ export const GROUPS: readonly { title: string; names: readonly ElementName[] }[]
   { title: "表示", names: ["image", "list", "table", "menu", "tabs"] },
   { title: "重ね表示", names: ["dialog"] },
   { title: "画面と項目", names: ["screen", "item", "tr", "th", "td"] },
+  { title: "プロジェクト", names: ["project", "component", "use"] },
 ];
 const ELEMENT_NAMES = GROUPS.flatMap((group) => group.names);
 
@@ -679,12 +782,12 @@ const COMMON_ATTRS = ["width", "height", "margin"];
 
 /** 属性の表。多くの部品に共通する属性は後に置く */
 export function listAttrs(element: ElementName) {
-  const names = Object.keys(ELEMENTS[element].attrs);
+  const names = Object.keys(ALL_ELEMENTS[element].attrs);
   const own = names.filter((name) => !COMMON_ATTRS.includes(name));
   const common = COMMON_ATTRS.filter((name) => names.includes(name));
   return [...own, ...common].map((name) => ({
     name,
-    values: describeValues(ELEMENTS[element].attrs[name]),
+    values: describeValues(ALL_ELEMENTS[element].attrs[name]),
     ...findAttrDoc(element, name)!,
   }));
 }
@@ -693,15 +796,14 @@ const link = (name: string) => `\`<${name}>\``;
 
 /** 書ける場所 */
 export function describeParents(element: ElementName): string {
-  if (element === "screen") return "最上位";
-  return ELEMENT_NAMES.filter((name) => ELEMENTS[name].children.includes(element))
-    .map(link)
-    .join("・");
+  const root = element === "screen" || element === "project" ? ["最上位"] : [];
+  const parents = ELEMENT_NAMES.filter((name) => ALL_ELEMENTS[name].children.includes(element));
+  return [...root, ...parents.map(link)].join("・");
 }
 
 /** 中に書けるもの */
 export function describeChildren(element: ElementName): string {
-  const { attrs, children } = ELEMENTS[element];
+  const { attrs, children } = ALL_ELEMENTS[element];
   if (children.length === 0) return Object.hasOwn(attrs, "text") ? "文字" : "なし";
   const anyPart = PART_NAMES.every((name) => children.includes(name));
   if (!anyPart) return children.map(link).join("・");
@@ -714,6 +816,33 @@ export function describeChildren(element: ElementName): string {
 export function toScreenSource({ xml, width = 400, height = 0 }: Example): string {
   if (xml.startsWith("<screen")) return xml;
   return `<screen width="${width}" height="${height}" padding="16" gap="16">${xml}</screen>`;
+}
+
+/** 記述例を、画面と共通部品に分ける */
+function readExample(example: Example): { entries: EntrySource[] } | { errors: Diagnostic[] } {
+  if (example.xml.startsWith("<project")) {
+    const result = splitProject(example.xml);
+    return "errors" in result ? result : { entries: result.project.entries };
+  }
+  const entries: EntrySource[] = [{ id: 0, kind: "screen", code: toScreenSource(example) }];
+  if (example.component) entries.push({ id: 1, kind: "component", code: example.component });
+  return { entries };
+}
+
+/** 記述例の表示内容。`<project>` から書いた例では、最初の画面を表示する */
+export function renderExample(example: Example): {
+  screen: Screen | null;
+  diagnostics: Diagnostic[];
+} {
+  const result = readExample(example);
+  if ("errors" in result) return { screen: null, diagnostics: result.errors };
+  const { entries } = result;
+  const views = createProjectParser()(entries);
+  const first = entries.find(({ kind }) => kind === "screen");
+  return {
+    screen: (first && views.get(first.id)?.screen) ?? null,
+    diagnostics: [...views.values()].flatMap((view) => view.diagnostics),
+  };
 }
 
 export type Entry = { kind: "element"; name: ElementName } | { kind: "topic"; id: TopicId };

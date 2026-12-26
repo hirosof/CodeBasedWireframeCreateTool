@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseScreen } from "./parse";
 import {
   ELEMENT_DOCS,
   GROUPS,
@@ -10,15 +9,16 @@ import {
   findAttrDoc,
   isElementName,
   listAttrs,
+  renderExample,
   searchReference,
   toScreenSource,
 } from "./reference";
 import type { ElementName, Example, TopicDoc } from "./reference";
-import { ELEMENTS } from "./spec";
+import { ALL_ELEMENTS } from "./spec";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
-const elements = Object.keys(ELEMENTS) as ElementName[];
+const elements = Object.keys(ALL_ELEMENTS) as ElementName[];
 
 function namesIn(element: XmlElement): string[] {
   return [
@@ -38,7 +38,7 @@ describe("説明の過不足", () => {
   });
 
   it.each(elements)("<%s> のすべての属性に説明があり、定義にない属性の説明がない", (name) => {
-    const attrs = Object.keys(ELEMENTS[name].attrs);
+    const attrs = Object.keys(ALL_ELEMENTS[name].attrs);
     for (const attr of attrs) {
       const doc = findAttrDoc(name, attr);
       expect(doc?.summary, attr).toBeTruthy();
@@ -51,7 +51,7 @@ describe("説明の過不足", () => {
   it("使われていない共通の属性の説明がない", () => {
     for (const attr of Object.keys(SHARED_ATTRS)) {
       const used = elements.some(
-        (name) => attr in ELEMENTS[name].attrs && !ELEMENT_DOCS[name].attrs?.[attr],
+        (name) => attr in ALL_ELEMENTS[name].attrs && !ELEMENT_DOCS[name].attrs?.[attr],
       );
       expect(used, attr).toBe(true);
     }
@@ -70,7 +70,7 @@ describe("記述例", () => {
   ].flatMap(([name, doc]) => doc.examples.map((example): [string, Example] => [name, example]));
 
   it.each(examples)("%s の例に指摘が出ない", (_, example) => {
-    const { screen, diagnostics } = parseScreen(toScreenSource(example));
+    const { screen, diagnostics } = renderExample(example);
     expect(diagnostics).toEqual([]);
     expect(screen).not.toBeNull();
   });
@@ -79,17 +79,29 @@ describe("記述例", () => {
     const { examples } = ELEMENT_DOCS[name];
     expect(examples.length).toBeGreaterThan(0);
     for (const example of examples) {
-      expect(namesIn(parseXml(toScreenSource(example)).root!)).toContain(name);
+      const source = example.xml.startsWith("<project") ? example.xml : toScreenSource(example);
+      const names = [source, example.component ?? ""].flatMap((xml) => {
+        const { root } = parseXml(xml);
+        return root ? namesIn(root) : [];
+      });
+      expect(names).toContain(name);
       if (name === "screen") expect(example.xml).toMatch(/^<screen/);
     }
   });
 });
 
+it("共通部品と画面に分けた例は、組み合わせて表示する", () => {
+  const { screen } = renderExample(ELEMENT_DOCS.use.examples[0]);
+  expect(JSON.stringify(screen)).toContain("写真");
+});
+
 it("書ける場所と、中に書けるものを定義から作る", () => {
   expect(describeParents("item")).toBe("`<select>`・`<list>`・`<menu>`・`<tabs>`");
-  expect(describeParents("screen")).toBe("最上位");
-  expect(describeChildren("screen")).toBe("すべての部品・`<dialog>`");
-  expect(describeChildren("td")).toBe("文字・すべての部品");
+  expect(describeParents("screen")).toBe("最上位・`<project>`");
+  expect(describeParents("project")).toBe("最上位");
+  expect(describeChildren("project")).toBe("`<screen>`・`<component>`");
+  expect(describeChildren("screen")).toBe("すべての部品・`<dialog>`・`<use>`");
+  expect(describeChildren("td")).toBe("文字・すべての部品・`<use>`");
   expect(describeChildren("tr")).toBe("`<th>`・`<td>`");
   expect(describeChildren("button")).toBe("文字");
   expect(describeChildren("input")).toBe("なし");
@@ -103,6 +115,7 @@ describe("検索", () => {
     expect(names("tabs")[0]).toBe("tabs");
     expect(names("プルダウン")).toEqual(["select"]);
     expect(names("ボタン")).toContain("button");
+    expect(names("共通部品").slice(0, 2)).toEqual(["component", "use"]);
   });
 
   it("名前が完全に一致する要素を先に出す", () => {

@@ -1,35 +1,34 @@
 <script setup lang="ts">
-import UButton from "@nuxt/ui/components/Button.vue";
-import { useClipboard } from "@vueuse/core";
 import { computed } from "vue";
 import { listDialogs } from "../../core/dialogs";
-import { parseScreen } from "../../core/parse";
-import { toScreenSource } from "../../core/reference";
+import { renderExample } from "../../core/reference";
 import type { Example } from "../../core/reference";
+import CopyButton from "../CopyButton.vue";
 import WireframePreview from "../../renderer/WireframePreview.vue";
 import { wireframeDark } from "../useSettings";
 
 const props = defineProps<{ example: Example }>();
-const screen = computed(() => parseScreen(toScreenSource(props.example)).screen);
+const screen = computed(() => renderExample(props.example).screen);
 const dialogs = computed(
   () => (screen.value && listDialogs(screen.value)[props.example.dialog ?? 0]?.layers) ?? [],
 );
-const { copy, copied } = useClipboard({ legacy: true });
+/** そのまま貼れるよう、コード欄に表示する単位で分ける */
+const sources = computed(() => {
+  const { component, xml } = props.example;
+  if (!component) return [{ label: "", code: xml }];
+  return [
+    { label: "共通部品", code: component },
+    { label: "画面", code: xml },
+  ];
+});
 </script>
 
 <template>
   <div class="example">
-    <div class="source">
-      <pre tabindex="0" aria-label="記述例">{{ example.xml }}</pre>
-      <UButton
-        class="copy"
-        color="neutral"
-        variant="outline"
-        size="xs"
-        :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
-        :label="copied ? 'コピーしました' : 'コピー'"
-        @click="copy(example.xml)"
-      />
+    <div v-for="{ label, code } in sources" :key="label" class="source">
+      <div v-if="label" class="label">{{ label }}</div>
+      <pre tabindex="0" :aria-label="`記述例 ${label}`.trim()">{{ code }}</pre>
+      <CopyButton class="copy" :text="code" />
     </div>
     <div class="result">
       <WireframePreview
@@ -58,6 +57,18 @@ pre {
   background: var(--ui-bg-muted);
   font-family: Consolas, Menlo, "BIZ UDGothic", monospace;
   font-size: 13px;
+}
+
+.source + .source {
+  border-top: 1px solid var(--ui-border-accented);
+}
+
+.label {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  color: var(--ui-text-muted);
+  font-size: 12px;
 }
 
 .copy {

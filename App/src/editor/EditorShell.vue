@@ -31,6 +31,7 @@ import { useEntries } from "./useEntries";
 import { useEntryActions } from "./useEntryActions";
 import { nameRequest } from "./useNamePrompt";
 import { askNewFile, newRequest } from "./useNewPrompt";
+import type { CompletionScope } from "./schema";
 import { useReference } from "./useReference";
 import { colorMode, settings, wireframeDark } from "./useSettings";
 
@@ -89,6 +90,16 @@ const problems = computed(() =>
     ? [{ id: null, name: "", code: code.value, diagnostics: entries.fileProblems.value }]
     : entries.items.value.map((item) => ({ ...item, name: label(item.name) })),
 );
+
+const completionScope = computed((): CompletionScope => {
+  if (unsplit.value) return { root: "project", components: [] };
+  if (!project.value) return { root: "screen", components: null };
+  // 自分自身を呼び出すと循環するため、候補から除く
+  const names = entries.items.value
+    .filter(({ kind, id, name }) => kind === "component" && id !== selected.value && name !== "")
+    .map(({ name }) => name);
+  return { root: entries.current.value?.kind ?? "screen", components: [...new Set(names)] };
+});
 
 async function openProblem(id: number | null, span: Span) {
   if (project.value) selected.value = id;
@@ -303,6 +314,7 @@ watch(
               :entry="selected"
               :diagnostics="entries.current.value?.diagnostics ?? entries.fileProblems.value"
               :dark="colorMode === 'dark'"
+              :scope="completionScope"
               @format-failed="notifyFormatFailed"
             />
           </div>

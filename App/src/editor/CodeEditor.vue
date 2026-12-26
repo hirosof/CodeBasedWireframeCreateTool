@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { acceptCompletion, closeCompletion } from "@codemirror/autocomplete";
+import type { CompletionContext } from "@codemirror/autocomplete";
 import {
   indentLess,
   indentMore,
@@ -9,7 +10,7 @@ import {
   undo,
   undoDepth,
 } from "@codemirror/commands";
-import { xml, xmlLanguage } from "@codemirror/lang-xml";
+import { autoCloseTags, xmlLanguage } from "@codemirror/lang-xml";
 import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Compartment, EditorState, Transaction } from "@codemirror/state";
@@ -18,13 +19,14 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { keymap } from "@codemirror/view";
 import type { Command } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { formatXml } from "../core/format";
 import { locate } from "../core/locate";
 import type { Diagnostic, Span } from "../core/model";
 import { completeDialogButtons } from "./dialogButtons";
 import { diffLines } from "./diffLines";
-import { completionElements } from "./schema";
+import { createCompletionSource } from "./schema";
+import type { CompletionScope } from "./schema";
 
 const code = defineModel<string>({ required: true });
 const props = defineProps<{
@@ -32,6 +34,7 @@ const props = defineProps<{
   entry: number | null;
   diagnostics: Diagnostic[];
   dark: boolean;
+  scope: CompletionScope;
 }>();
 const emit = defineEmits<{ formatFailed: [error: Diagnostic] }>();
 const host = useTemplateRef<HTMLElement>("host");
@@ -41,6 +44,10 @@ const canRedo = ref(false);
 
 const theme = new Compartment();
 const themeExtension = () => (props.dark ? oneDark : []);
+
+/** 画面の切り替えや共通部品の追加で候補が変わるため、補完を開くたびに最新のものを使う */
+const completionSource = computed(() => createCompletionSource(props.scope));
+const completeXml = (context: CompletionContext) => completionSource.value(context);
 
 const INDENT = " ".repeat(4);
 
@@ -88,7 +95,9 @@ const createState = (doc: string) =>
     extensions: [
       basicSetup,
       theme.of(themeExtension()),
-      xml({ elements: completionElements }),
+      xmlLanguage,
+      autoCloseTags,
+      xmlLanguage.data.of({ autocomplete: completeXml }),
       xmlLanguage.data.of({ autocomplete: completeDialogButtons }),
       lintGutter(),
       indentUnit.of(INDENT),
