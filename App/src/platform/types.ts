@@ -1,0 +1,24 @@
+/**
+ * ファイルを指すもの。ブラウザではファイルハンドル、Tauri ではパス。
+ * 中身は各 platform だけが扱い、自動保存のために複製できる値に限る。
+ */
+export type FileRef = unknown;
+
+export interface FileTarget {
+  name: string;
+  /** 上書きできない環境では null */
+  ref: FileRef | null;
+}
+
+export interface FilePlatform {
+  /** 開いたファイルに上書きできるか。できなければ保存はダウンロードになる */
+  canOverwrite: boolean;
+  /** ファイルを選んで読む。取り消されたら null */
+  open(): Promise<(FileTarget & { bytes: Uint8Array }) | null>;
+  /** 選択済みのファイルを読む。なくなっていれば null */
+  read(ref: FileRef): Promise<Uint8Array | null>;
+  /** 選択済みのファイルに上書きする */
+  write(ref: FileRef, bytes: Uint8Array<ArrayBuffer>): Promise<void>;
+  /** 保存先を選んで書く。取り消されたら null */
+  saveAs(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<FileTarget | null>;
+}

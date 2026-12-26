@@ -38,13 +38,13 @@ const items = computed(() =>
 
 <style scoped>
 .problems {
-  border-top: 1px solid #ccc;
+  border-top: 1px solid var(--ui-border-accented);
   font-size: 13px;
 }
 
 .summary {
   padding: 4px 12px;
-  background: #f5f5f5;
+  background: var(--ui-bg-muted);
 }
 
 .list {
@@ -70,7 +70,7 @@ const items = computed(() =>
 
 .item:hover,
 .item:focus-visible {
-  background: #e8f0fe;
+  background: var(--ui-bg-elevated);
 }
 
 .severity {
@@ -79,11 +79,11 @@ const items = computed(() =>
 }
 
 .severity.error {
-  color: #b00020;
+  color: var(--ui-error);
 }
 
 .severity.warning {
-  color: #8a5a00;
+  color: var(--ui-warning);
 }
 
 .line {

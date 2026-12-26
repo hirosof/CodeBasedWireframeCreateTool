@@ -4,7 +4,8 @@ import { indentLess, indentMore } from "@codemirror/commands";
 import { xml } from "@codemirror/lang-xml";
 import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
+import { oneDark } from "@codemirror/theme-one-dark";
 import { keymap } from "@codemirror/view";
 import type { Command } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
@@ -13,9 +14,12 @@ import type { Diagnostic, Span } from "../core/model";
 import { completionElements } from "./schema";
 
 const code = defineModel<string>({ required: true });
-const props = defineProps<{ diagnostics: Diagnostic[] }>();
+const props = defineProps<{ diagnostics: Diagnostic[]; dark: boolean }>();
 const host = useTemplateRef<HTMLElement>("host");
 let view: EditorView | undefined;
+
+const theme = new Compartment();
+const themeExtension = () => (props.dark ? oneDark : []);
 
 const INDENT = " ".repeat(4);
 
@@ -38,6 +42,7 @@ onMounted(() => {
       doc: code.value,
       extensions: [
         basicSetup,
+        theme.of(themeExtension()),
         xml({ elements: completionElements }),
         lintGutter(),
         indentUnit.of(INDENT),
@@ -78,6 +83,11 @@ function reveal({ from, to }: Span) {
   view.focus();
 }
 defineExpose({ reveal });
+
+watch(
+  () => props.dark,
+  () => view?.dispatch({ effects: theme.reconfigure(themeExtension()) }),
+);
 
 // 外から内容が差し替えられたときだけ、エディタに反映する
 watch(code, (value) => {

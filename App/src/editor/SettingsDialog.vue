@@ -1,0 +1,57 @@
+<script setup lang="ts">
+import UModal from "@nuxt/ui/components/Modal.vue";
+import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
+import { computed } from "vue";
+import { settings } from "./useSettings";
+
+const open = defineModel<boolean>("open", { required: true });
+
+const confirmClose = computed({
+  get: () => (settings.value.confirmClose ? "on" : "off"),
+  set: (value) => (settings.value.confirmClose = value === "on"),
+});
+
+const CONFIRM_ITEMS = [
+  { label: "確認する", value: "on" },
+  { label: "確認しない", value: "off" },
+];
+const STARTUP_ITEMS = [
+  { label: "前回の続きを開く", value: "restore" },
+  { label: "新規で始める", value: "new" },
+];
+const THEME_ITEMS = [
+  { label: "システムに合わせる", value: "auto" },
+  { label: "ライト", value: "light" },
+  { label: "ダーク", value: "dark" },
+];
+</script>
+
+<template>
+  <UModal v-model:open="open" title="設定" description="変更はすぐに反映されます">
+    <template #body>
+      <div class="flex flex-col gap-6">
+        <URadioGroup
+          v-model="confirmClose"
+          legend="未保存のまま閉じるとき"
+          orientation="horizontal"
+          :ui="{ fieldset: 'gap-x-6' }"
+          :items="CONFIRM_ITEMS"
+        />
+        <URadioGroup
+          v-model="settings.startup"
+          legend="起動したとき"
+          orientation="horizontal"
+          :ui="{ fieldset: 'gap-x-6' }"
+          :items="STARTUP_ITEMS"
+        />
+        <URadioGroup
+          v-model="settings.theme"
+          legend="配色"
+          orientation="horizontal"
+          :ui="{ fieldset: 'gap-x-6' }"
+          :items="THEME_ITEMS"
+        />
+      </div>
+    </template>
+  </UModal>
+</template>
