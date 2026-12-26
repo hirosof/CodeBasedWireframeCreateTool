@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import UButton from "@nuxt/ui/components/Button.vue";
+import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
+import UFormField from "@nuxt/ui/components/FormField.vue";
+import UInput from "@nuxt/ui/components/Input.vue";
+import UModal from "@nuxt/ui/components/Modal.vue";
+import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
+import { computed, reactive, watch } from "vue";
+import { parseLength } from "../core/newFile";
+import type { NewScreenSize } from "../core/newFile";
+import { DEVICES } from "../core/spec";
+import { newRequest } from "./useNewPrompt";
+
+const KIND_ITEMS = [
+  { label: "画面1つ", value: "screen" },
+  { label: "プロジェクト", value: "project" },
+];
+const DEVICE_LABELS = { phone: "スマートフォン", tablet: "タブレット", desktop: "デスクトップ" };
+const SIZE_ITEMS = [
+  ...(Object.keys(DEVICES) as (keyof typeof DEVICES)[]).map((device) => ({
+    label: `${DEVICE_LABELS[device]}（${DEVICES[device].width} × ${DEVICES[device].height}）`,
+    value: device,
+  })),
+  { label: "指定する", value: "custom" as const },
+];
+
+const createForm = (name: string) => ({
+  kind: "screen" as "screen" | "project",
+  project: "無題",
+  name,
+  size: "desktop" as keyof typeof DEVICES | "custom",
+  width: String(DEVICES.desktop.width),
+  height: String(DEVICES.desktop.height),
+  autoHeight: false,
+});
+const form = reactive(createForm(""));
+watch(newRequest, (request) => request && Object.assign(form, createForm(request.initialName)));
+
+const isFile = computed(() => newRequest.value?.target === "file");
+const isProject = computed(() => isFile.value && form.kind === "project");
+
+const trim = (text: string) => text.replace(/\s+/g, " ").trim();
+const project = computed(() => trim(form.project));
+const name = computed(() => trim(form.name));
+const nameProblem = computed(() =>
+  name.value === "" ? null : (newRequest.value?.validate(name.value) ?? null),
+);
+
+const width = computed(() => parseLength(form.width));
+const height = computed(() => parseLength(form.height));
+const lengthProblem = (text: string, value: number | null) =>
+  text.trim() !== "" && value === null ? "1以上の整数にしてください" : undefined;
+
+const size = computed((): NewScreenSize | null => {
+  if (form.size !== "custom") return { device: form.size };
+  if (width.value === null) return null;
+  if (form.autoHeight) return { width: width.value, height: null };
+  return height.value === null ? null : { width: width.value, height: height.value };
+});
+const ready = computed(
+  () =>
+    name.value !== "" &&
+    nameProblem.value === null &&
+    size.value !== null &&
+    (!isProject.value || project.value !== ""),
+);
+
+function submit() {
+  if (!ready.value || !size.value) return;
+  newRequest.value?.resolve({
+    project: isProject.value ? project.value : null,
+    screen: { name: name.value, size: size.value },
+  });
+}
+
+/** 選択ボタンとチェックボックスは Enter を無視するため、入力欄と同じように作成する */
+function submitFromChoice(event: KeyboardEvent) {
+  const role = (event.target as HTMLElement).getAttribute("role");
+  if (role === "radio" || role === "checkbox") submit();
+}
+
+const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).select();
+</script>
+
+<template>
+  <UModal
+    :open="newRequest !== null"
+    :title="isFile ? '新規作成' : '画面の追加'"
+    description="名前とサイズは、後からコードで変えられます"
+    :ui="{ footer: 'justify-end' }"
+    @update:open="(open: boolean) => !open && newRequest?.resolve(null)"
+  >
+    <template #body>
+      <form
+        id="new-form"
+        class="flex flex-col gap-5"
+        @submit.prevent="submit"
+        @keydown.enter="submitFromChoice"
+      >
+        <URadioGroup
+          v-if="isFile"
+          v-model="form.kind"
+          legend="種類"
+          orientation="horizontal"
+          :ui="{ fieldset: 'gap-x-6' }"
+          :items="KIND_ITEMS"
+        />
+        <UFormField v-if="isProject" label="プロジェクトの名前">
+          <UInput v-model="form.project" class="w-full" autocomplete="off" @focus="selectAll" />
+        </UFormField>
+        <UFormField
+          :label="isProject ? '最初の画面の名前' : '名前'"
+          :error="nameProblem ?? undefined"
+        >
+          <UInput
+            v-model="form.name"
+            class="w-full"
+            autocomplete="off"
+            autofocus
+            @focus="selectAll"
+          />
+        </UFormField>
+        <URadioGroup v-model="form.size" legend="サイズ" :items="SIZE_ITEMS" />
+        <div v-if="form.size === 'custom'" class="flex flex-col gap-3 pl-6">
+          <div class="flex gap-4">
+            <UFormField label="幅" class="flex-1" :error="lengthProblem(form.width, width)">
+              <UInput
+                v-model="form.width"
+                class="w-full"
+                inputmode="numeric"
+                autocomplete="off"
+                @focus="selectAll"
+              />
+            </UFormField>
+            <UFormField
+              label="高さ"
+              class="flex-1"
+              :error="form.autoHeight ? undefined : lengthProblem(form.height, height)"
+            >
+              <UInput
+                v-model="form.height"
+                class="w-full"
+                inputmode="numeric"
+                autocomplete="off"
+                :disabled="form.autoHeight"
+                @focus="selectAll"
+              />
+            </UFormField>
+          </div>
+          <UCheckbox v-model="form.autoHeight" label="高さを中身に合わせる" />
+        </div>
+      </form>
+    </template>
+    <template #footer>
+      <UButton
+        label="キャンセル"
+        color="neutral"
+        variant="outline"
+        @click="newRequest?.resolve(null)"
+      />
+      <UButton type="submit" form="new-form" :label="isFile ? '作成' : '追加'" :disabled="!ready" />
+    </template>
+  </UModal>
+</template>

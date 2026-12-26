@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import { parser } from "@lezer/xml";
+import { escapeAttr } from "./newFile";
 import type { EntryKind, Project, ProjectEntry } from "./project";
 
 /*
@@ -9,8 +10,6 @@ import type { EntryKind, Project, ProjectEntry } from "./project";
 
 const DEFAULT_INDENT = " ".repeat(4);
 const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
-const escapeAttr = (value: string) =>
-  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const ENTITIES: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&amp;": "&" };
 const unescapeAttr = (raw: string) => raw.replace(/&(?:lt|gt|quot|apos|amp);/g, (e) => ENTITIES[e]);
 
@@ -218,8 +217,3 @@ export function wrapScreen(source: string): Project {
   const empty = { head: '<project version="1" name="無題">', entries: [], tail: "\n</project>\n", nextId: 0 };
   return addEntry(empty, "screen", code).project;
 }
-
-export const newEntryCode = (kind: EntryKind, name: string) =>
-  kind === "screen"
-    ? `<screen name="${escapeAttr(name)}" device="desktop">\n\n</screen>`
-    : `<component name="${escapeAttr(name)}">\n\n</component>`;

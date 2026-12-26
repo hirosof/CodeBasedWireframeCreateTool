@@ -17,6 +17,7 @@ import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
 import EntryList from "./EntryList.vue";
 import NameDialog from "./NameDialog.vue";
+import NewDialog from "./NewDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import ProblemList from "./ProblemList.vue";
@@ -29,6 +30,7 @@ import { useDialogView } from "./useDialogView";
 import { useEntries } from "./useEntries";
 import { useEntryActions } from "./useEntryActions";
 import { nameRequest } from "./useNamePrompt";
+import { askNewFile, newRequest } from "./useNewPrompt";
 import { useReference } from "./useReference";
 import { colorMode, settings, wireframeDark } from "./useSettings";
 
@@ -64,6 +66,7 @@ const doc = useDocument({
           { label: "別名で保存", value: "saveAs", primary: true },
         ],
       )) ?? "cancel",
+    askNewFile,
     notify: (kind, message) => {
       toast.add({ title: message, color: kind, duration: kind === "error" ? 8000 : 2500 });
     },
@@ -197,8 +200,13 @@ function notifyFormatFailed({ from, message }: Diagnostic) {
   });
 }
 
+/** 答えを待っている画面があるか。その間に、別のファイルを開くなどの操作を始めない */
+const asking = computed(
+  () => confirmRequest.value !== null || nameRequest.value !== null || newRequest.value !== null,
+);
+
 function handleHelpKey() {
-  if (settingsOpen.value || confirmRequest.value || nameRequest.value) return;
+  if (settingsOpen.value || asking.value) return;
   if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
   else reference.toggle();
 }
@@ -212,10 +220,11 @@ useEventListener(window, "keydown", (event) => {
   }
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
   const key = event.key.toLowerCase();
-  if (key === "s") void (event.shiftKey ? doc.saveAs() : doc.save());
-  else if (key === "o" && !event.shiftKey) void doc.open();
-  else return;
+  if (key !== "s" && !(key === "o" && !event.shiftKey)) return;
   event.preventDefault();
+  if (asking.value) return;
+  if (key === "o") void doc.open();
+  else void (event.shiftKey ? doc.saveAs() : doc.save());
 });
 
 watch(
@@ -370,6 +379,7 @@ watch(
     <SettingsDialog v-model:open="settingsOpen" />
     <ConfirmDialog />
     <NameDialog />
+    <NewDialog />
   </div>
 </template>
 

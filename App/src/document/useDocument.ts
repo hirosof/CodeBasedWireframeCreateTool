@@ -1,6 +1,8 @@
 import { computed, ref, shallowRef } from "vue";
 import { DEFAULT_FORMAT, decodeText, encodeText, suggestFileName } from "../core/textFile";
 import type { TextFormat } from "../core/textFile";
+import { newFileCode } from "../core/newFile";
+import type { NewFile } from "../core/newFile";
 import { joinProject, projectName, splitProject } from "../core/project";
 import type { Project } from "../core/project";
 import { parseXml } from "../core/xml";
@@ -28,13 +30,16 @@ export interface DocumentDialogs {
   confirmUnsaved(name: string): Promise<"save" | "discard" | "cancel">;
   /** ほかで変更されたファイルをどうするか */
   confirmOverwrite(name: string): Promise<"overwrite" | "saveAs" | "cancel">;
+  /** 新しいファイルの種類、名前、サイズ。取り消されたら null */
+  askNewFile(): Promise<NewFile | null>;
   notify(kind: "success" | "error", message: string): void;
 }
 
-export const NEW_SCREEN = `<screen version="1" name="無題" device="desktop">
-
-</screen>
-`;
+/** 起動したときに開く、最小の画面 */
+export const NEW_SCREEN = newFileCode({
+  project: null,
+  screen: { name: "無題", size: { device: "desktop" } },
+});
 
 export function createState(code: string): DocumentState {
   return { code, savedCode: code, name: null, fileRef: null, format: DEFAULT_FORMAT };
@@ -188,7 +193,9 @@ export function useDocument(options: {
   }
 
   async function createNew() {
-    if (await canLeave()) load(createState(NEW_SCREEN));
+    if (!(await canLeave())) return;
+    const file = await dialogs.askNewFile();
+    if (file) load(createState(newFileCode(file)));
   }
 
   async function open() {

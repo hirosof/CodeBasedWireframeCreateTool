@@ -38,6 +38,10 @@ beforeEach(() => {
   dialogs = {
     confirmUnsaved: vi.fn(async () => "cancel" as const),
     confirmOverwrite: vi.fn(async () => "cancel" as const),
+    askNewFile: vi.fn(async () => ({
+      project: null,
+      screen: { name: "A", size: { device: "phone" as const } },
+    })),
     notify: vi.fn(),
   };
 });
@@ -246,8 +250,29 @@ describe("未保存の変更", () => {
     const doc = setup();
     await doc.createNew();
     expect(dialogs.confirmUnsaved).not.toHaveBeenCalled();
-    expect(doc.code.value).toContain("<screen");
-    expect(doc.revision.value).toBe(1);
+    expect(doc.code.value).toBe('<screen version="1" name="A" device="phone">\n\n</screen>\n');
+    expect([doc.revision.value, doc.dirty.value]).toEqual([1, false]);
+  });
+
+  it("新規作成でプロジェクトを選ぶと、最初の画面を編集する", async () => {
+    const doc = setup();
+    dialogs.askNewFile.mockResolvedValue({
+      project: "P",
+      screen: { name: "A", size: { width: 600, height: null } },
+    });
+    await doc.createNew();
+    expect(doc.code.value).toBe('<screen name="A" width="600" height="auto">\n\n</screen>');
+    await doc.saveAs();
+    expect(suggested).toEqual(["P.wfproj"]);
+  });
+
+  it("新規作成を取り消すと、保存しないを選んでいても、変更を保つ", async () => {
+    dialogs.confirmUnsaved.mockResolvedValue("discard");
+    dialogs.askNewFile.mockResolvedValue(null);
+    const doc = setup();
+    doc.code.value = "変更";
+    await doc.createNew();
+    expect([doc.code.value, doc.dirty.value]).toEqual(["変更", true]);
   });
 });
 

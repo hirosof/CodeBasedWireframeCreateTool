@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { newComponentCode } from "./newFile";
 import { joinProject, projectName, splitProject } from "./project";
 import type { Project } from "./project";
 import {
@@ -6,7 +7,6 @@ import {
   countUses,
   duplicateEntry,
   moveEntry,
-  newEntryCode,
   removeEntry,
   renameEntry,
   renameProject,
@@ -40,7 +40,7 @@ const SOURCE = `<project>
 
 describe("追加", () => {
   it("同じ種類の最後に、周りの字下げで加える", () => {
-    const { project, id } = addEntry(split(SOURCE), "component", newEntryCode("component", 'b&"'));
+    const { project, id } = addEntry(split(SOURCE), "component", newComponentCode('b&"'));
     expect(id).toBe(3);
     expect(join(project)).toBe(
       SOURCE.replace(

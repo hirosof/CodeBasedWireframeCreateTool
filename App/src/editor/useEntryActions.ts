@@ -1,3 +1,4 @@
+import { newComponentCode, newScreenCode } from "../core/newFile";
 import type { EntryKind, Project } from "../core/project";
 import { projectName } from "../core/project";
 import {
@@ -6,7 +7,6 @@ import {
   duplicateEntry,
   hasComment,
   moveEntry,
-  newEntryCode,
   removeEntry,
   renameEntry,
   renameProject,
@@ -18,6 +18,7 @@ import type { useDocument } from "../document/useDocument";
 import { ask } from "./useConfirm";
 import type { EntryView, useEntries } from "./useEntries";
 import { askName } from "./useNamePrompt";
+import { askNewScreen } from "./useNewPrompt";
 
 export const KIND_LABELS = { screen: "画面", component: "共通部品" } as const;
 
@@ -36,6 +37,25 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     refresh();
   }
 
+  /** 加える画面か共通部品の、名前などを聞いて最初のコードを作る。取り消されたら null */
+  async function askCode(kind: EntryKind): Promise<string | null> {
+    const validate = validateFor(kind);
+    if (kind === "screen") {
+      const screen = await askNewScreen({
+        initialName: uniqueName("無題", namesOf(kind)),
+        validate,
+      });
+      return screen && newScreenCode(screen);
+    }
+    const name = await askName({
+      title: "共通部品の追加",
+      action: "追加",
+      initial: uniqueName("部品", namesOf(kind)),
+      validate,
+    });
+    return name === null ? null : newComponentCode(name);
+  }
+
   async function add(kind: EntryKind) {
     if (!doc.project.value) {
       const answer = await ask(
@@ -48,16 +68,11 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
       );
       if (answer !== "convert") return;
     }
-    const name = await askName({
-      title: `${KIND_LABELS[kind]}の追加`,
-      action: "追加",
-      initial: uniqueName(kind === "screen" ? "無題" : "部品", namesOf(kind)),
-      validate: validateFor(kind),
-    });
-    if (name === null) return;
+    const code = await askCode(kind);
+    if (code === null) return;
     // 名前の入力を取り消したときは、.wfdata のまま残す
     if (!doc.project.value) doc.convert(wrapScreen(doc.code.value));
-    const { project, id } = addEntry(doc.project.value!, kind, newEntryCode(kind, name));
+    const { project, id } = addEntry(doc.project.value!, kind, code);
     apply(project, id);
   }
 
