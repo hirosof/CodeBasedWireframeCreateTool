@@ -46,8 +46,9 @@ const spanOf = (node: Span): Span => ({ from: node.from, to: node.to });
 
 /**
  * XML を要素の木に変換する。誤りが1つでもあれば root は null になる。
+ * expected は、何も書かれていないときの説明に使う最上位の要素名。
  */
-export function parseXml(source: string): {
+export function parseXml(source: string, expected = "screen"): {
   root: XmlElement | null;
   errors: Diagnostic[];
 } {
@@ -156,7 +157,7 @@ export function parseXml(source: string): {
     }
   }
   if (roots.length === 0 && errors.length === 0) {
-    error({ from: 0, to: 0 }, "<screen> 要素がありません");
+    error({ from: 0, to: 0 }, `<${expected}> 要素がありません`);
   }
   for (const extra of roots.slice(1)) {
     error(extra.nameSpan, "最上位の要素は1つだけです");

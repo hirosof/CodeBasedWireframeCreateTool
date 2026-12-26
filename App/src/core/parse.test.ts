@@ -195,7 +195,8 @@ describe("入力と表示の部品", () => {
 describe("警告", () => {
   it.each([
     ["<screen><colum/></screen>", "colum", "という要素はありません"],
-    ['<screen><use component="a"/></screen>', "use", "まだ表示できません"],
+    ['<screen><list><use component="a"/></list></screen>', "use", "ここには書けません"],
+    ['<screen><component name="a"/></screen>', "component", "<project> の直下"],
     ["<screen><item>a</item></screen>", "item", "の中にだけ書けます"],
     ["<screen><td>a</td></screen>", "td", "<tr> の中にだけ"],
     ["<screen><box><dialog/></box></screen>", "dialog", "直下にだけ"],

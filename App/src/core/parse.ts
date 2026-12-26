@@ -1,6 +1,7 @@
 import type {
   Align,
   Choices,
+  ComponentContent,
   Diagnostic,
   Dialog,
   Edges,
@@ -13,7 +14,7 @@ import type {
   TableCell,
   WfNode,
 } from "./model";
-import { DEVICES, ELEMENTS, PART_SPECS, PLANNED_ELEMENTS, STRUCTURE_SPECS } from "./spec";
+import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 import type { AttrSpec, ElementSpec } from "./spec";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
@@ -64,7 +65,9 @@ function isPart(name: string): name is PartName {
 
 /** 本来の場所以外に書かれた要素への説明 */
 function describeMisplaced(name: string): string {
-  if (PLANNED_ELEMENTS.has(name)) return `<${name}> はまだ表示できません`;
+  if (name === "use") return "<use> はここには書けません";
+  if (name === "project") return "<project> は .wfproj の最上位にだけ書けます";
+  if (name === "component") return "<component> は <project> の直下にだけ書けます";
   if (!Object.hasOwn(ELEMENTS, name)) return `<${name}> という要素はありません`;
   switch (name) {
     case "screen":
@@ -85,21 +88,64 @@ function describeMisplaced(name: string): string {
 
 const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
 
+/**
+ * 共通部品を名前で探す。使えないときは理由を返す。
+ * unknown は定義がない、broken は XML が壊れている、cycle は呼び出しが循環する。
+ */
+export type FindComponent = (name: string) => ComponentContent | "unknown" | "broken" | "cycle";
+
+const COMPONENT_PROBLEMS = {
+  unknown: "という共通部品はありません",
+  broken: "は XML に誤りがあるため、表示できません",
+  cycle: "は、この共通部品を呼び出しています。循環する呼び出しは表示できません",
+};
+
 /** 1画面の XML を画面データに変換する */
-export function parseScreen(source: string): ParseResult {
-  const { root, errors } = parseXml(source);
-  if (!root) return { screen: null, diagnostics: errors };
-  if (root.name !== "screen") {
-    const message = `最上位の要素は <screen> にしてください（現在は <${root.name}>）`;
-    return {
-      screen: null,
-      diagnostics: [{ ...root.nameSpan, severity: "error", message }],
-    };
+export function parseScreen(source: string, find: FindComponent = () => "unknown"): ParseResult {
+  const { root, attrs, content, diagnostics } = parseRoot(source, "screen", find);
+  if (!root) return { screen: null, diagnostics };
+  const device = DEVICES[(attrs.get("device") ?? "desktop") as keyof typeof DEVICES];
+  const height = attrs.get("height") ?? device.height;
+  const screen: Screen = {
+    span: root.span,
+    name: attrs.get("name") ?? "",
+    width: Number(attrs.get("width") ?? device.width),
+    height: height === "auto" ? null : Number(height),
+    ...content,
+  };
+  return { screen, diagnostics };
+}
+
+/** 共通部品の XML を、呼び出した場所に入れる内容に変換する */
+export function parseComponent(
+  source: string,
+  find: FindComponent,
+): { content: ComponentContent | null; diagnostics: Diagnostic[] } {
+  const { root, content, diagnostics } = parseRoot(source, "component", find);
+  return { content: root && content, diagnostics };
+}
+
+type RootResult = { diagnostics: Diagnostic[] } & (
+  | { root: null; attrs: null; content: null }
+  | { root: XmlElement; attrs: Attrs; content: ComponentContent }
+);
+
+function parseRoot(source: string, rootName: "screen" | "component", find: FindComponent): RootResult {
+  const { root, errors } = parseXml(source, rootName);
+  const failed = (diagnostics: Diagnostic[]) =>
+    ({ root: null, attrs: null, content: null, diagnostics }) as const;
+  if (!root) return failed(errors);
+  if (root.name !== rootName) {
+    const message = `最上位の要素は <${rootName}> にしてください（現在は <${root.name}>）`;
+    return failed([{ ...root.nameSpan, severity: "error", message }]);
   }
 
   const diagnostics: Diagnostic[] = [];
   const warn = (span: Span, message: string) => {
     diagnostics.push({ from: span.from, to: span.to, severity: "warning", message });
+  };
+  const fail = (span: Span, message: string) => {
+    diagnostics.push({ from: span.from, to: span.to, severity: "error", message });
   };
 
   /** 正しい属性だけを取り出す。誤りは警告し、省略と同じ扱いにする */
@@ -146,11 +192,54 @@ export function parseScreen(source: string): ParseResult {
         }
       } else if (isPart(child.name)) {
         nodes.push(readPart(child, child.name));
+      } else if (child.name === "use") {
+        nodes.push(...placeUse(child));
       } else {
         warn(child.nameSpan, describeMisplaced(child.name));
       }
     }
     return nodes;
+  }
+
+  /** use が呼び出す共通部品。使えなければ null */
+  function readUse(element: XmlElement) {
+    const attrs = readAttrs(element, PROJECT_SPECS.use);
+    warnContent(element);
+    const name = normalize(attrs.get("component") ?? "");
+    if (name === "") {
+      fail(element.nameSpan, "「component」に、共通部品の名前を書いてください");
+      return null;
+    }
+    const content = find(name);
+    if (typeof content === "string") {
+      fail(attrSpan(element, "component"), `「${name}」${COMPONENT_PROBLEMS[content]}`);
+      return null;
+    }
+    return { name, attrs, content };
+  }
+
+  /** 普通の部品として置く。中身を入れた column と同じ扱いにする */
+  function placeParts(element: XmlElement, attrs: Attrs, content: ComponentContent): WfNode {
+    const { dialogs: _, ...parts } = content;
+    return {
+      type: "column",
+      direction: "column",
+      span: element.span,
+      ...readSize(attrs),
+      margin: parseEdges(attrs.get("margin") ?? "0")!,
+      ...parts,
+    };
+  }
+
+  function placeUse(element: XmlElement): WfNode[] {
+    const use = readUse(element);
+    if (!use) return [];
+    if (use.content.dialogs.length === 0) return [placeParts(element, use.attrs, use.content)];
+    warn(
+      attrSpan(element, "component"),
+      `「${use.name}」は <dialog> を入れた共通部品のため、<screen> か <dialog> の直下にだけ書けます`,
+    );
+    return [];
   }
 
   /** 要素の中の文字か text 属性を読む。両方あれば中の文字を優先する */
@@ -246,6 +335,7 @@ export function parseScreen(source: string): ParseResult {
       }
       flush();
       if (isPart(child.name)) children.push(readPart(child, child.name));
+      else if (child.name === "use") children.push(...placeUse(child));
       else warn(child.nameSpan, describeMisplaced(child.name));
     }
     flush();
@@ -367,41 +457,59 @@ export function parseScreen(source: string): ParseResult {
     }
   }
 
-  const isDialog = (child: XmlElement["children"][number]): child is XmlElement =>
-    child.kind === "element" && child.name === "dialog";
-
-  /** 中の部品と、上に重ねる dialog を分けて読む */
-  const readLayers = (element: XmlElement) => ({
-    children: readChildren({
-      ...element,
-      children: element.children.filter((child) => !isDialog(child)),
-    }),
-    dialogs: element.children.filter(isDialog).map(readDialog),
-  });
+  /** 中の部品と、上に重ねる dialog を分けて読む。dialog は書いた順に並べる */
+  function readLayers(element: XmlElement) {
+    const children: WfNode[] = [];
+    const dialogs: Dialog[] = [];
+    /** dialog を書いた場所 */
+    const places: Span[] = [];
+    for (const child of element.children) {
+      if (child.kind === "element" && child.name === "dialog") {
+        dialogs.push(readDialog(child));
+        places.push(child.nameSpan);
+      } else if (child.kind === "element" && child.name === "use") {
+        const use = readUse(child);
+        if (use && use.content.dialogs.length > 0) {
+          for (const name of ["width", "height", "margin"]) {
+            if (!use.attrs.has(name)) continue;
+            warn(attrSpan(child, name), `<dialog> を入れた共通部品の呼び出しでは、「${name}」は使えません`);
+          }
+          dialogs.push(...use.content.dialogs);
+          places.push(child.nameSpan);
+        } else if (use) {
+          children.push(placeParts(child, use.attrs, use.content));
+        }
+      } else {
+        children.push(...readChildren({ ...element, children: [child] }));
+      }
+    }
+    return { children, dialogs, places };
+  }
 
   function readDialog(element: XmlElement): Dialog {
     const attrs = readAttrs(element, STRUCTURE_SPECS.dialog);
+    const { children, dialogs } = readLayers(element);
     return {
       span: element.span,
       name: normalize(attrs.get("name") ?? ""),
       title: attrs.get("title") ?? "",
       ...readSize(attrs),
       ...readLayout(attrs),
-      ...readLayers(element),
+      children,
+      dialogs,
     };
   }
 
-  const attrs = readAttrs(root, STRUCTURE_SPECS.screen);
-  const device = DEVICES[(attrs.get("device") ?? "desktop") as keyof typeof DEVICES];
-  const height = attrs.get("height") ?? device.height;
-  const screen: Screen = {
-    span: root.span,
-    name: attrs.get("name") ?? "",
-    width: Number(attrs.get("width") ?? device.width),
-    height: height === "auto" ? null : Number(height),
-    ...readLayout(attrs),
-    ...readLayers(root),
-  };
+  const attrs = readAttrs(root, { ...STRUCTURE_SPECS, ...PROJECT_SPECS }[rootName]);
+  const { children, places, ...layers } = readLayers(root);
+  let { dialogs } = layers;
+  if (rootName === "component" && children.length > 0 && dialogs.length > 0) {
+    for (const place of places) {
+      warn(place, "1つの共通部品に、<dialog> とほかの部品は混ぜられません。<dialog> は表示されません");
+    }
+    dialogs = [];
+  }
+  const content = { ...readLayout(attrs), children, dialogs };
   diagnostics.sort((a, b) => a.from - b.from);
-  return { screen, diagnostics };
+  return { root, attrs, content, diagnostics };
 }

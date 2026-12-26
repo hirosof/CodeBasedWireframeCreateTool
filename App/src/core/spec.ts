@@ -123,5 +123,8 @@ export const STRUCTURE_SPECS = {
 
 export const ELEMENTS: Record<string, ElementSpec> = { ...STRUCTURE_SPECS, ...PART_SPECS };
 
-/** 仕様にはあるが、まだ描画できない要素 */
-export const PLANNED_ELEMENTS: ReadonlySet<string> = new Set(["use"]);
+/** .wfproj だけで使う要素。補完とリファレンスには、まだ載せない */
+export const PROJECT_SPECS = {
+  component: { attrs: { name: STRING, ...LAYOUT }, children: [...PART_NAMES, "dialog", "use"] },
+  use: { attrs: { component: STRING, ...COMMON }, children: [] },
+} satisfies Record<string, ElementSpec>;

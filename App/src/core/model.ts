@@ -164,6 +164,12 @@ export interface Screen extends Layout {
   dialogs: Dialog[];
 }
 
+/** 共通部品の中身。普通の部品か dialog の、どちらか一方だけを持つ */
+export interface ComponentContent extends Layout {
+  children: WfNode[];
+  dialogs: Dialog[];
+}
+
 export interface Diagnostic extends Span {
   severity: "error" | "warning";
   message: string;

@@ -1,0 +1,255 @@
+import type { SyntaxNode } from "@lezer/common";
+import { parser } from "@lezer/xml";
+import type { Diagnostic, Screen } from "./model";
+import { parseComponent, parseScreen } from "./parse";
+import type { FindComponent } from "./parse";
+import { DEVICES } from "./spec";
+import { parseXml } from "./xml";
+import type { XmlElement } from "./xml";
+
+export type EntryKind = "screen" | "component";
+
+/** プロジェクトの中の、1つの画面か共通部品 */
+export interface ProjectEntry {
+  /** プロジェクトの中で変わらない番号 */
+  id: number;
+  kind: EntryKind;
+  /** コード欄に表示する XML。ファイルでの字下げを除いたもの */
+  code: string;
+  /** ファイルでの字下げ */
+  indent: string;
+  /** 直前にある空白とコメント。並べ替えても一緒に動かす */
+  before: string;
+  /** 同じ行の後ろに書かれたコメント */
+  after: string;
+  /** 読み込んだときの code と、ファイルでの元の書き方。code が同じなら元の書き方で保存する */
+  original: { code: string; raw: string } | null;
+}
+
+export interface Project {
+  /** 最初の要素より前（<project> の開始タグまで） */
+  head: string;
+  entries: ProjectEntry[];
+  /** 最後の要素より後（</project> から） */
+  tail: string;
+}
+
+/** 同じ行に続く空白とコメント。その行がコメント以外で終わらなければ一致しない */
+const LINE_REST = /^(?:[ \t]|<!--[^]*?-->)*(?=\n)/;
+
+/** 2行目以降から、ファイルでの字下げを除く */
+function dedent(raw: string, indent: string): string {
+  if (indent === "") return raw;
+  return raw
+    .split("\n")
+    .map((line, i) => (i > 0 && line.startsWith(indent) ? line.slice(indent.length) : line))
+    .join("\n");
+}
+
+function restoreIndent(code: string, indent: string): string {
+  return code
+    .split("\n")
+    .map((line, i) => (i > 0 && line.trim() !== "" ? indent + line : line))
+    .join("\n");
+}
+
+/**
+ * .wfproj を画面と共通部品に分ける。joinProject で元に戻せる。
+ * 壊れているなど、分けられないときは理由を返す。
+ */
+export function splitProject(source: string): { project: Project } | { errors: Diagnostic[] } {
+  const { root, errors } = parseXml(source, "project");
+  if (!root) return { errors };
+  if (root.name !== "project") {
+    const message = `最上位の要素は <project> にしてください（現在は <${root.name}>）`;
+    return { errors: [{ ...root.nameSpan, severity: "error", message }] };
+  }
+
+  const elements: (XmlElement & { name: EntryKind })[] = [];
+  const isEntry = (element: XmlElement): element is XmlElement & { name: EntryKind } =>
+    element.name === "screen" || element.name === "component";
+  for (const child of root.children) {
+    if (child.kind === "element" && isEntry(child)) {
+      elements.push(child);
+    } else if (child.kind === "element" || child.text.trim() !== "") {
+      const message = "<project> の直下に書けるのは <screen> と <component> だけです";
+      const { from, to } = child.kind === "element" ? child.nameSpan : child.span;
+      errors.push({ from, to, severity: "error", message });
+    }
+  }
+  if (errors.length > 0) return { errors };
+
+  const open = parser.parse(source).topNode.getChild("Element")!.getChild("OpenTag");
+  // 中身のない <project /> は、画面を追加できるよう、読み込んだ形のまま末尾に残す
+  if (!open) return { project: { head: "", entries: [], tail: source } };
+
+  /** 直前の要素と同じ行に書かれたものは、前の側に含める */
+  const restOfLine = (from: number) => LINE_REST.exec(source.slice(from))?.[0] ?? "";
+  let position = open.to + restOfLine(open.to).length;
+  const head = source.slice(0, position);
+  const entries = elements.map(({ name, span }, id): ProjectEntry => {
+    const before = source.slice(position, span.from);
+    const indent = /(?:^|\n)([ \t]*)$/.exec(before)?.[1] ?? "";
+    const raw = source.slice(span.from, span.to);
+    const code = dedent(raw, indent);
+    const after = restOfLine(span.to);
+    position = span.to + after.length;
+    return { id, kind: name, code, indent, before, after, original: { code, raw } };
+  });
+  return { project: { head, entries, tail: source.slice(position) } };
+}
+
+/** ファイルに保存する内容を作る。変えていない部分は、読み込んだときと同じになる */
+export function joinProject({ head, entries, tail }: Project): string {
+  const body = entries.map(({ code, indent, before, after, original }) => {
+    const raw = code === original?.code ? original.raw : restoreIndent(code, indent);
+    return before + raw + after;
+  });
+  return head + body.join("") + tail;
+}
+
+export interface EntryResult {
+  /** 一覧に出す名前。書かれていなければ空文字 */
+  name: string;
+  /** XML として壊れている場合は null。共通部品は、単独で表示するための画面にする */
+  screen: Screen | null;
+  diagnostics: Diagnostic[];
+}
+
+const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
+
+/** 書きかけの XML から、最上位の要素の名前を読む */
+function guessName(code: string): string | null {
+  const element = parser.parse(code).topNode.getChild("Element");
+  const tag = element?.getChild("OpenTag") ?? element?.getChild("SelfClosingTag");
+  const slice = (node: SyntaxNode | null) => (node ? code.slice(node.from, node.to) : "");
+  for (const attr of tag?.getChildren("Attribute") ?? []) {
+    const value = attr.getChild("AttributeValue");
+    if (slice(attr.getChild("AttributeName")) === "name" && value) {
+      return normalize(slice(value).slice(1, -1));
+    }
+  }
+  return null;
+}
+
+/** 呼び出している共通部品の名前 */
+function listUses(element: XmlElement): string[] {
+  const own = element.attrs.find((attr) => attr.name === "component")?.value;
+  return [
+    ...(element.name === "use" && own !== undefined ? [normalize(own)] : []),
+    ...element.children.flatMap((child) => (child.kind === "element" ? listUses(child) : [])),
+  ];
+}
+
+interface Parsed {
+  code: string;
+  root: XmlElement;
+}
+
+/**
+ * プロジェクト全体を検査し、画面ごとの表示内容を作る関数を用意する。
+ * 壊れた画面や共通部品の、直前の正常な内容を覚えておくため、ファイルごとに作り直す。
+ */
+export function createProjectParser() {
+  const lastGood = new Map<number, Parsed>();
+  const lastNames = new Map<number, string>();
+
+  return function parseProject(entries: readonly ProjectEntry[]): Map<number, EntryResult> {
+    const names = new Map<number, string>();
+    const roots = new Map<number, XmlElement>();
+    for (const { id, kind, code } of entries) {
+      const { root } = parseXml(code, kind);
+      if (root?.name === kind) {
+        roots.set(id, root);
+        lastGood.set(id, { code, root });
+      }
+      const name = root
+        ? normalize(root.attrs.find((attr) => attr.name === "name")?.value ?? "")
+        : (guessName(code) ?? lastNames.get(id) ?? "");
+      names.set(id, name);
+      lastNames.set(id, name);
+    }
+
+    /** 名前で呼び出される共通部品。同じ名前が複数あれば、最初のもの */
+    const components = new Map<string, Parsed | null>();
+    for (const { id, kind } of entries) {
+      const name = names.get(id)!;
+      if (kind === "component" && name !== "" && !components.has(name)) {
+        components.set(name, lastGood.get(id) ?? null);
+      }
+    }
+    /** 直接または間接に呼び出している共通部品の名前 */
+    function reach(starts: readonly string[]): Set<string> {
+      const found = new Set<string>();
+      const rest = [...starts];
+      for (let name = rest.pop(); name !== undefined; name = rest.pop()) {
+        if (found.has(name)) continue;
+        found.add(name);
+        const component = components.get(name);
+        if (component) rest.push(...listUses(component.root));
+      }
+      return found;
+    }
+
+    const contents = new Map<string, ReturnType<FindComponent>>();
+    /** from は、呼び出す側の共通部品の名前。画面から呼び出すときは null */
+    const findFrom =
+      (from: string | null): FindComponent =>
+      (name) => {
+        const component = components.get(name);
+        if (component === undefined) return "unknown";
+        if (component === null) return "broken";
+        if (from !== null && from !== "" && reach([name]).has(from)) return "cycle";
+        let content = contents.get(name);
+        if (content === undefined) {
+          content = parseComponent(component.code, findFrom(name)).content ?? "broken";
+          contents.set(name, content);
+        }
+        return content;
+      };
+
+    const screens = entries
+      .filter(({ kind }) => kind === "screen")
+      .map(({ id }) => lastGood.get(id))
+      .filter((screen) => screen !== undefined)
+      .map(({ code, root }) => ({ uses: reach(listUses(root)), code }));
+    /** 共通部品を単独で表示する幅。使っている最初の画面に合わせる */
+    function componentWidth(name: string): number {
+      const user = screens.find(({ uses }) => uses.has(name));
+      return (user && parseScreen(user.code).screen?.width) ?? DEVICES.desktop.width;
+    }
+
+    const seen = new Set<string>();
+    return new Map(
+      entries.map(({ id, kind, code }) => {
+        const name = names.get(id)!;
+        const root = roots.get(id);
+        let result: Omit<EntryResult, "name">;
+        if (kind === "screen") {
+          result = parseScreen(code, findFrom(null));
+        } else {
+          const { content, diagnostics } = parseComponent(code, findFrom(name));
+          const screen = root &&
+            content && { ...content, span: root.span, name, width: componentWidth(name), height: null };
+          result = { screen: screen ?? null, diagnostics };
+        }
+
+        const add = (severity: Diagnostic["severity"], message: string) => {
+          if (!root) return;
+          const { from, to } = root.attrs.find((attr) => attr.name === "name")?.span ?? root.nameSpan;
+          const added: Diagnostic = { from, to, severity, message };
+          const diagnostics = [...result.diagnostics, added].sort((a, b) => a.from - b.from);
+          result = { ...result, diagnostics };
+        };
+        const label = kind === "screen" ? "画面" : "共通部品";
+        const key = `${kind} ${name}`;
+        if (name !== "" && seen.has(key)) add("error", `「${name}」という名前の${label}が、ほかにもあります`);
+        if (name === "" && kind === "component") {
+          add("warning", "共通部品には「name」を付けてください。名前がないと呼び出せません");
+        }
+        seen.add(key);
+        return [id, { name, ...result }];
+      }),
+    );
+  };
+}
