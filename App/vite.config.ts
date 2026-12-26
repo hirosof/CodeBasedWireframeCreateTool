@@ -3,10 +3,28 @@ import vue from "@vitejs/plugin-vue";
 import ui from "@nuxt/ui/vite";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
+// @ts-expect-error type error without @types/node package
+import { execFileSync } from "node:child_process";
+import packageJson from "./package.json" with { type: "json" };
 const host = process.env.TAURI_DEV_HOST;
+
+/** ビルド元のコミットの番号。コミットしていない変更があれば + を付ける。Git がなければ空 */
+function readCommit(): string {
+  try {
+    const args = ["describe", "--always", "--exclude=*", "--dirty=+"];
+    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
+    __APP_COMMIT__: JSON.stringify(readCommit()),
+  },
+
   plugins: [
     vue(),
     ui({

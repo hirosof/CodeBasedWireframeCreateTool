@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import requirements from "../../../docs/requirements.md?raw";
-import { SAMPLE_SCREEN } from "./sample";
 import { formatXml } from "./format";
 import { parseScreen } from "./parse";
 import { ELEMENT_DOCS, TOPIC_DOCS, toScreenSource } from "./reference";
@@ -48,10 +47,6 @@ it("字下げ、改行、属性、空要素を整える", () => {
     </row>
 </screen>`,
   );
-});
-
-it("起動時の記述例は、整形しても変わらない", () => {
-  expect(formatXml(SAMPLE_SCREEN)).toEqual({ edits: [] });
 });
 
 describe("プレビューが変わらず、2回目は何も変わらない", () => {

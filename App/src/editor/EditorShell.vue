@@ -34,6 +34,7 @@ import type { PngScope, PngStyle } from "./PngDialog.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
+import SampleDialog from "./SampleDialog.vue";
 import SettingsDialog from "./SettingsDialog.vue";
 import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
@@ -43,6 +44,7 @@ import type { EntryView } from "./useEntries";
 import { useEntryActions } from "./useEntryActions";
 import { nameRequest } from "./useNamePrompt";
 import { askNewFile, newRequest } from "./useNewPrompt";
+import { askSample, sampleRequest } from "./useSamplePrompt";
 import type { CompletionScope } from "./schema";
 import { useReference } from "./useReference";
 import { colorMode, settings, wireframeDark } from "./useSettings";
@@ -85,6 +87,7 @@ const doc = useDocument({
         ],
       )) ?? "cancel",
     askNewFile,
+    askSample,
     notify: (kind, message) => {
       toast.add({ title: message, color: kind, duration: kind === "error" ? 8000 : 2500 });
     },
@@ -350,6 +353,7 @@ const covered = computed(
     confirmRequest.value !== null ||
     nameRequest.value !== null ||
     newRequest.value !== null ||
+    sampleRequest.value !== null ||
     projectCodeOpen.value ||
     exportOpen.value ||
     pngOpen.value,
@@ -569,6 +573,7 @@ watch(
     <ConfirmDialog />
     <NameDialog />
     <NewDialog />
+    <SampleDialog />
   </div>
 </template>
 

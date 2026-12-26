@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SAMPLE_SCREEN } from "../core/sample";
 import { toBytes } from "../platform/types";
 import type { FilePlatform } from "../platform/types";
 import { createState, useDocument } from "./useDocument";
@@ -45,6 +44,7 @@ beforeEach(() => {
       project: null,
       screen: { name: "A", size: { device: "phone" as const } },
     })),
+    askSample: vi.fn(async () => "サンプル"),
     notify: vi.fn(),
   };
 });
@@ -305,14 +305,20 @@ describe("未保存の変更", () => {
     const doc = setup();
     await doc.open();
     await doc.createNew();
-    expect([doc.code.value, doc.dirty.value, doc.file.value.fileRef]).toEqual([SAMPLE_SCREEN, false, null]);
+    expect([doc.code.value, doc.dirty.value, doc.file.value.fileRef]).toEqual(["サンプル", false, null]);
 
     doc.code.value = "変更";
     await doc.openSample();
     expect([doc.code.value, dialogs.confirmUnsaved.mock.calls.length]).toEqual(["変更", 1]);
     dialogs.confirmUnsaved.mockResolvedValue("discard");
     await doc.openSample();
-    expect(doc.code.value).toBe(SAMPLE_SCREEN);
+    expect(doc.code.value).toBe("サンプル");
+
+    dialogs.askSample.mockResolvedValue(null as never);
+    doc.code.value = "変更";
+    await doc.openSample();
+    await doc.createNew();
+    expect(doc.code.value).toBe("変更");
   });
 
   it("新規作成を取り消すと、保存しないを選んでいても、変更を保つ", async () => {

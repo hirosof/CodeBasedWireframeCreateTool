@@ -6,6 +6,8 @@ import { settings } from "./useSettings";
 
 const open = defineModel<boolean>("open", { required: true });
 
+const version = __APP_VERSION__ + (__APP_COMMIT__ && `（${__APP_COMMIT__}）`);
+
 const confirmClose = computed({
   get: () => (settings.value.confirmClose ? "on" : "off"),
   set: (value) => (settings.value.confirmClose = value === "on"),
@@ -63,6 +65,7 @@ const WIREFRAME_ITEMS = [
           :ui="{ fieldset: 'gap-x-6' }"
           :items="WIREFRAME_ITEMS"
         />
+        <p class="text-sm text-muted select-text">CodeBasedWireframeCreateTool {{ version }}</p>
       </div>
     </template>
   </UModal>

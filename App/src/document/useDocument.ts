@@ -1,5 +1,4 @@
 import { computed, ref, shallowRef } from "vue";
-import { SAMPLE_SCREEN } from "../core/sample";
 import { DEFAULT_FORMAT, decodeText, encodeText, suggestFileName } from "../core/textFile";
 import type { TextFormat } from "../core/textFile";
 import { newFileCode } from "../core/newFile";
@@ -34,8 +33,10 @@ export interface DocumentDialogs {
   /** ほかで変更されたファイルをどうするか */
   confirmOverwrite(name: string): Promise<"overwrite" | "saveAs" | "cancel">;
   /** 新しいファイルの種類、名前、サイズ。取り消されたら null */
-  /** sample はサンプルを開く */
+  /** sample は、続けてサンプルを選ぶ */
   askNewFile(): Promise<NewFile | "sample" | null>;
+  /** サンプルを選んで、そのコードを返す */
+  askSample(): Promise<string | null>;
   notify(kind: "success" | "error", message: string): void;
 }
 
@@ -199,12 +200,15 @@ export function useDocument(options: {
   async function createNew() {
     if (!(await canLeave())) return;
     const file = await dialogs.askNewFile();
-    if (file) load(createState(file === "sample" ? SAMPLE_SCREEN : newFileCode(file)));
+    if (!file) return;
+    const source = file === "sample" ? await dialogs.askSample() : newFileCode(file);
+    if (source !== null) load(createState(source));
   }
 
-  /** サンプルを、新しいファイルとして開く */
+  /** 選んだサンプルを、新しいファイルとして開く */
   async function openSample() {
-    if (await canLeave()) load(createState(SAMPLE_SCREEN));
+    const source = await dialogs.askSample();
+    if (source !== null && (await canLeave())) load(createState(source));
   }
 
   /** ファイルを選んで、文字として読む。取り消されたときや、読めなければ null */
