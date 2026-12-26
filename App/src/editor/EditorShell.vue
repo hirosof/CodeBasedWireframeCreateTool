@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { useElementSize, useEventListener, useStorage, watchDebounced } from "@vueuse/core";
+import { useElementSize, useEventListener, useMediaQuery, useStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { imageTitle } from "../core/dialogs";
 import { planImages } from "../core/images";
@@ -35,6 +35,7 @@ import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
 import SampleDialog from "./SampleDialog.vue";
+import SampleGuide from "./SampleGuide.vue";
 import SettingsDialog from "./SettingsDialog.vue";
 import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
@@ -102,8 +103,19 @@ const broken = computed(() => entries.current.value?.broken ?? false);
 /** 起動したときの最小の画面のまま、何も書いていないか */
 const untouched = computed(() => !project.value && doc.file.value.name === null && code.value === NEW_SCREEN);
 
-const listOpen = ref(project.value !== null);
-watch(revision, () => (listOpen.value = project.value !== null));
+/** 横に並べられない幅か。コード、プレビュー、リファレンスを1つずつ表示する */
+const narrow = useMediaQuery("(width < 768px)");
+
+// 狭いときは重ねて出すため、自動では開かない
+const showsList = () => project.value !== null && !narrow.value;
+const listOpen = ref(showsList());
+watch([revision, narrow], () => (listOpen.value = showsList()));
+
+function selectEntry(id: number) {
+  if (project.value) selected.value = id;
+  if (narrow.value) listOpen.value = false;
+}
+
 /** 一覧やエラー表示に出す名前 */
 const label = (name: string) => name || "名前なし";
 
@@ -139,6 +151,7 @@ async function saveExport() {
 
 async function openProblem(id: number | null, span: Span) {
   if (project.value) selected.value = id;
+  if (narrow.value) showPane("code");
   // コード欄が切り替わるのを待つ
   await nextTick();
   editor.value?.reveal(span);
@@ -300,6 +313,30 @@ void guardClose({
 const reference = useReference();
 const { visible: referenceVisible, page: referencePage, query: referenceQuery } = reference;
 
+type Pane = "code" | "preview" | "reference";
+const PANES: { value: Pane; label: string }[] = [
+  { value: "code", label: "コード" },
+  { value: "preview", label: "プレビュー" },
+  { value: "reference", label: "リファレンス" },
+];
+/** 狭いときに、コードを表示しているか */
+const codeShown = ref(true);
+const pane = computed((): Pane => {
+  if (codeShown.value) return "code";
+  return referenceVisible.value ? "reference" : "preview";
+});
+function showPane(next: Pane) {
+  codeShown.value = next === "code";
+  referenceVisible.value = next === "reference";
+}
+// F1 で開いたときや、開いたまま狭くなったときも、リファレンスを見せる
+watch(
+  [narrow, referenceVisible],
+  () => {
+    if (narrow.value && referenceVisible.value) codeShown.value = false;
+  },
+);
+
 // 非表示の間はスクロール位置が失われるため、控えておいて戻す
 const previewBody = useTemplateRef("previewBody");
 let previewScroll = { left: 0, top: 0 };
@@ -319,13 +356,36 @@ watch(selected, () => {
   previewBody.value?.scrollTo(previewScroll);
 });
 
-const { height: actualHeight } = useElementSize(useTemplateRef("previewScreen"));
+const previewScreen = useTemplateRef("previewScreen");
+const { height: actualHeight } = useElementSize(previewScreen);
 // 非表示の間は測れず 0 になる
 const screenSize = computed(() =>
   screen.value && actualHeight.value > 0
     ? describeScreenSize(screen.value, actualHeight.value)
     : null,
 );
+
+// 狭いときは、画面を幅に合わせて縮める。押すと等倍と切り替える
+const { width: previewWidth } = useElementSize(previewBody);
+const fitScale = computed(() =>
+  narrow.value && screen.value && previewWidth.value > 0
+    ? Math.min(previewWidth.value / screen.value.width, 1)
+    : 1,
+);
+const actualSize = ref(false);
+const scale = computed(() => (actualSize.value ? 1 : fitScale.value));
+
+/** 押した場所が中央に来るように切り替える */
+async function toggleScale(event?: MouseEvent) {
+  const body = previewBody.value;
+  if (!body || fitScale.value === 1) return;
+  const rect = previewScreen.value!.getBoundingClientRect();
+  const x = event ? (event.clientX - rect.left) / scale.value : 0;
+  const y = event ? (event.clientY - rect.top) / scale.value : 0;
+  actualSize.value = !actualSize.value;
+  await nextTick();
+  body.scrollTo(x * scale.value - body.clientWidth / 2, y * scale.value - body.clientHeight / 2);
+}
 
 // 左右の幅の割合。ウィンドウが狭い間だけ最小の幅に合わせ、保存した割合は変えない
 const savedRatio = useStorage("wireframe-split", EVEN, settingsStorage);
@@ -397,6 +457,7 @@ watch(
       :editing="project && entries.current.value ? label(entries.current.value.name) : null"
       :list-open="listOpen && !unsplit"
       :has-list="!unsplit"
+      :narrow="narrow"
       @toggle-list="listOpen = !listOpen"
       :autosaves="autosaves"
       @new="doc.createNew()"
@@ -407,13 +468,28 @@ watch(
       @png="openPng"
       @settings="settingsOpen = true"
     />
+    <nav v-if="narrow" class="pane-header pane-tabs" aria-label="表示の切り替え">
+      <button
+        v-for="{ value, label: text } in PANES"
+        :key="value"
+        type="button"
+        class="pane-tab"
+        :aria-pressed="pane === value"
+        @click="showPane(value)"
+      >
+        {{ text }}
+      </button>
+    </nav>
+    <SampleGuide v-if="narrow && untouched && pane !== 'reference'" @open="doc.openSample()" />
     <div class="body">
+      <div v-if="narrow && listOpen && !unsplit" class="backdrop" @click="listOpen = false"></div>
       <EntryList
         v-if="listOpen && !unsplit"
+        :class="{ 'list-over': narrow }"
         :title="project && projectTitle"
         :items="entries.items.value"
         :selected="project ? selected : 0"
-        @select="project && (selected = $event)"
+        @select="selectEntry"
         @add="actions.add"
         @import="actions.importScreen"
         @export="confirmExport"
@@ -426,13 +502,15 @@ watch(
       />
       <main
         ref="panes"
-        class="panes"
-        :style="{ gridTemplateColumns: `${splitRatio}fr 1px ${1 - splitRatio}fr` }"
+        :class="['panes', { narrow }]"
+        :inert="narrow && listOpen && !unsplit"
+        :style="narrow ? {} : { gridTemplateColumns: `${splitRatio}fr 1px ${1 - splitRatio}fr` }"
       >
-        <section class="pane" aria-label="コード">
+        <section :class="['pane', { concealed: narrow && !codeShown }]" aria-label="コード">
           <header class="pane-header code-header">
-            <span>コード</span>
+            <span v-if="!narrow">コード</span>
             <CodeTools
+              class="ml-auto"
               :can-undo="editor?.canUndo ?? false"
               :can-redo="editor?.canRedo ?? false"
               @undo="editor?.undo()"
@@ -465,10 +543,14 @@ watch(
             />
           </div>
         </section>
-        <PaneSplitter v-model="splitRatio" :width="splitWidth" />
-        <section class="pane" :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'">
-          <header class="pane-header pane-tabs">
+        <PaneSplitter v-if="!narrow" v-model="splitRatio" :width="splitWidth" />
+        <section
+          :class="['pane', { concealed: narrow && codeShown }]"
+          :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'"
+        >
+          <header v-if="!narrow || !referenceVisible" class="pane-header pane-tabs">
             <button
+              v-if="!narrow"
               type="button"
               class="pane-tab"
               :aria-pressed="!referenceVisible"
@@ -477,6 +559,7 @@ watch(
               プレビュー
             </button>
             <button
+              v-if="!narrow"
               type="button"
               class="pane-tab"
               title="F1"
@@ -504,33 +587,50 @@ watch(
                 :title="screenSize.text + screenSize.detail"
                 >{{ screenSize.text }}<span class="pane-detail">{{ screenSize.detail }}</span></span
               >
+              <UButton
+                v-if="fitScale < 1"
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                :icon="actualSize ? 'i-lucide-zoom-out' : 'i-lucide-zoom-in'"
+                :aria-label="actualSize ? '幅に合わせる' : '等倍で表示'"
+                :title="actualSize ? '幅に合わせる' : '等倍で表示'"
+                @click="toggleScale()"
+              />
             </div>
           </header>
-          <div v-if="untouched" v-show="!referenceVisible" class="guide">
-            <span>はじめての方へ</span>
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="outline"
-              label="サンプルを開く"
-              @click="doc.openSample()"
-            />
-          </div>
+          <SampleGuide
+            v-if="untouched && !narrow"
+            v-show="!referenceVisible"
+            @open="doc.openSample()"
+          />
           <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
-            <div v-if="screen" ref="previewScreen" class="preview-screen">
-              <WireframePreview
-                :screen="screen"
-                :dialogs="dialogLayers"
-                :dark="wireframeDark"
-                guides
-              />
+            <!-- 縮めても元の大きさの場所を取るため、外側で縮めた後の大きさにする -->
+            <div
+              v-if="screen"
+              :class="{ fitted: scale < 1 }"
+              :style="scale < 1 ? { height: `${actualHeight * scale}px` } : {}"
+              @click="toggleScale"
+            >
               <div
-                v-if="screenSize?.extended"
-                class="fold"
-                :style="{ top: `${screen.height}px` }"
-                aria-hidden="true"
+                ref="previewScreen"
+                class="preview-screen"
+                :style="scale < 1 ? { transform: `scale(${scale})` } : {}"
               >
-                <span class="fold-label">{{ screen.height }}</span>
+                <WireframePreview
+                  :screen="screen"
+                  :dialogs="dialogLayers"
+                  :dark="wireframeDark"
+                  guides
+                />
+                <div
+                  v-if="screenSize?.extended"
+                  class="fold"
+                  :style="{ top: `${screen.height}px` }"
+                  aria-hidden="true"
+                >
+                  <span class="fold-label">{{ screen.height }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -579,6 +679,9 @@ watch(
 
 <style scoped>
 .body {
+  position: relative;
+  /* 重ねて出す一覧の重なり順を、ダイアログなど外側の要素に影響させない */
+  isolation: isolate;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -591,6 +694,34 @@ watch(
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+.backdrop {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: rgb(0 0 0 / 40%);
+}
+
+.list-over {
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 0;
+  width: min(280px, 80%);
+  background: var(--ui-bg);
+}
+
+.panes.narrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* スクロール位置や大きさの測定を保つため、消さずに同じ場所へ重ねる */
+.panes.narrow > .pane {
+  grid-area: 1 / 1;
+}
+
+.concealed {
+  visibility: hidden;
 }
 
 .pane {
@@ -641,16 +772,6 @@ watch(
 }
 
 /* 同じ誤りは下部にも出るため、狭いときは先に縮める */
-.guide {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--ui-border);
-  font-size: 13px;
-}
-
 .pane-note {
   flex: 0 100 auto;
   overflow: hidden;
@@ -720,6 +841,15 @@ watch(
   position: relative;
   width: max-content;
   box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+}
+
+.preview-screen {
+  transform-origin: 0 0;
+}
+
+/* 右外側の数値は、横にはみ出すため等倍のときだけ出す */
+.fitted .fold-label {
+  display: none;
 }
 
 /* 本来の高さの目印。白い背景でも暗い背景でも見える色にする */

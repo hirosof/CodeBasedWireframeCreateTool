@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
 
-defineProps<{
+const props = defineProps<{
   fileName: string;
   /** プロジェクトで編集中の画面か共通部品の名前 */
   editing: string | null;
@@ -14,10 +14,16 @@ defineProps<{
   autosaves: boolean;
   /** 画像にできる画面があるか */
   hasScreen: boolean;
+  /** ボタンをアイコンだけにするか */
+  narrow: boolean;
 }>();
 const emit = defineEmits<{ toggleList: []; new: []; open: []; save: []; saveAs: []; png: []; settings: [] }>();
 
 const button = { color: "neutral", variant: "ghost", size: "sm" } as const;
+
+/** 狭いときは、文字を出さずに読み上げと説明だけに使う */
+const named = (label: string, title?: string) =>
+  props.narrow ? { "aria-label": label, title: label } : { label, title };
 </script>
 
 <template>
@@ -31,37 +37,37 @@ const button = { color: "neutral", variant: "ghost", size: "sm" } as const;
       :disabled="!hasList"
       @click="emit('toggleList')"
     />
-    <UButton v-bind="button" icon="i-lucide-file-plus" label="新規" @click="emit('new')" />
-    <UButton v-bind="button" icon="i-lucide-folder-open" label="開く" title="Ctrl+O" @click="emit('open')" />
+    <UButton v-bind="{ ...button, ...named('新規') }" icon="i-lucide-file-plus" @click="emit('new')" />
     <UButton
-      v-bind="button"
+      v-bind="{ ...button, ...named('開く', 'Ctrl+O') }"
+      icon="i-lucide-folder-open"
+      @click="emit('open')"
+    />
+    <UButton
+      v-bind="{ ...button, ...named(canOverwrite ? '保存' : 'ダウンロード', 'Ctrl+S') }"
       :icon="canOverwrite ? 'i-lucide-save' : 'i-lucide-download'"
-      :label="canOverwrite ? '保存' : 'ダウンロード'"
-      title="Ctrl+S"
       @click="emit('save')"
     />
     <UButton
       v-if="canOverwrite"
-      v-bind="button"
+      v-bind="{ ...button, ...named('別名で保存', 'Ctrl+Shift+S') }"
       icon="i-lucide-save-all"
-      label="別名で保存"
-      title="Ctrl+Shift+S"
       @click="emit('saveAs')"
     />
     <UButton
-      v-bind="button"
+      v-bind="{ ...button, ...named('書き出し', 'PNG に書き出す') }"
       icon="i-lucide-image-down"
-      label="書き出し"
-      title="PNG に書き出す"
       :disabled="!hasScreen"
       @click="emit('png')"
     />
     <div class="ml-auto flex min-w-0 items-center gap-3 px-2 text-sm">
-      <span v-if="!autosaves" class="text-warning">別のタブで開いているため、自動保存していません</span>
+      <span v-if="!autosaves" class="text-warning" title="別のタブで開いているため、自動保存していません">{{
+        narrow ? "自動保存なし" : "別のタブで開いているため、自動保存していません"
+      }}</span>
       <span class="truncate">
         <span v-if="dirty" role="img" aria-label="未保存の変更あり" title="未保存の変更あり">● </span>{{ fileName }}
       </span>
-      <span v-if="editing !== null" class="truncate">編集中: {{ editing }}</span>
+      <span v-if="editing !== null && !narrow" class="truncate">編集中: {{ editing }}</span>
     </div>
     <UButton v-bind="button" icon="i-lucide-settings" aria-label="設定" title="設定" @click="emit('settings')" />
   </header>

@@ -212,6 +212,13 @@ watch([() => props.entry, code], ([entry, value], [previous]) => {
   font-size: 14px;
 }
 
+/* iPhone は、16px より小さい入力欄を押すと画面を拡大する */
+@media (width < 768px) {
+  .code-editor :deep(.cm-editor) {
+    font-size: 16px;
+  }
+}
+
 .code-editor :deep(.cm-scroller) {
   font-family: Consolas, Menlo, "BIZ UDGothic", monospace;
 }

@@ -18,6 +18,8 @@
   --wf-shade: rgb(0 0 0 / 25%);
 
   all: initial;
+  /* 狭い画面でプレビューを隠したとき、一緒に隠れるようにする */
+  visibility: inherit;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
@@ -139,6 +141,7 @@
   text-decoration: underline;
 }
 
+/* 中身に描くと iPhone の Safari で横線が出なかったため、大きさを受け持つ外枠に描く */
 .wf-divider {
   background: var(--wf-line);
 }

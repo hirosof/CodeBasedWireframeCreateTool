@@ -42,7 +42,7 @@ const items = computed(() =>
           <span :class="['severity', item.severity]">{{ LABELS[item.severity] }}</span>
           <span v-if="showNames" class="name" :title="item.name">{{ item.name }}</span>
           <span class="line">{{ item.line }}行</span>
-          <span>{{ item.message }}</span>
+          <span class="message">{{ item.message }}</span>
         </button>
       </li>
     </ul>
@@ -108,5 +108,26 @@ const items = computed(() =>
 
 .line {
   flex: 0 0 4em;
+}
+
+/* 狭いときは、説明を次の行に回す */
+@media (width < 768px) {
+  .item {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+
+  .severity,
+  .line {
+    flex: none;
+  }
+
+  .name {
+    flex: 0 1 auto;
+  }
+
+  .message {
+    flex: 1 0 100%;
+  }
 }
 </style>

@@ -13,7 +13,7 @@ const size = computed(() => sizeStyle(props.node, props.placement));
 
 <template>
   <!-- 余白や枠線が比率の計算に混ざらないよう、サイズは外枠が受け持つ -->
-  <div class="wf-cell" :style="size">
+  <div :class="['wf-cell', { 'wf-divider': node.type === 'divider' }]" :style="size">
     <div v-if="node.type === 'box'" class="wf-box">
       <div v-if="node.title" class="wf-box-title">{{ node.title }}</div>
       <div class="wf-box-body" :style="layoutStyle(node)">
@@ -79,6 +79,5 @@ const size = computed(() => sizeStyle(props.node, props.placement));
 
     <WfTable v-else-if="node.type === 'table'" :node="node" />
 
-    <div v-else :class="`wf-${node.type}`"></div>
   </div>
 </template>
