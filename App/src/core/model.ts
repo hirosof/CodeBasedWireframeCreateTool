@@ -13,9 +13,17 @@ export type Size =
 export type Align = "start" | "center" | "end" | "stretch";
 export type Justify = "start" | "center" | "end" | "between";
 
+/** 上下左右の余白（px） */
+export interface Edges {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export interface Layout {
   gap: number;
-  padding: number;
+  padding: Edges;
   align: Align;
   justify: Justify;
 }
@@ -24,6 +32,7 @@ interface NodeBase {
   span: Span;
   width: Size;
   height: Size;
+  margin: Edges;
 }
 
 export interface ContainerNode extends NodeBase, Layout {
@@ -52,7 +61,91 @@ export interface BlankNode extends NodeBase {
   type: "spacer" | "divider";
 }
 
-export type WfNode = ContainerNode | BoxNode | HeadingNode | TextNode | BlankNode;
+export interface InputNode extends NodeBase {
+  type: "input" | "textarea";
+  label: string;
+  placeholder: string;
+  value: string;
+}
+
+export interface CheckNode extends NodeBase {
+  type: "checkbox" | "radio";
+  checked: boolean;
+  text: string;
+}
+
+export interface ButtonNode extends NodeBase {
+  type: "button";
+  primary: boolean;
+  text: string;
+}
+
+export interface ImageNode extends NodeBase {
+  type: "image";
+  text: string;
+}
+
+export interface ListNode extends NodeBase {
+  type: "list";
+  items: string[];
+}
+
+/** 選択中の項目を持つ部品に共通の内容 */
+export interface Choices {
+  items: string[];
+  /** 選択中の項目の位置。選択なしは null */
+  selected: number | null;
+}
+
+export interface SelectNode extends NodeBase, Choices {
+  type: "select";
+  label: string;
+}
+
+export interface TabsNode extends NodeBase, Choices {
+  type: "tabs";
+}
+
+export interface MenuNode extends NodeBase, Choices {
+  type: "menu";
+  direction: "column" | "row";
+}
+
+export interface TableCell {
+  header: boolean;
+  width?: number;
+  children: WfNode[];
+}
+
+export interface TableNode extends NodeBase {
+  type: "table";
+  rows: TableCell[][];
+}
+
+export type WfNode =
+  | ContainerNode
+  | BoxNode
+  | HeadingNode
+  | TextNode
+  | BlankNode
+  | InputNode
+  | CheckNode
+  | ButtonNode
+  | ImageNode
+  | ListNode
+  | SelectNode
+  | TabsNode
+  | MenuNode
+  | TableNode;
+
+/** 画面の中央に重ねる部品 */
+export interface Dialog extends Layout {
+  span: Span;
+  title: string;
+  width: Size;
+  height: Size;
+  children: WfNode[];
+}
 
 export interface Screen extends Layout {
   span: Span;
@@ -61,6 +154,7 @@ export interface Screen extends Layout {
   width: number;
   height: number;
   children: WfNode[];
+  dialogs: Dialog[];
 }
 
 export interface Diagnostic extends Span {

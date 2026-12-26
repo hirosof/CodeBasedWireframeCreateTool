@@ -1,47 +1,52 @@
 <script setup lang="ts">
 import { watchDebounced } from "@vueuse/core";
-import { ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, useTemplateRef } from "vue";
 import { parseScreen } from "./core/parse";
 import CodeEditor from "./editor/CodeEditor.vue";
+import ProblemList from "./editor/ProblemList.vue";
 import { SAMPLE_SCREEN } from "./editor/sample";
 import WireframePreview from "./renderer/WireframePreview.vue";
 
 const code = ref(SAMPLE_SCREEN);
-const screen = shallowRef(parseScreen(code.value).screen);
-const broken = ref(false);
+const result = shallowRef(parseScreen(code.value));
+const screen = shallowRef(result.value.screen);
+const broken = computed(() => result.value.screen === null);
+const editor = useTemplateRef("editor");
 
 // XML として壊れている間は、直前の正常なプレビューを残す
 watchDebounced(
   code,
   (value) => {
-    const result = parseScreen(value);
-    broken.value = result.screen === null;
-    if (result.screen) screen.value = result.screen;
+    result.value = parseScreen(value);
+    if (result.value.screen) screen.value = result.value.screen;
   },
   { debounce: 200 },
 );
 </script>
 
 <template>
-  <main class="panes">
-    <section class="pane" aria-label="コード">
-      <header class="pane-header">コード</header>
-      <div class="pane-body">
-        <CodeEditor v-model="code" />
-      </div>
-    </section>
-    <section class="pane" aria-label="プレビュー">
-      <header class="pane-header">
-        プレビュー
-        <span v-if="broken" class="pane-note" role="status">
-          XML に誤りがあるため、直前の表示を残しています
-        </span>
-      </header>
-      <div class="pane-body preview">
-        <WireframePreview v-if="screen" :screen="screen" class="preview-screen" />
-      </div>
-    </section>
-  </main>
+  <div class="app">
+    <main class="panes">
+      <section class="pane" aria-label="コード">
+        <header class="pane-header">コード</header>
+        <div class="pane-body">
+          <CodeEditor ref="editor" v-model="code" :diagnostics="result.diagnostics" />
+        </div>
+      </section>
+      <section class="pane" aria-label="プレビュー">
+        <header class="pane-header">
+          プレビュー
+          <span v-if="broken" class="pane-note" role="status">
+            XML に誤りがあるため、直前の表示を残しています
+          </span>
+        </header>
+        <div class="pane-body preview">
+          <WireframePreview v-if="screen" :screen="screen" class="preview-screen" />
+        </div>
+      </section>
+    </main>
+    <ProblemList :code="code" :diagnostics="result.diagnostics" @select="editor?.reveal($event)" />
+  </div>
 </template>
 
 <style>
@@ -60,10 +65,17 @@ body {
 </style>
 
 <style scoped>
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
 .panes {
   display: grid;
+  flex: 1;
   grid-template-columns: 1fr 1fr;
-  height: 100%;
+  min-height: 0;
 }
 
 .pane {

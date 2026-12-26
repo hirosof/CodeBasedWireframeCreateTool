@@ -4,8 +4,8 @@
  */
 .wf-screen {
   all: initial;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
   background: #fff;
   color: #222;
@@ -17,6 +17,24 @@
 
 .wf-screen * {
   box-sizing: border-box;
+}
+
+/* 画面本体と dialog を同じ場所に重ねる */
+.wf-screen-body,
+.wf-overlay {
+  grid-area: 1 / 1;
+}
+
+.wf-screen-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.wf-overlay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  background: rgb(0 0 0 / 25%);
 }
 
 /* 部品のサイズを受け持つ外枠。中の部品を外枠いっぱいに広げる */
@@ -35,14 +53,19 @@
   flex-direction: row;
 }
 
+.wf-dialog {
+  background: #fff;
+}
+
 .wf-column,
-.wf-box,
 .wf-box-body {
   flex-direction: column;
 }
 
-.wf-box {
+.wf-box,
+.wf-dialog {
   display: flex;
+  flex-direction: column;
   border: 1px solid #888;
 }
 
@@ -80,4 +103,180 @@
 
 .wf-divider {
   background: #888;
+}
+
+.wf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wf-label {
+  font-size: 13px;
+}
+
+.wf-control {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid #888;
+}
+
+.wf-control-textarea {
+  min-height: 75px;
+}
+
+.wf-control-grow {
+  flex: 1 0 auto;
+}
+
+.wf-value {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.wf-placeholder {
+  color: #999;
+}
+
+.wf-check {
+  display: flex;
+  gap: 8px;
+}
+
+.wf-mark {
+  position: relative;
+  flex: 0 0 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 1px solid #666;
+}
+
+.wf-mark-radio {
+  border-radius: 50%;
+}
+
+.wf-mark-on::after {
+  position: absolute;
+  content: "";
+}
+
+.wf-mark-checkbox.wf-mark-on::after {
+  top: 0;
+  left: 3px;
+  width: 6px;
+  height: 9px;
+  border: solid #222;
+  border-width: 0 2px 2px 0;
+  box-sizing: border-box;
+  transform: rotate(45deg);
+}
+
+.wf-mark-radio.wf-mark-on::after {
+  inset: 2px;
+  border-radius: 50%;
+  background: #222;
+}
+
+.wf-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 5px 16px;
+  border: 1px solid #666;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.wf-button-primary {
+  border-color: #444;
+  background: #444;
+  color: #fff;
+}
+
+.wf-image {
+  display: grid;
+  place-items: center;
+  border: 1px solid #888;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.5px), #bbb calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom right, transparent calc(50% - 0.5px), #bbb calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    #f5f5f5;
+}
+
+.wf-image-auto {
+  min-height: 120px;
+}
+
+.wf-image-text {
+  padding: 2px 6px;
+  background: #f5f5f5;
+}
+
+.wf-list-item {
+  display: flex;
+  gap: 8px;
+}
+
+.wf-menu-column {
+  display: flex;
+  flex-direction: column;
+}
+
+.wf-menu-row,
+.wf-tabs {
+  display: flex;
+}
+
+.wf-tabs {
+  align-items: flex-end;
+  border-bottom: 1px solid #888;
+}
+
+.wf-choice {
+  padding: 6px 12px;
+}
+
+.wf-choice-on {
+  font-weight: bold;
+}
+
+.wf-menu-column .wf-choice-on {
+  background: #ddd;
+}
+
+.wf-menu-row .wf-choice,
+.wf-tabs .wf-choice {
+  border-bottom: 3px solid transparent;
+}
+
+.wf-menu-row .wf-choice-on,
+.wf-tabs .wf-choice-on {
+  border-bottom-color: #444;
+}
+
+.wf-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.wf-table th,
+.wf-table td {
+  padding: 6px 10px;
+  border: 1px solid #aaa;
+  text-align: left;
+}
+
+.wf-table th {
+  background: #eee;
+}
+
+.wf-table-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }

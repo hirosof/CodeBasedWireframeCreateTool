@@ -7,25 +7,80 @@ export type AttrSpec =
   | { kind: "string" }
   | { kind: "number" }
   | { kind: "size" }
+  | { kind: "edges" }
   | { kind: "enum"; values: readonly string[] };
 
 export interface ElementSpec {
   attrs: Record<string, AttrSpec>;
-  /** children: 部品を入れられる / text: 文字だけ / empty: 中身なし */
-  content: "children" | "text" | "empty";
+  /** 中に書ける要素 */
+  children: readonly string[];
 }
 
-const SIZE_ATTRS: Record<string, AttrSpec> = {
+const STRING: AttrSpec = { kind: "string" };
+const NUMBER: AttrSpec = { kind: "number" };
+
+const SIZE = {
   width: { kind: "size" },
   height: { kind: "size" },
-};
+} satisfies Record<string, AttrSpec>;
 
-const LAYOUT_ATTRS: Record<string, AttrSpec> = {
-  gap: { kind: "number" },
-  padding: { kind: "number" },
+const LAYOUT = {
+  gap: NUMBER,
+  padding: { kind: "edges" },
   align: { kind: "enum", values: ["start", "center", "end", "stretch"] },
   justify: { kind: "enum", values: ["start", "center", "end", "between"] },
+} satisfies Record<string, AttrSpec>;
+
+/** 部品に共通の属性 */
+const COMMON = {
+  ...SIZE,
+  margin: { kind: "edges" },
+} satisfies Record<string, AttrSpec>;
+
+const CHECKED = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
+
+/** 部品ごとの属性。共通の属性は PART_SPECS で足す */
+const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
+  row: LAYOUT,
+  column: LAYOUT,
+  box: { title: STRING, ...LAYOUT },
+  spacer: {},
+  divider: {},
+  heading: { level: { kind: "enum", values: ["1", "2", "3"] }, text: STRING },
+  text: { text: STRING },
+  link: { text: STRING },
+  input: { label: STRING, placeholder: STRING, value: STRING },
+  textarea: { label: STRING, placeholder: STRING, value: STRING },
+  select: { label: STRING, selected: STRING },
+  checkbox: { checked: CHECKED, text: STRING },
+  radio: { checked: CHECKED, text: STRING },
+  button: { variant: { kind: "enum", values: ["primary"] }, text: STRING },
+  image: { text: STRING },
+  list: {},
+  table: {},
+  menu: { direction: { kind: "enum", values: ["column", "row"] }, selected: STRING },
+  tabs: { selected: STRING },
 };
+
+export const PART_NAMES = Object.keys(PART_ATTRS) as WfNode["type"][];
+
+const PART_CHILDREN: Partial<Record<WfNode["type"], readonly string[]>> = {
+  row: PART_NAMES,
+  column: PART_NAMES,
+  box: PART_NAMES,
+  select: ["item"],
+  list: ["item"],
+  menu: ["item"],
+  tabs: ["item"],
+  table: ["tr"],
+};
+
+export const PART_SPECS = Object.fromEntries(
+  PART_NAMES.map((name): [string, ElementSpec] => [
+    name,
+    { attrs: { ...PART_ATTRS[name], ...COMMON }, children: PART_CHILDREN[name] ?? [] },
+  ]),
+) as Record<WfNode["type"], ElementSpec>;
 
 export const DEVICES = {
   phone: { width: 390, height: 844 },
@@ -33,37 +88,29 @@ export const DEVICES = {
   desktop: { width: 1280, height: 800 },
 } as const;
 
-export const SCREEN_SPEC: ElementSpec = {
-  attrs: {
-    version: { kind: "enum", values: ["1"] },
-    name: { kind: "string" },
-    device: { kind: "enum", values: Object.keys(DEVICES) },
-    width: { kind: "number" },
-    height: { kind: "number" },
-    ...LAYOUT_ATTRS,
-  },
-  content: "children",
-};
+const CELL: ElementSpec = { attrs: { width: NUMBER }, children: PART_NAMES };
 
-export const PART_SPECS: Record<WfNode["type"], ElementSpec> = {
-  row: { attrs: { ...SIZE_ATTRS, ...LAYOUT_ATTRS }, content: "children" },
-  column: { attrs: { ...SIZE_ATTRS, ...LAYOUT_ATTRS }, content: "children" },
-  box: {
-    attrs: { title: { kind: "string" }, ...SIZE_ATTRS, ...LAYOUT_ATTRS },
-    content: "children",
+/** 部品以外の要素 */
+export const STRUCTURE_SPECS = {
+  screen: {
+    attrs: {
+      version: { kind: "enum", values: ["1"] },
+      name: STRING,
+      device: { kind: "enum", values: Object.keys(DEVICES) },
+      width: NUMBER,
+      height: NUMBER,
+      ...LAYOUT,
+    },
+    children: [...PART_NAMES, "dialog"],
   },
-  spacer: { attrs: SIZE_ATTRS, content: "empty" },
-  divider: { attrs: SIZE_ATTRS, content: "empty" },
-  heading: {
-    attrs: { level: { kind: "enum", values: ["1", "2", "3"] }, ...SIZE_ATTRS },
-    content: "text",
-  },
-  text: { attrs: SIZE_ATTRS, content: "text" },
-  link: { attrs: SIZE_ATTRS, content: "text" },
-};
+  dialog: { attrs: { title: STRING, ...SIZE, ...LAYOUT }, children: PART_NAMES },
+  item: { attrs: { name: STRING, text: STRING }, children: [] },
+  tr: { attrs: {}, children: ["th", "td"] },
+  th: CELL,
+  td: CELL,
+} satisfies Record<string, ElementSpec>;
+
+export const ELEMENTS: Record<string, ElementSpec> = { ...STRUCTURE_SPECS, ...PART_SPECS };
 
 /** 仕様にはあるが、まだ描画できない要素 */
-export const PLANNED_ELEMENTS: ReadonlySet<string> = new Set([
-  "input", "textarea", "select", "checkbox", "radio", "button",
-  "image", "list", "table", "menu", "tabs", "dialog", "use",
-]);
+export const PLANNED_ELEMENTS: ReadonlySet<string> = new Set(["use"]);

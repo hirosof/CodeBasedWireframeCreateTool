@@ -15,7 +15,8 @@ describe("画面", () => {
     expect(diagnostics).toEqual([]);
     expect(screen).toMatchObject({
       name: "", width: 1280, height: 800,
-      gap: 0, padding: 0, align: "stretch", justify: "start", children: [],
+      gap: 0, padding: { top: 0, right: 0, bottom: 0, left: 0 },
+      align: "stretch", justify: "start", children: [], dialogs: [],
     });
   });
 
@@ -69,10 +70,111 @@ describe("部品", () => {
   });
 });
 
+describe("余白", () => {
+  it.each([
+    ["8", { top: 8, right: 8, bottom: 8, left: 8 }],
+    ["8 16", { top: 8, right: 16, bottom: 8, left: 16 }],
+    [" 1  2 3 4 ", { top: 1, right: 2, bottom: 3, left: 4 }],
+  ])("%s を CSS の順で読む", (value, expected) => {
+    expect(first(`<row margin="${value}" padding="${value}"/>`)).toMatchObject({
+      margin: expected, padding: expected,
+    });
+  });
+});
+
+describe("入力と表示の部品", () => {
+  it.each(["heading", "text", "link", "button", "checkbox", "radio", "image"])(
+    "%s の文字は中でも text 属性でも同じ",
+    (name) => {
+      expect(first(`<${name}> a  b </${name}>`)).toMatchObject({ type: name, text: "a b" });
+      expect(first(`<${name} text=" a  b "/>`)).toMatchObject({ type: name, text: "a b" });
+    },
+  );
+
+  it("入力欄の属性を読む", () => {
+    expect(first('<input label="氏名" placeholder="例" value="山田"/>')).toMatchObject({
+      label: "氏名", placeholder: "例", value: "山田",
+    });
+    expect(first("<textarea/>")).toMatchObject({ label: "", placeholder: "", value: "" });
+    expect(first('<checkbox checked="true">a</checkbox>')).toMatchObject({ checked: true });
+    expect(first('<radio checked="false">a</radio>')).toMatchObject({ checked: false });
+    expect(first('<button variant="primary">a</button>')).toMatchObject({ primary: true });
+  });
+
+  const items = '<item>基本</item><item name="history" text="履歴"/>';
+  it.each([
+    ["tabs", "", 0],
+    ["select", "", 0],
+    ["menu", "", null],
+    ["tabs", 'selected="history"', 1],
+    ["select", 'selected="基本"', 0],
+    ["menu", 'selected="history"', 1],
+    ["tabs", 'selected="履歴"', 0],
+    ["menu", 'selected="なし"', null],
+  ])("%s %s の選択中の項目", (name, attr, selected) => {
+    expect(first(`<${name} ${attr}>${items}</${name}>`)).toMatchObject({
+      items: ["基本", "履歴"], selected,
+    });
+  });
+
+  it("項目がなければ選択なしにする", () => {
+    expect(first("<tabs/>")).toMatchObject({ items: [], selected: null });
+  });
+
+  it("menu の向きと list を読む", () => {
+    expect(first("<menu/>")).toMatchObject({ direction: "column" });
+    expect(first('<menu direction="row"/>')).toMatchObject({ direction: "row" });
+    expect(first("<list><item>a</item><item>b</item></list>")).toMatchObject({ items: ["a", "b"] });
+  });
+
+  it("表のセルに文字と部品を混ぜられる", () => {
+    const source = '<table><tr><th width="80">名前</th><th/></tr><tr><td>山<!-- -->田</td><td>a<link>編集</link> b </td></tr></table>';
+    expect(first(source)).toMatchObject({
+      rows: [
+        [{ header: true, width: 80, children: [{ text: "名前" }] }, { header: true, children: [] }],
+        [
+          { header: false, children: [{ type: "text", text: "山田" }] },
+          { children: [{ type: "text", text: "a" }, { type: "link", text: "編集" }, { type: "text", text: "b" }] },
+        ],
+      ],
+    });
+  });
+
+  it("dialog を画面の部品と分けて読む", () => {
+    const { screen, diagnostics } = parseScreen(
+      '<screen><text>a</text><dialog title="確認" width="400" gap="8"><text>b</text></dialog></screen>',
+    );
+    expect(diagnostics).toEqual([]);
+    expect(screen!.children).toHaveLength(1);
+    expect(screen!.dialogs).toMatchObject([
+      { title: "確認", width: { kind: "px", value: 400 }, gap: 8, children: [{ text: "b" }] },
+    ]);
+  });
+});
+
 describe("警告", () => {
   it.each([
     ["<screen><colum/></screen>", "colum", "という要素はありません"],
-    ["<screen><button>a</button></screen>", "button", "まだ表示できません"],
+    ['<screen><use component="a"/></screen>', "use", "まだ表示できません"],
+    ["<screen><item>a</item></screen>", "item", "の中にだけ書けます"],
+    ["<screen><td>a</td></screen>", "td", "<tr> の中にだけ"],
+    ["<screen><box><dialog/></box></screen>", "dialog", "直下にだけ"],
+    ["<screen><tabs>a</tabs></screen>", "a", "<item> で囲んで"],
+    ["<screen><list><text>a</text></list></screen>", "text", "<item> だけです"],
+    ["<screen><list><itm>a</itm></list></screen>", "itm", "という要素はありません"],
+    ["<screen><table><td>a</td></table></screen>", "td", "<tr> だけです"],
+    ["<screen><input>a</input></screen>", "input", "何も書けません"],
+    ['<screen><button text="a">b</button></screen>', 'text="a"', "使われません"],
+    ['<screen><list selected="a"><item>a</item></list></screen>', 'selected="a"', "という属性はありません"],
+    ['<screen><tabs><item selected="true">a</item></tabs></screen>', 'selected="true"', "という属性はありません"],
+    ['<screen><tabs selected="x"><item>a</item></tabs></screen>', 'selected="x"', "項目はありません"],
+    ['<screen><tabs selected="a"><item>a</item><item name="a">b</item></tabs></screen>', 'selected="a"', "複数あります"],
+    ['<screen><text margin="-8">a</text></screen>', 'margin="-8"', "0以上の数値"],
+    ['<screen><text margin="auto">a</text></screen>', 'margin="auto"', "0以上の数値"],
+    ['<screen><row padding="1 2 3"/></screen>', 'padding="1 2 3"', "1つ、2つ、4つ"],
+    ['<screen><text padding="8">a</text></screen>', 'padding="8"', "という属性はありません"],
+    ['<screen><dialog margin="8"/></screen>', 'margin="8"', "という属性はありません"],
+    ['<screen><button variant="danger">a</button></screen>', 'variant="danger"', "primary"],
     ["<screen><screen/></screen>", "screen", "最上位にだけ"],
     ['<screen><row colour="1"/></screen>', 'colour="1"', "という属性はありません"],
     ['<screen><row align="middle"/></screen>', 'align="middle"', "start、center、end、stretch"],

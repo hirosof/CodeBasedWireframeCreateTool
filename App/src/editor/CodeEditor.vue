@@ -1,14 +1,19 @@
 <script setup lang="ts">
+import { acceptCompletion } from "@codemirror/autocomplete";
 import { indentLess, indentMore } from "@codemirror/commands";
 import { xml } from "@codemirror/lang-xml";
 import { indentUnit } from "@codemirror/language";
+import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { EditorState } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import type { Command } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
+import type { Diagnostic, Span } from "../core/model";
+import { completionElements } from "./schema";
 
 const code = defineModel<string>({ required: true });
+const props = defineProps<{ diagnostics: Diagnostic[] }>();
 const host = useTemplateRef<HTMLElement>("host");
 let view: EditorView | undefined;
 
@@ -33,10 +38,14 @@ onMounted(() => {
       doc: code.value,
       extensions: [
         basicSetup,
-        xml(),
+        xml({ elements: completionElements }),
+        lintGutter(),
         indentUnit.of(INDENT),
         // Esc の直後の Tab は CodeMirror が処理せず、コード欄の外へ移動できる
-        keymap.of([{ key: "Tab", run: indentWithSpaces, shift: indentLess }]),
+        keymap.of([
+          { key: "Tab", run: acceptCompletion },
+          { key: "Tab", run: indentWithSpaces, shift: indentLess },
+        ]),
         EditorView.contentAttributes.of({ "aria-label": "XML コード" }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) code.value = update.state.doc.toString();
@@ -44,9 +53,31 @@ onMounted(() => {
       ],
     }),
   });
+  showDiagnostics();
 });
 
 onBeforeUnmount(() => view?.destroy());
+
+function showDiagnostics() {
+  if (!view) return;
+  const { state } = view;
+  const clamp = (position: number) => Math.min(position, state.doc.length);
+  const marks = props.diagnostics.map((d) => ({ ...d, from: clamp(d.from), to: clamp(d.to) }));
+  view.dispatch(setDiagnostics(state, marks));
+}
+watch(() => props.diagnostics, showDiagnostics, { flush: "post" });
+
+/** 指定した範囲を選択し、見える位置まで移動する */
+function reveal({ from, to }: Span) {
+  if (!view) return;
+  const length = view.state.doc.length;
+  view.dispatch({
+    selection: { anchor: Math.min(from, length), head: Math.min(to, length) },
+    effects: EditorView.scrollIntoView(Math.min(from, length), { y: "center" }),
+  });
+  view.focus();
+}
+defineExpose({ reveal });
 
 // 外から内容が差し替えられたときだけ、エディタに反映する
 watch(code, (value) => {

@@ -1,7 +1,11 @@
 import type { CSSProperties } from "vue";
-import type { Layout, WfNode } from "../core/model";
+import type { Align, Dialog, Edges, Layout, Size, WfNode } from "../core/model";
 
-export type Direction = "row" | "column";
+/** 部品が置かれている親の並べ方 */
+export interface Placement {
+  direction: "row" | "column";
+  align: Align;
+}
 
 const FLEX_POSITION = {
   start: "flex-start",
@@ -11,37 +15,62 @@ const FLEX_POSITION = {
   between: "space-between",
 } as const;
 
+/** 広げる指定がないときに使う幅。中身から幅が決まらない部品だけに設ける */
+const DEFAULT_WIDTH: Partial<Record<WfNode["type"], number>> = {
+  input: 200,
+  textarea: 200,
+  select: 200,
+  image: 160,
+};
+
+const edges = ({ top, right, bottom, left }: Edges) =>
+  `${top}px ${right}px ${bottom}px ${left}px`;
+
 /** 子の並べ方 */
 export function layoutStyle(layout: Layout): CSSProperties {
   return {
     gap: `${layout.gap}px`,
-    padding: `${layout.padding}px`,
+    padding: edges(layout.padding),
     alignItems: FLEX_POSITION[layout.align],
     justifyContent: FLEX_POSITION[layout.justify],
   };
 }
 
-/** 親の並び方向に応じた、部品自身のサイズ */
-export function sizeStyle(node: WfNode, direction: Direction): CSSProperties {
+/** 親の並べ方に応じた、部品自身のサイズと外側の余白 */
+export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSProperties {
   const horizontal = direction === "row";
   const main = horizontal ? node.width : node.height;
   const cross = horizontal ? node.height : node.width;
   const crossName = horizontal ? "height" : "width";
-  const style: CSSProperties = {};
+  const minMain = horizontal ? "minWidth" : "minHeight";
+  const defaultWidth = DEFAULT_WIDTH[node.type];
+  const style: CSSProperties = { margin: edges(node.margin) };
 
   if (main.kind === "px") {
     style.flex = `0 0 ${main.value}px`;
+    style[minMain] = "0";
   } else if (main.kind === "fr") {
     style.flex = `${main.value} 1 0px`;
     // 横は比率を優先して中身を折り返す。縦は中身の高さを下回らせない
     if (horizontal) style.minWidth = "0";
+  } else if (horizontal) {
+    // 本文を折り返せるように縮める
+    style.flex = defaultWidth === undefined ? "0 1 auto" : `0 1 ${defaultWidth}px`;
+    if (defaultWidth !== undefined) style.minWidth = "0";
   } else {
-    // 横は本文を折り返せるように縮め、縦は縮めない
-    style.flex = horizontal ? "0 1 auto" : "0 0 auto";
+    style.flex = "0 0 auto";
   }
 
-  if (cross.kind === "px") style[crossName] = `${cross.value}px`;
-  else if (cross.kind === "fr") style.alignSelf = "stretch";
+  if (cross.kind === "px") {
+    style[crossName] = `${cross.value}px`;
+  } else if (cross.kind === "fr") {
+    style.alignSelf = "stretch";
+  } else if (node.type === "button" && align === "stretch") {
+    // ボタンは、広げる指定がない限り文字の大きさに合わせる
+    style.alignSelf = "flex-start";
+  } else if (!horizontal && align !== "stretch" && defaultWidth !== undefined) {
+    style.width = `${defaultWidth}px`;
+  }
 
   if (node.type === "spacer" && main.kind === "auto" && cross.kind === "auto") {
     style.flex = "1 1 0px";
@@ -51,4 +80,17 @@ export function sizeStyle(node: WfNode, direction: Direction): CSSProperties {
     if (cross.kind === "auto") style.alignSelf = "stretch";
   }
   return style;
+}
+
+function dialogSize(size: Size, auto: string): string {
+  if (size.kind === "px") return `${size.value}px`;
+  return size.kind === "fr" ? "100%" : auto;
+}
+
+/** 画面の中央に重ねる dialog のサイズ */
+export function dialogStyle({ width, height }: Dialog): CSSProperties {
+  return {
+    width: dialogSize(width, "min(480px, 100%)"),
+    height: dialogSize(height, "auto"),
+  };
 }

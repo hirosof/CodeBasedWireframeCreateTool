@@ -1,27 +1,44 @@
 import type {
   Align,
+  Choices,
   Diagnostic,
+  Dialog,
+  Edges,
   Justify,
   Layout,
   ParseResult,
   Screen,
   Size,
   Span,
+  TableCell,
   WfNode,
 } from "./model";
-import { DEVICES, PART_SPECS, PLANNED_ELEMENTS, SCREEN_SPEC } from "./spec";
+import { DEVICES, ELEMENTS, PART_SPECS, PLANNED_ELEMENTS, STRUCTURE_SPECS } from "./spec";
 import type { AttrSpec, ElementSpec } from "./spec";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
+type PartName = WfNode["type"];
+type Attrs = Map<string, string>;
+
 const NUMBER = /^\d+(?:\.\d+)?$/;
+const AUTO: Size = { kind: "auto" };
+const NO_EDGES: Edges = { top: 0, right: 0, bottom: 0, left: 0 };
 
 function parseSize(value: string): Size | null {
-  if (value === "auto") return { kind: "auto" };
+  if (value === "auto") return AUTO;
   if (value === "fill") return { kind: "fr", value: 1 };
   if (NUMBER.test(value)) return { kind: "px", value: Number(value) };
   const ratio = /^(\d+(?:\.\d+)?)fr$/.exec(value);
   return ratio && Number(ratio[1]) > 0 ? { kind: "fr", value: Number(ratio[1]) } : null;
+}
+
+/** CSS と同じ順（上、右、下、左）で読む */
+function parseEdges(value: string): Edges | null {
+  const parts = value.trim().split(/\s+/);
+  if (![1, 2, 4].includes(parts.length) || !parts.every((part) => NUMBER.test(part))) return null;
+  const [top, right = top, bottom = top, left = right] = parts.map(Number);
+  return { top, right, bottom, left };
 }
 
 function describeProblem(spec: AttrSpec, value: string): string | null {
@@ -32,14 +49,39 @@ function describeProblem(spec: AttrSpec, value: string): string | null {
       return NUMBER.test(value) ? null : "0以上の数値で指定してください";
     case "size":
       return parseSize(value) ? null : "数値、auto、fill、2fr のような比率のいずれかで指定してください";
+    case "edges":
+      return parseEdges(value) ? null : "0以上の数値を、空白区切りで1つ、2つ、4つのいずれかで指定してください";
     case "enum":
       return spec.values.includes(value) ? null : `使える値は ${spec.values.join("、")} です`;
   }
 }
 
-function isPart(name: string): name is WfNode["type"] {
+function isPart(name: string): name is PartName {
   return Object.hasOwn(PART_SPECS, name);
 }
+
+/** 本来の場所以外に書かれた要素への説明 */
+function describeMisplaced(name: string): string {
+  if (PLANNED_ELEMENTS.has(name)) return `<${name}> はまだ表示できません`;
+  if (!Object.hasOwn(ELEMENTS, name)) return `<${name}> という要素はありません`;
+  switch (name) {
+    case "screen":
+      return "<screen> は最上位にだけ書けます";
+    case "dialog":
+      return "<dialog> は <screen> の直下にだけ書けます";
+    case "item":
+      return "<item> は <list>、<menu>、<tabs>、<select> の中にだけ書けます";
+    case "tr":
+      return "<tr> は <table> の中にだけ書けます";
+    case "th":
+    case "td":
+      return `<${name}> は <tr> の中にだけ書けます`;
+    default:
+      return `<${name}> はここには書けません`;
+  }
+}
+
+const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
 
 /** 1画面の XML を画面データに変換する */
 export function parseScreen(source: string): ParseResult {
@@ -59,8 +101,8 @@ export function parseScreen(source: string): ParseResult {
   };
 
   /** 正しい属性だけを取り出す。誤りは警告し、省略と同じ扱いにする */
-  function readAttrs(element: XmlElement, spec: ElementSpec): Map<string, string> {
-    const values = new Map<string, string>();
+  function readAttrs(element: XmlElement, spec: ElementSpec): Attrs {
+    const values: Attrs = new Map();
     for (const attr of element.attrs) {
       if (!Object.hasOwn(spec.attrs, attr.name)) {
         warn(attr.span, `<${element.name}> に「${attr.name}」という属性はありません`);
@@ -76,14 +118,22 @@ export function parseScreen(source: string): ParseResult {
     return values;
   }
 
-  function readLayout(attrs: Map<string, string>): Layout {
+  const attrSpan = (element: XmlElement, name: string): Span =>
+    element.attrs.find((attr) => attr.name === name)?.span ?? element.nameSpan;
+
+  function readLayout(attrs: Attrs): Layout {
     return {
       gap: Number(attrs.get("gap") ?? 0),
-      padding: Number(attrs.get("padding") ?? 0),
+      padding: parseEdges(attrs.get("padding") ?? "0")!,
       align: (attrs.get("align") ?? "stretch") as Align,
       justify: (attrs.get("justify") ?? "start") as Justify,
     };
   }
+
+  const readSize = (attrs: Attrs) => ({
+    width: parseSize(attrs.get("width") ?? "auto")!,
+    height: parseSize(attrs.get("height") ?? "auto")!,
+  });
 
   function readChildren(element: XmlElement): WfNode[] {
     const nodes: WfNode[] = [];
@@ -94,32 +144,125 @@ export function parseScreen(source: string): ParseResult {
         }
       } else if (isPart(child.name)) {
         nodes.push(readPart(child, child.name));
-      } else if (PLANNED_ELEMENTS.has(child.name)) {
-        warn(child.nameSpan, `<${child.name}> はまだ表示できません`);
-      } else if (child.name === "screen") {
-        warn(child.nameSpan, "<screen> は最上位にだけ書けます");
       } else {
-        warn(child.nameSpan, `<${child.name}> という要素はありません`);
+        warn(child.nameSpan, describeMisplaced(child.name));
       }
     }
     return nodes;
   }
 
-  function readText(element: XmlElement): string {
-    let text = "";
+  /** 要素の中の文字か text 属性を読む。両方あれば中の文字を優先する */
+  function readText(element: XmlElement, attrs: Attrs): string {
+    let inner = "";
     for (const child of element.children) {
-      if (child.kind === "text") text += child.text;
+      if (child.kind === "text") inner += child.text;
       else warn(child.nameSpan, `<${element.name}> の中に要素は書けません`);
     }
-    return text.replace(/[ \t\r\n]+/g, " ").trim();
+    inner = normalize(inner);
+    const attr = attrs.get("text");
+    if (attr === undefined) return inner;
+    if (inner === "") return normalize(attr);
+    warn(attrSpan(element, "text"), "文字が要素の中にも書かれているため、「text」は使われません");
+    return inner;
   }
 
-  function readPart(element: XmlElement, type: WfNode["type"]): WfNode {
+  /** 決まった名前の子要素だけを取り出す */
+  function pickChildren(element: XmlElement, names: readonly string[]): XmlElement[] {
+    const allowed = names.map((name) => `<${name}>`).join(" か ");
+    return element.children.filter((child): child is XmlElement => {
+      if (child.kind === "element" && names.includes(child.name)) return true;
+      if (child.kind === "element") {
+        const known = Object.hasOwn(ELEMENTS, child.name);
+        warn(
+          child.nameSpan,
+          known
+            ? `<${element.name}> の中に直接書けるのは ${allowed} だけです`
+            : describeMisplaced(child.name),
+        );
+      } else if (child.text.trim() !== "") {
+        warn(child.span, `<${element.name}> に直接書いた文字は表示されません。${allowed} で囲んでください`);
+      }
+      return false;
+    });
+  }
+
+  function readItems(element: XmlElement): { name: string; text: string }[] {
+    return pickChildren(element, ["item"]).map((item) => {
+      const attrs = readAttrs(item, STRUCTURE_SPECS.item);
+      const text = readText(item, attrs);
+      return { name: normalize(attrs.get("name") ?? text), text };
+    });
+  }
+
+  /** 項目と、親の selected で名前を指定された項目を読む */
+  function readChoices(element: XmlElement, attrs: Attrs, fallback: "first" | "none"): Choices {
+    const items = readItems(element);
+    const texts = items.map((item) => item.text);
+    const initial = fallback === "first" && items.length > 0 ? 0 : null;
+    const selected = attrs.get("selected");
+    if (selected === undefined) return { items: texts, selected: initial };
+
+    const name = normalize(selected);
+    const matches = items.filter((item) => item.name === name);
+    const span = attrSpan(element, "selected");
+    if (matches.length === 0) {
+      warn(span, `「${name}」という名前の項目はありません`);
+      return { items: texts, selected: initial };
+    }
+    if (matches.length > 1) {
+      warn(span, `「${name}」という名前の項目が複数あります。最初の項目を選択中にします`);
+    }
+    return { items: texts, selected: items.indexOf(matches[0]) };
+  }
+
+  function readCell(element: XmlElement): TableCell {
+    const header = element.name === "th";
+    const attrs = readAttrs(element, STRUCTURE_SPECS[header ? "th" : "td"]);
+    const width = attrs.get("width");
+    const children: WfNode[] = [];
+    let pending: { text: string; span: Span } | null = null;
+    // 文字は text 部品として扱う。コメントなどで分かれた文字は1つにつなげる
+    const flush = () => {
+      if (pending && normalize(pending.text) !== "") {
+        children.push({
+          type: "text",
+          span: pending.span,
+          width: AUTO,
+          height: AUTO,
+          margin: NO_EDGES,
+          text: normalize(pending.text),
+        });
+      }
+      pending = null;
+    };
+    for (const child of element.children) {
+      if (child.kind === "text") {
+        pending = pending
+          ? { text: pending.text + child.text, span: { from: pending.span.from, to: child.span.to } }
+          : { text: child.text, span: child.span };
+        continue;
+      }
+      flush();
+      if (isPart(child.name)) children.push(readPart(child, child.name));
+      else warn(child.nameSpan, describeMisplaced(child.name));
+    }
+    flush();
+    return { header, width: width === undefined ? undefined : Number(width), children };
+  }
+
+  function warnContent(element: XmlElement) {
+    if (element.children.some((c) => c.kind === "element" || c.text.trim() !== "")) {
+      warn(element.nameSpan, `<${element.name}> の中には何も書けません`);
+    }
+  }
+
+  function readPart(element: XmlElement, type: PartName): WfNode {
     const attrs = readAttrs(element, PART_SPECS[type]);
+    const label = attrs.get("label") ?? "";
     const base = {
       span: element.span,
-      width: parseSize(attrs.get("width") ?? "auto")!,
-      height: parseSize(attrs.get("height") ?? "auto")!,
+      ...readSize(attrs),
+      margin: parseEdges(attrs.get("margin") ?? "0")!,
     };
     switch (type) {
       case "row":
@@ -138,21 +281,81 @@ export function parseScreen(source: string): ParseResult {
           ...base,
           type,
           level: Number(attrs.get("level") ?? 1) as 1 | 2 | 3,
-          text: readText(element),
+          text: readText(element, attrs),
         };
       case "text":
       case "link":
-        return { ...base, type, text: readText(element) };
+      case "image":
+        return { ...base, type, text: readText(element, attrs) };
       case "spacer":
       case "divider":
-        if (element.children.some((c) => c.kind === "element" || c.text.trim() !== "")) {
-          warn(element.nameSpan, `<${type}> の中には何も書けません`);
-        }
+        warnContent(element);
         return { ...base, type };
+      case "input":
+      case "textarea":
+        warnContent(element);
+        return {
+          ...base,
+          type,
+          label,
+          placeholder: attrs.get("placeholder") ?? "",
+          value: attrs.get("value") ?? "",
+        };
+      case "checkbox":
+      case "radio":
+        return {
+          ...base,
+          type,
+          checked: attrs.get("checked") === "true",
+          text: readText(element, attrs),
+        };
+      case "button":
+        return {
+          ...base,
+          type,
+          primary: attrs.get("variant") === "primary",
+          text: readText(element, attrs),
+        };
+      case "list":
+        return { ...base, type, items: readItems(element).map((item) => item.text) };
+      case "select":
+        return { ...base, type, label, ...readChoices(element, attrs, "first") };
+      case "tabs":
+        return { ...base, type, ...readChoices(element, attrs, "first") };
+      case "menu":
+        return {
+          ...base,
+          type,
+          direction: (attrs.get("direction") ?? "column") as "column" | "row",
+          ...readChoices(element, attrs, "none"),
+        };
+      case "table":
+        return {
+          ...base,
+          type,
+          rows: pickChildren(element, ["tr"]).map((row) => {
+            readAttrs(row, STRUCTURE_SPECS.tr);
+            return pickChildren(row, ["th", "td"]).map(readCell);
+          }),
+        };
     }
   }
 
-  const attrs = readAttrs(root, SCREEN_SPEC);
+  function readDialog(element: XmlElement): Dialog {
+    const attrs = readAttrs(element, STRUCTURE_SPECS.dialog);
+    return {
+      span: element.span,
+      title: attrs.get("title") ?? "",
+      ...readSize(attrs),
+      ...readLayout(attrs),
+      children: readChildren(element),
+    };
+  }
+
+  const isDialog = (child: XmlElement["children"][number]): child is XmlElement =>
+    child.kind === "element" && child.name === "dialog";
+
+  const attrs = readAttrs(root, STRUCTURE_SPECS.screen);
   const device = DEVICES[(attrs.get("device") ?? "desktop") as keyof typeof DEVICES];
   const screen: Screen = {
     span: root.span,
@@ -160,7 +363,11 @@ export function parseScreen(source: string): ParseResult {
     width: Number(attrs.get("width") ?? device.width),
     height: Number(attrs.get("height") ?? device.height),
     ...readLayout(attrs),
-    children: readChildren(root),
+    children: readChildren({
+      ...root,
+      children: root.children.filter((child) => !isDialog(child)),
+    }),
+    dialogs: root.children.filter(isDialog).map(readDialog),
   };
   diagnostics.sort((a, b) => a.from - b.from);
   return { screen, diagnostics };
