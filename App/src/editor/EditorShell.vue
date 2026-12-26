@@ -21,6 +21,7 @@ import NewDialog from "./NewDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import ProblemList from "./ProblemList.vue";
+import ProjectCodeDialog from "./ProjectCodeDialog.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
 import SettingsDialog from "./SettingsDialog.vue";
@@ -44,6 +45,7 @@ const props = defineProps<{
 
 const toast = useToast();
 const settingsOpen = ref(false);
+const projectCodeOpen = ref(false);
 const editor = useTemplateRef("editor");
 
 const doc = useDocument({
@@ -211,13 +213,17 @@ function notifyFormatFailed({ from, message }: Diagnostic) {
   });
 }
 
-/** 答えを待っている画面があるか。その間に、別のファイルを開くなどの操作を始めない */
-const asking = computed(
-  () => confirmRequest.value !== null || nameRequest.value !== null || newRequest.value !== null,
+/** 手前に別の画面を出しているか。その間に、別のファイルを開くなどの操作を始めない */
+const covered = computed(
+  () =>
+    confirmRequest.value !== null ||
+    nameRequest.value !== null ||
+    newRequest.value !== null ||
+    projectCodeOpen.value,
 );
 
 function handleHelpKey() {
-  if (settingsOpen.value || asking.value) return;
+  if (settingsOpen.value || covered.value) return;
   if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
   else reference.toggle();
 }
@@ -233,7 +239,7 @@ useEventListener(window, "keydown", (event) => {
   const key = event.key.toLowerCase();
   if (key !== "s" && !(key === "o" && !event.shiftKey)) return;
   event.preventDefault();
-  if (asking.value) return;
+  if (covered.value) return;
   if (key === "o") void doc.open();
   else void (event.shiftKey ? doc.saveAs() : doc.save());
 });
@@ -274,6 +280,7 @@ watch(
         @export="actions.exportScreen"
         @rename="actions.rename"
         @rename-title="actions.renameTitle"
+        @show-code="projectCodeOpen = true"
         @duplicate="actions.duplicate"
         @move="actions.move"
         @remove="actions.remove"
@@ -391,6 +398,11 @@ watch(
     </div>
     <ProblemList :sources="problems" :show-names="project !== null" @select="openProblem" />
     <SettingsDialog v-model:open="settingsOpen" />
+    <ProjectCodeDialog
+      v-model:open="projectCodeOpen"
+      :code="text"
+      :dark="colorMode === 'dark'"
+    />
     <ConfirmDialog />
     <NameDialog />
     <NewDialog />

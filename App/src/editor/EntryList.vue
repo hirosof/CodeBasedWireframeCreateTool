@@ -19,6 +19,7 @@ const emit = defineEmits<{
   export: [item: EntryView];
   rename: [item: EntryView];
   renameTitle: [];
+  showCode: [];
   duplicate: [item: EntryView];
   move: [item: EntryView, direction: -1 | 1];
   remove: [item: EntryView];
@@ -32,6 +33,10 @@ const groups = computed(() =>
   })),
 );
 
+const TITLE_ITEMS = [
+  { label: "名前の変更", onSelect: () => emit("renameTitle") },
+  { label: "全体のコードを表示", onSelect: () => emit("showCode") },
+];
 const ADD_SCREEN_ITEMS = [
   { label: "新しい画面", onSelect: () => emit("add", "screen") },
   { label: ".wfdata を取り込む", onSelect: () => emit("import") },
@@ -66,7 +71,7 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
   <nav class="entries" aria-label="画面と共通部品">
     <div v-if="title !== null" class="title">
       <span class="name" :title="title">{{ title }}</span>
-      <UDropdownMenu :items="[{ label: '名前の変更', onSelect: () => emit('renameTitle') }]">
+      <UDropdownMenu :items="TITLE_ITEMS">
         <UButton v-bind="button" icon="i-lucide-ellipsis" aria-label="プロジェクトの操作" title="プロジェクトの操作" />
       </UDropdownMenu>
     </div>

@@ -571,6 +571,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     notes: [
       "`<screen>` と `<component>` は、どの順番で書いても構いません。",
       "普段はツールが書くため、コード欄には表示しません。コード欄には、一覧で選んだ画面か共通部品だけを表示します。",
+      "全体のコードは、一覧のプロジェクト名の「…」から表示できます。",
       "別のエディタで書くときや、誤りのある `.wfproj` を直すときに使います。",
     ],
     examples: [
