@@ -100,7 +100,9 @@ export function useDocument(options: {
     unsplit.value = false;
     if (parts) {
       const { selected: id, ...own } = parts;
-      show(own, id);
+      // 番号を記録する前の自動保存には、nextId がない
+      const nextId = own.nextId ?? Math.max(-1, ...own.entries.map((entry) => entry.id)) + 1;
+      show({ ...own, nextId }, id);
       return;
     }
     const isProject = /\.wfproj$/i.test(rest.name ?? "") || parseXml(content).root?.name === "project";
@@ -112,6 +114,19 @@ export function useDocument(options: {
 
   function load(state: DocumentState) {
     apply(state);
+    revision.value++;
+  }
+
+  /** 一覧での操作を反映する。id は、その後に編集する項目 */
+  function updateProject(next: Project, id: number | null) {
+    project.value = next;
+    selected.value = id;
+  }
+
+  /** 1画面のファイルを、新しいプロジェクトに変える。元のファイルには上書きしない */
+  function convert(next: Project) {
+    file.value = { ...file.value, name: null, fileRef: null };
+    show(next);
     revision.value++;
   }
 
@@ -219,6 +234,8 @@ export function useDocument(options: {
     selected,
     unsplit,
     split,
+    updateProject,
+    convert,
     dirty,
     displayName,
     file,

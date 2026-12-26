@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import UButton from "@nuxt/ui/components/Button.vue";
+import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import { computed } from "vue";
+import type { EntryKind } from "../core/project";
 import type { EntryView } from "./useEntries";
+import { KIND_LABELS } from "./useEntryActions";
 
 const props = defineProps<{
   /** プロジェクトの名前。1画面のファイルでは null */
@@ -8,30 +12,69 @@ const props = defineProps<{
   items: EntryView[];
   selected: number | null;
 }>();
-const emit = defineEmits<{ select: [id: number] }>();
+const emit = defineEmits<{
+  select: [id: number];
+  add: [kind: EntryKind];
+  rename: [item: EntryView];
+  renameTitle: [];
+  duplicate: [item: EntryView];
+  move: [item: EntryView, direction: -1 | 1];
+  remove: [item: EntryView];
+}>();
 
 const groups = computed(() =>
-  (
-    [
-      ["screen", "画面"],
-      ["component", "共通部品"],
-    ] as const
-  )
-    // 1画面のファイルに、共通部品はない
-    .filter(([kind]) => kind === "screen" || props.title !== null)
-    .map(([kind, label]) => ({ label, items: props.items.filter((item) => item.kind === kind) })),
+  (["screen", "component"] as const).map((kind) => ({
+    kind,
+    label: KIND_LABELS[kind],
+    items: props.items.filter((item) => item.kind === kind),
+  })),
 );
+
+const button = { color: "neutral", variant: "ghost", size: "xs" } as const;
+
+function menuOf(item: EntryView, index: number, count: number) {
+  // XML が壊れている間は、名前の場所を確かめられない
+  const rename = { label: "名前の変更", disabled: item.broken, onSelect: () => emit("rename", item) };
+  if (props.title === null) return [[rename]];
+  const duplicate = { label: "複製", disabled: item.broken, onSelect: () => emit("duplicate", item) };
+  return [
+    item.kind === "screen" ? [rename, duplicate] : [rename],
+    [
+      { label: "上へ", disabled: index === 0, onSelect: () => emit("move", item, -1) },
+      { label: "下へ", disabled: index === count - 1, onSelect: () => emit("move", item, 1) },
+    ],
+    [{ label: "削除", color: "error" as const, onSelect: () => emit("remove", item) }],
+  ];
+}
 
 const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity === "error");
 </script>
 
 <template>
   <nav class="entries" aria-label="画面と共通部品">
-    <div v-if="title !== null" class="title" :title="title">{{ title }}</div>
+    <div v-if="title !== null" class="title">
+      <span class="name" :title="title">{{ title }}</span>
+      <UDropdownMenu :items="[{ label: '名前の変更', onSelect: () => emit('renameTitle') }]">
+        <UButton v-bind="button" icon="i-lucide-ellipsis" aria-label="プロジェクトの操作" title="プロジェクトの操作" />
+      </UDropdownMenu>
+    </div>
     <section v-for="group in groups" :key="group.label">
-      <h2 class="group">{{ group.label }}</h2>
+      <div class="group">
+        <h2>{{ group.label }}</h2>
+        <UButton
+          v-bind="button"
+          icon="i-lucide-plus"
+          :aria-label="`${group.label}を追加`"
+          :title="`${group.label}を追加`"
+          @click="emit('add', group.kind)"
+        />
+      </div>
       <ul>
-        <li v-for="item in group.items" :key="item.id">
+        <li
+          v-for="(item, i) in group.items"
+          :key="item.id"
+          :class="['row', { current: item.id === selected }]"
+        >
           <button
             type="button"
             class="entry"
@@ -47,6 +90,14 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
               >●{{ item.diagnostics.length }}</span
             >
           </button>
+          <UDropdownMenu :items="menuOf(item, i, group.items.length)">
+            <UButton
+              v-bind="button"
+              icon="i-lucide-ellipsis"
+              :aria-label="`${item.name || '名前なし'}の操作`"
+              title="操作"
+            />
+          </UDropdownMenu>
         </li>
       </ul>
     </section>
@@ -63,36 +114,44 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
 
 /* 右側の見出しと高さを揃える */
 .title {
+  display: flex;
+  align-items: center;
   height: 33.5px;
-  overflow: hidden;
-  padding: 6px 12px;
+  padding: 0 4px 0 12px;
   border-bottom: 1px solid var(--ui-border);
   background: var(--ui-bg-muted);
   font-weight: bold;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .group {
-  padding: 8px 12px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 4px 2px 12px;
   color: var(--ui-text-muted);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
 }
 
 .entry {
   display: flex;
+  flex: 1;
   gap: 8px;
-  width: 100%;
-  padding: 4px 12px 4px 20px;
+  min-width: 0;
+  padding: 4px 4px 4px 20px;
   text-align: left;
   cursor: pointer;
 }
 
-.entry:hover,
-.entry:focus-visible {
+.row:hover {
   background: var(--ui-bg-elevated);
 }
 
-.entry[aria-current="true"] {
+.row.current {
   background: var(--ui-bg-accented);
   font-weight: bold;
 }

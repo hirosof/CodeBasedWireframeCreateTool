@@ -72,5 +72,5 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
     const id = project.value ? selected.value : 0;
     return items.value.find((item) => item.id === id) ?? null;
   });
-  return { items, current, fileProblems };
+  return { items, current, fileProblems, refresh: update };
 }

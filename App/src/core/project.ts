@@ -35,6 +35,8 @@ export interface Project {
   entries: ProjectEntry[];
   /** 最後の要素より後（</project> から） */
   tail: string;
+  /** 次に加える項目の番号。消した項目の番号は使い回さない */
+  nextId: number;
 }
 
 /** 同じ行に続く空白とコメント。その行がコメント以外で終わらなければ一致しない */
@@ -84,7 +86,7 @@ export function splitProject(source: string): { project: Project } | { errors: D
 
   const open = parser.parse(source).topNode.getChild("Element")!.getChild("OpenTag");
   // 中身のない <project /> は、画面を追加できるよう、読み込んだ形のまま末尾に残す
-  if (!open) return { project: { head: "", entries: [], tail: source } };
+  if (!open) return { project: { head: "", entries: [], tail: source, nextId: 0 } };
 
   /** 直前の要素と同じ行に書かれたものは、前の側に含める */
   const restOfLine = (from: number) => LINE_REST.exec(source.slice(from))?.[0] ?? "";
@@ -99,11 +101,11 @@ export function splitProject(source: string): { project: Project } | { errors: D
     position = span.to + after.length;
     return { id, kind: name, code, indent, before, after, original: { code, raw } };
   });
-  return { project: { head, entries, tail: source.slice(position) } };
+  return { project: { head, entries, tail: source.slice(position), nextId: entries.length } };
 }
 
 /** ファイルに保存する内容を作る。変えていない部分は、読み込んだときと同じになる */
-export function joinProject({ head, entries, tail }: Project): string {
+export function joinProject({ head, entries, tail }: Omit<Project, "nextId">): string {
   const body = entries.map(({ code, indent, before, after, original }) => {
     const raw = code === original?.code ? original.raw : restoreIndent(code, indent);
     return before + raw + after;

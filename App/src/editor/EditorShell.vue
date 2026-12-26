@@ -16,6 +16,7 @@ import CodeEditor from "./CodeEditor.vue";
 import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
 import EntryList from "./EntryList.vue";
+import NameDialog from "./NameDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import ProblemList from "./ProblemList.vue";
@@ -26,6 +27,8 @@ import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
 import { useDialogView } from "./useDialogView";
 import { useEntries } from "./useEntries";
+import { useEntryActions } from "./useEntryActions";
+import { nameRequest } from "./useNamePrompt";
 import { useReference } from "./useReference";
 import { colorMode, settings, wireframeDark } from "./useSettings";
 
@@ -68,6 +71,7 @@ const doc = useDocument({
 });
 const { code, text, project, selected, unsplit, dirty, displayName, revision } = doc;
 const entries = useEntries(doc);
+const actions = useEntryActions(doc, entries);
 const screen = computed(() => entries.current.value?.screen ?? null);
 const broken = computed(() => entries.current.value?.broken ?? false);
 
@@ -194,7 +198,7 @@ function notifyFormatFailed({ from, message }: Diagnostic) {
 }
 
 function handleHelpKey() {
-  if (settingsOpen.value || confirmRequest.value) return;
+  if (settingsOpen.value || confirmRequest.value || nameRequest.value) return;
   if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
   else reference.toggle();
 }
@@ -245,6 +249,12 @@ watch(
         :items="entries.items.value"
         :selected="project ? selected : 0"
         @select="project && (selected = $event)"
+        @add="actions.add"
+        @rename="actions.rename"
+        @rename-title="actions.renameTitle"
+        @duplicate="actions.duplicate"
+        @move="actions.move"
+        @remove="actions.remove"
       />
       <main
         ref="panes"
@@ -359,6 +369,7 @@ watch(
     <ProblemList :sources="problems" :show-names="project !== null" @select="openProblem" />
     <SettingsDialog v-model:open="settingsOpen" />
     <ConfirmDialog />
+    <NameDialog />
   </div>
 </template>
 

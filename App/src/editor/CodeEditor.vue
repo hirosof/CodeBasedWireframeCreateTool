@@ -12,7 +12,7 @@ import {
 import { xml, xmlLanguage } from "@codemirror/lang-xml";
 import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, Transaction } from "@codemirror/state";
 import type { StateEffect } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { keymap } from "@codemirror/view";
@@ -23,6 +23,7 @@ import { formatXml } from "../core/format";
 import { locate } from "../core/locate";
 import type { Diagnostic, Span } from "../core/model";
 import { completeDialogButtons } from "./dialogButtons";
+import { diffLines } from "./diffLines";
 import { completionElements } from "./schema";
 
 const code = defineModel<string>({ required: true });
@@ -177,9 +178,13 @@ watch([() => props.entry, code], ([entry, value], [previous]) => {
     showHistory(view.state);
     showDiagnostics();
   }
-  // 外から内容が差し替えられたときだけ、エディタに反映する
-  if (value !== view.state.doc.toString()) {
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+  // 一覧で名前を変えたときなど、外からの変更を反映する。Ctrl+Z では戻さない
+  const text = view.state.doc.toString();
+  if (value !== text) {
+    view.dispatch({
+      changes: diffLines(text, value),
+      annotations: Transaction.addToHistory.of(false),
+    });
   }
 });
 </script>
