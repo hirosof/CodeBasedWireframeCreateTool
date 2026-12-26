@@ -1,7 +1,7 @@
 # コードベースワイヤーフレーム作成ツール 要件定義書
 
 - 作成日：2026-12-25
-- 状態：段階5まで実装済み。段階6は、[11.5](#115-段階6の順番) の順番1まで実装済み
+- 状態：段階5まで実装済み。段階6は、[11.5](#115-段階6の順番) の順番2まで実装済み
 
 議論で合意した内容をまとめたものです。合意内容を文書にする際に補った点は、「[12. 補完・仮定一覧](#12-補完仮定一覧)」に分けて記載しています。
 
@@ -947,6 +947,8 @@ XML は、描画しやすい画面データに変換してから使います。�
 
 - `main` にプッシュすると、GitHub Actions がテストとビルドを行い、成功したときだけ GitHub Pages に公開します。
 - URL は `https://hirosof.github.io/CodeBasedWireframeCreateTool/` です。
+- 最初の公開の前に、リポジトリの Settings → Pages で、Source を「GitHub Actions」にします。
+- 手順は `.github/workflows/pages.yml` に書いています。
 
 #### Tauri 版
 
@@ -980,7 +982,9 @@ XML は、描画しやすい画面データに変換してから使います。�
 
 #### 自動化
 
-- `v1.0.0` のようなタグをプッシュすると、GitHub Actions が2つを作り、Releases に下書きで置きます。試してから手動で公開します。
+- `v1.0.0` のようなタグをプッシュすると、GitHub Actions がテストの後に2つを作り、Releases に下書きで置きます。試してから、説明を書いて手動で公開します。
+- 手順は `.github/workflows/release.yml` に書いています。
+- zip は `CodeBasedWireframeCreateTool_1.0.0_x64.zip` のような名前にし、展開すると `CodeBasedWireframeCreateTool` フォルダーが1つできるようにします。中には exe、本ツールのライセンス、ライブラリのライセンス一覧を入れます。
 - バージョン番号は `package.json`、`tauri.conf.json`、`Cargo.toml` とタグで一致させ、違えば作成を止めます。
 - 署名と自動更新は付けません。署名がないために Windows の警告が出ることは、README で説明します。
 

@@ -1,0 +1,41 @@
+# v1.0.0 のようなタグをプッシュすると、Windows 版を作り、Releases に下書きで置く
+name: Windows 版の作成
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: App
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: バージョンがそろっているか確かめる
+        run: node scripts/check-version.mjs "$TAG"
+      - run: npm ci
+      - run: npm test
+      - name: インストーラーを作る
+        run: npm run tauri build -- --bundles nsis
+      - name: zip を作る
+        run: pwsh -File scripts/make-zip.ps1
+      - name: Releases に下書きで置く
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$TAG" --notes ""
+          src-tauri/target/release/bundle/nsis/*-setup.exe
+          src-tauri/target/release/bundle/zip/*.zip
