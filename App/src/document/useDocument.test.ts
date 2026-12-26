@@ -96,10 +96,90 @@ describe("開く・保存", () => {
 
   it("開けないファイルでは、今の内容を保つ", async () => {
     const doc = setup();
-    opened = "p.wfproj";
+    files.set("a.wfdata", "\0");
     await doc.open();
-    expect(dialogs.notify).toHaveBeenLastCalledWith("error", expect.stringContaining(".wfproj"));
+    expect(dialogs.notify).toHaveBeenLastCalledWith("error", expect.stringContaining("UTF-8"));
     expect(doc.code.value).toBe("初期");
+  });
+});
+
+describe("プロジェクト", () => {
+  const SOURCE = `<project name="例">
+  <component name="部品"/>
+  <!-- 一 -->
+  <screen name="一">
+    <text>a</text>
+  </screen>
+  <screen name="二"/>
+</project>
+`;
+  async function open(source = SOURCE) {
+    files.set("p.wfproj", source);
+    opened = "p.wfproj";
+    const doc = setup();
+    await doc.open();
+    return doc;
+  }
+
+  it("最初の画面を表示し、変えた画面だけを書き換えて保存する", async () => {
+    const doc = await open();
+    expect(doc.code.value).toBe('<screen name="一">\n  <text>a</text>\n</screen>');
+    expect(doc.dirty.value).toBe(false);
+    doc.selected.value = 2;
+    expect(doc.code.value).toBe('<screen name="二"/>');
+    doc.code.value = '<screen name="二">\n</screen>';
+    expect(doc.dirty.value).toBe(true);
+    await doc.save();
+    expect(files.get("p.wfproj")).toBe(SOURCE.replace('<screen name="二"/>', '<screen name="二">\n  </screen>'));
+    expect([doc.dirty.value, doc.selected.value]).toEqual([false, 2]);
+  });
+
+  it("元に戻せば、未保存の変更はなくなる", async () => {
+    const doc = await open();
+    const { value } = doc.code;
+    doc.code.value = "x";
+    doc.code.value = value;
+    expect(doc.dirty.value).toBe(false);
+  });
+
+  it("壊れた画面があっても、保存と、分けた状態での復元ができる", async () => {
+    const doc = await open();
+    doc.code.value = '<screen name="一"><text>';
+    await doc.save();
+    expect(files.get("p.wfproj")).toContain('<screen name="一"><text>\n  <screen name="二"/>');
+
+    const state = structuredClone(doc.getState());
+    const restored = setup();
+    restored.load(state);
+    expect(restored.project.value!.entries).toHaveLength(3);
+    expect(restored.code.value).toBe('<screen name="一"><text>');
+    expect(restored.dirty.value).toBe(false);
+  });
+
+  it("分けられないファイルは全体を開き、直した後に分ける", async () => {
+    const broken = SOURCE.replace("</text>", "");
+    const doc = await open(broken);
+    expect([doc.unsplit.value, doc.code.value]).toEqual([true, broken]);
+    doc.split();
+    expect(doc.unsplit.value).toBe(true);
+    doc.code.value = SOURCE;
+    doc.split();
+    expect([doc.unsplit.value, doc.project.value!.entries.length]).toEqual([false, 3]);
+    expect(doc.dirty.value).toBe(true);
+    await doc.save();
+    expect(files.get("p.wfproj")).toBe(SOURCE);
+  });
+
+  it("ファイル名の案は、プロジェクトの名前から作る", async () => {
+    const doc = setup();
+    doc.load(createState(SOURCE));
+    await doc.saveAs();
+    expect(suggested).toEqual(["例.wfproj"]);
+  });
+
+  it("画面がなければ、何も選ばない", async () => {
+    const doc = await open("<project/>");
+    expect([doc.selected.value, doc.code.value, doc.dirty.value]).toEqual([null, "", false]);
   });
 });
 

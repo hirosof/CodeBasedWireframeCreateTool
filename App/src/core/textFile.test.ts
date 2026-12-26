@@ -34,5 +34,6 @@ it.each([
   ["con", "_con.wfdata"],
   ["contact", "contact.wfdata"],
 ])("画面名 %j のファイル名", (name, expected) => {
-  expect(suggestFileName(name)).toBe(expected);
+  expect(suggestFileName(name, "wfdata")).toBe(expected);
+  expect(suggestFileName(name, "wfproj")).toBe(expected.replace("wfdata", "wfproj"));
 });

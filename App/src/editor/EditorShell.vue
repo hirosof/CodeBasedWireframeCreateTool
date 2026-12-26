@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import UButton from "@nuxt/ui/components/Button.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useElementSize, useEventListener, useLocalStorage, watchDebounced } from "@vueuse/core";
-import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
-import type { Diagnostic } from "../core/model";
-import { parseScreen } from "../core/parse";
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
+import type { Diagnostic, Span } from "../core/model";
+import { projectName } from "../core/project";
 import { useDocument } from "../document/useDocument";
 import type { DocumentState } from "../document/useDocument";
 import { guardClose, setWindowTheme } from "../platform";
@@ -14,6 +15,7 @@ import AppToolbar from "./AppToolbar.vue";
 import CodeEditor from "./CodeEditor.vue";
 import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
+import EntryList from "./EntryList.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import ProblemList from "./ProblemList.vue";
@@ -23,6 +25,7 @@ import SettingsDialog from "./SettingsDialog.vue";
 import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
 import { useDialogView } from "./useDialogView";
+import { useEntries } from "./useEntries";
 import { useReference } from "./useReference";
 import { colorMode, settings, wireframeDark } from "./useSettings";
 
@@ -37,14 +40,10 @@ const toast = useToast();
 const settingsOpen = ref(false);
 const editor = useTemplateRef("editor");
 
-const result = shallowRef(parseScreen(props.initial.code));
-const screen = shallowRef(result.value.screen);
-const broken = computed(() => result.value.screen === null);
-
 const doc = useDocument({
   platform: props.platform,
   initial: props.initial,
-  screenName: () => screen.value?.name ?? "",
+  screenName: () => entries.current.value?.name ?? "",
   dialogs: {
     confirmUnsaved: async (name) =>
       (await ask("未保存の変更があります", `「${name}」の変更を保存しますか？`, [
@@ -67,18 +66,35 @@ const doc = useDocument({
     },
   },
 });
-const { code, dirty, displayName, revision } = doc;
+const { code, text, project, selected, unsplit, dirty, displayName, revision } = doc;
+const entries = useEntries(doc);
+const screen = computed(() => entries.current.value?.screen ?? null);
+const broken = computed(() => entries.current.value?.broken ?? false);
 
-function parse(clear: boolean) {
-  result.value = parseScreen(code.value);
-  // XML として壊れている間は、直前の正常なプレビューを残す
-  if (result.value.screen || clear) screen.value = result.value.screen;
+const listOpen = ref(project.value !== null);
+watch(revision, () => (listOpen.value = project.value !== null));
+/** 一覧やエラー表示に出す名前 */
+const label = (name: string) => name || "名前なし";
+
+const projectTitle = computed(() => (project.value ? label(projectName(project.value)) : null));
+const problems = computed(() =>
+  unsplit.value
+    ? [{ id: null, name: "", code: code.value, diagnostics: entries.fileProblems.value }]
+    : entries.items.value.map((item) => ({ ...item, name: label(item.name) })),
+);
+
+async function openProblem(id: number | null, span: Span) {
+  if (project.value) selected.value = id;
+  // コード欄が切り替わるのを待つ
+  await nextTick();
+  editor.value?.reveal(span);
 }
-watchDebounced(code, () => parse(false), { debounce: 200 });
-// 別のファイルに切り替えたら、前のファイルのプレビューは残さない
-watch(revision, () => parse(true), { flush: "sync" });
 
-const { views: dialogViews, selected: selectedDialog, layers: dialogLayers } = useDialogView(screen, revision);
+const { views: dialogViews, selected: selectedDialog, layers: dialogLayers } = useDialogView(
+  screen,
+  revision,
+  selected,
+);
 
 // 自動保存。前回の内容を復元するか決まるまでは、上書きしない
 let deciding = props.recoverable !== null;
@@ -93,7 +109,7 @@ async function autosave() {
     failed = true;
   }
 }
-watchDebounced(code, autosave, { debounce: 1000 });
+watchDebounced([text, selected], autosave, { debounce: 1000 });
 // ファイルを開いた・保存したときは、参照を失わないようすぐに記録する
 watch(doc.file, autosave);
 useEventListener(window, "pagehide", () => {
@@ -141,6 +157,12 @@ watch(referenceVisible, async (visible) => {
   }
   await nextTick();
   previewBody.value.scrollTo(previewScroll);
+});
+
+// 別の画面は、左上から表示する
+watch(selected, () => {
+  previewScroll = { left: 0, top: 0 };
+  previewBody.value?.scrollTo(previewScroll);
 });
 
 const { height: actualHeight } = useElementSize(useTemplateRef("previewScreen"));
@@ -205,6 +227,10 @@ watch(
       :file-name="displayName"
       :dirty="dirty"
       :can-overwrite="platform.canOverwrite"
+      :editing="project && entries.current.value ? label(entries.current.value.name) : null"
+      :list-open="listOpen && !unsplit"
+      :has-list="!unsplit"
+      @toggle-list="listOpen = !listOpen"
       :autosaves="autosaves"
       @new="doc.createNew()"
       @open="doc.open()"
@@ -212,114 +238,143 @@ watch(
       @save-as="doc.saveAs()"
       @settings="settingsOpen = true"
     />
-    <main
-      ref="panes"
-      class="panes"
-      :style="{ gridTemplateColumns: `${splitRatio}fr 1px ${1 - splitRatio}fr` }"
-    >
-      <section class="pane" aria-label="コード">
-        <header class="pane-header code-header">
-          <span>コード</span>
-          <CodeTools
-            :can-undo="editor?.canUndo ?? false"
-            :can-redo="editor?.canRedo ?? false"
-            @undo="editor?.undo()"
-            @redo="editor?.redo()"
-            @format="editor?.format()"
-          />
-        </header>
-        <div class="pane-body">
-          <CodeEditor
-            :key="revision"
-            ref="editor"
-            v-model="code"
-            :diagnostics="result.diagnostics"
-            :dark="colorMode === 'dark'"
-            @format-failed="notifyFormatFailed"
-          />
-        </div>
-      </section>
-      <PaneSplitter v-model="splitRatio" :width="splitWidth" />
-      <section class="pane" :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'">
-        <header class="pane-header pane-tabs">
-          <button
-            type="button"
-            class="pane-tab"
-            :aria-pressed="!referenceVisible"
-            @click="referenceVisible = false"
-          >
-            プレビュー
-          </button>
-          <button
-            type="button"
-            class="pane-tab"
-            title="F1"
-            :aria-pressed="referenceVisible"
-            @click="referenceVisible = true"
-          >
-            リファレンス
-          </button>
-          <span v-if="broken && !referenceVisible" class="pane-note" role="status">
-            {{
-              screen
-                ? "XML に誤りがあるため、直前の表示を残しています"
-                : "XML に誤りがあるため、表示できません"
-            }}
-          </span>
-          <div v-if="!referenceVisible" class="pane-tools">
-            <DialogSelect
-              v-if="dialogViews.length > 0"
-              v-model="selectedDialog"
-              :views="dialogViews"
+    <div class="body">
+      <EntryList
+        v-if="listOpen && !unsplit"
+        :title="project && projectTitle"
+        :items="entries.items.value"
+        :selected="project ? selected : 0"
+        @select="project && (selected = $event)"
+      />
+      <main
+        ref="panes"
+        class="panes"
+        :style="{ gridTemplateColumns: `${splitRatio}fr 1px ${1 - splitRatio}fr` }"
+      >
+        <section class="pane" aria-label="コード">
+          <header class="pane-header code-header">
+            <span>コード</span>
+            <CodeTools
+              :can-undo="editor?.canUndo ?? false"
+              :can-redo="editor?.canRedo ?? false"
+              @undo="editor?.undo()"
+              @redo="editor?.redo()"
+              @format="editor?.format()"
             />
-            <span
-              v-if="screenSize"
-              :class="['screen-size', { extended: screenSize.extended }]"
-              :title="screenSize.text + screenSize.detail"
-              >{{ screenSize.text }}<span class="pane-detail">{{ screenSize.detail }}</span></span
-            >
+          </header>
+          <div v-if="unsplit" class="unsplit" role="status">
+            <span>画面ごとに分けられないため、ファイル全体を表示しています</span>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="outline"
+              label="画面ごとに分ける"
+              :disabled="entries.fileProblems.value.length > 0"
+              @click="doc.split()"
+            />
           </div>
-        </header>
-        <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
-          <div v-if="screen" ref="previewScreen" class="preview-screen">
-            <WireframePreview
-              :screen="screen"
-              :dialogs="dialogLayers"
-              :dark="wireframeDark"
-              guides
+          <div v-if="project && selected === null" class="pane-body empty">画面も共通部品もありません</div>
+          <div v-else class="pane-body">
+            <CodeEditor
+              :key="revision"
+              ref="editor"
+              v-model="code"
+              :entry="selected"
+              :diagnostics="entries.current.value?.diagnostics ?? entries.fileProblems.value"
+              :dark="colorMode === 'dark'"
+              @format-failed="notifyFormatFailed"
             />
-            <div
-              v-if="screenSize?.extended"
-              class="fold"
-              :style="{ top: `${screen.height}px` }"
-              aria-hidden="true"
+          </div>
+        </section>
+        <PaneSplitter v-model="splitRatio" :width="splitWidth" />
+        <section class="pane" :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'">
+          <header class="pane-header pane-tabs">
+            <button
+              type="button"
+              class="pane-tab"
+              :aria-pressed="!referenceVisible"
+              @click="referenceVisible = false"
             >
-              <span class="fold-label">{{ screen.height }}</span>
+              プレビュー
+            </button>
+            <button
+              type="button"
+              class="pane-tab"
+              title="F1"
+              :aria-pressed="referenceVisible"
+              @click="referenceVisible = true"
+            >
+              リファレンス
+            </button>
+            <span v-if="broken && !referenceVisible" class="pane-note" role="status">
+              {{
+                screen
+                  ? "XML に誤りがあるため、直前の表示を残しています"
+                  : "XML に誤りがあるため、表示できません"
+              }}
+            </span>
+            <div v-if="!referenceVisible" class="pane-tools">
+              <DialogSelect
+                v-if="dialogViews.length > 0"
+                v-model="selectedDialog"
+                :views="dialogViews"
+              />
+              <span
+                v-if="screenSize"
+                :class="['screen-size', { extended: screenSize.extended }]"
+                :title="screenSize.text + screenSize.detail"
+                >{{ screenSize.text }}<span class="pane-detail">{{ screenSize.detail }}</span></span
+              >
+            </div>
+          </header>
+          <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
+            <div v-if="screen" ref="previewScreen" class="preview-screen">
+              <WireframePreview
+                :screen="screen"
+                :dialogs="dialogLayers"
+                :dark="wireframeDark"
+                guides
+              />
+              <div
+                v-if="screenSize?.extended"
+                class="fold"
+                :style="{ top: `${screen.height}px` }"
+                aria-hidden="true"
+              >
+                <span class="fold-label">{{ screen.height }}</span>
+              </div>
             </div>
           </div>
-        </div>
-        <ReferencePane
-          v-show="referenceVisible"
-          v-model:query="referenceQuery"
-          class="pane-body"
-          :page="referencePage"
-          :visible="referenceVisible"
-          @open="reference.open($event)"
-        />
-      </section>
-    </main>
-    <ProblemList :code="code" :diagnostics="result.diagnostics" @select="editor?.reveal($event)" />
+          <ReferencePane
+            v-show="referenceVisible"
+            v-model:query="referenceQuery"
+            class="pane-body"
+            :page="referencePage"
+            :visible="referenceVisible"
+            @open="reference.open($event)"
+          />
+        </section>
+      </main>
+    </div>
+    <ProblemList :sources="problems" :show-names="project !== null" @select="openProblem" />
     <SettingsDialog v-model:open="settingsOpen" />
     <ConfirmDialog />
   </div>
 </template>
 
 <style scoped>
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .panes {
   display: grid;
   /* 境界の線の重なり順を、ダイアログなど外側の要素に影響させない */
   isolation: isolate;
   flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -407,6 +462,22 @@ watch(
 .screen-size.extended {
   color: var(--ui-warning);
   font-weight: bold;
+}
+
+.unsplit {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--ui-border);
+  color: var(--ui-warning);
+  font-size: 13px;
+}
+
+.empty {
+  padding: 16px;
+  color: var(--ui-text-muted);
 }
 
 .pane-body {

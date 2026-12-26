@@ -4,6 +4,9 @@
  */
 export type FileRef = unknown;
 
+/** 保存先の選択画面で使う拡張子。画面とプロジェクトを取り違えないよう、1つに絞る */
+export const saveExtension = (name: string) => (/\.wfproj$/i.test(name) ? ".wfproj" : ".wfdata");
+
 export interface FileTarget {
   name: string;
   /** 上書きできない環境では null */

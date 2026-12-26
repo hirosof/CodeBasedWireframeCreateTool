@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { acceptCompletion } from "@codemirror/autocomplete";
+import { acceptCompletion, closeCompletion } from "@codemirror/autocomplete";
 import {
   indentLess,
   indentMore,
@@ -13,6 +13,7 @@ import { xml, xmlLanguage } from "@codemirror/lang-xml";
 import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Compartment, EditorState } from "@codemirror/state";
+import type { StateEffect } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { keymap } from "@codemirror/view";
 import type { Command } from "@codemirror/view";
@@ -25,7 +26,12 @@ import { completeDialogButtons } from "./dialogButtons";
 import { completionElements } from "./schema";
 
 const code = defineModel<string>({ required: true });
-const props = defineProps<{ diagnostics: Diagnostic[]; dark: boolean }>();
+const props = defineProps<{
+  /** 編集中の画面か共通部品。変わると、カーソルと履歴を画面ごとのものに切り替える */
+  entry: number | null;
+  diagnostics: Diagnostic[];
+  dark: boolean;
+}>();
 const emit = defineEmits<{ formatFailed: [error: Diagnostic] }>();
 const host = useTemplateRef<HTMLElement>("host");
 let view: EditorView | undefined;
@@ -75,33 +81,37 @@ const formatDocument: Command = (target) => {
   return true;
 };
 
-onMounted(() => {
-  view = new EditorView({
-    parent: host.value!,
-    state: EditorState.create({
-      doc: code.value,
-      extensions: [
-        basicSetup,
-        theme.of(themeExtension()),
-        xml({ elements: completionElements }),
-        xmlLanguage.data.of({ autocomplete: completeDialogButtons }),
-        lintGutter(),
-        indentUnit.of(INDENT),
-        // Esc の直後の Tab は CodeMirror が処理せず、コード欄の外へ移動できる
-        keymap.of([
-          { key: "Tab", run: acceptCompletion },
-          { key: "Tab", run: indentWithSpaces, shift: indentLess },
-          { key: "Shift-Alt-f", run: formatDocument, preventDefault: true },
-        ]),
-        EditorView.contentAttributes.of({ "aria-label": "XML コード" }),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) code.value = update.state.doc.toString();
-          canUndo.value = undoDepth(update.state) > 0;
-          canRedo.value = redoDepth(update.state) > 0;
-        }),
-      ],
-    }),
+const createState = (doc: string) =>
+  EditorState.create({
+    doc,
+    extensions: [
+      basicSetup,
+      theme.of(themeExtension()),
+      xml({ elements: completionElements }),
+      xmlLanguage.data.of({ autocomplete: completeDialogButtons }),
+      lintGutter(),
+      indentUnit.of(INDENT),
+      // Esc の直後の Tab は CodeMirror が処理せず、コード欄の外へ移動できる
+      keymap.of([
+        { key: "Tab", run: acceptCompletion },
+        { key: "Tab", run: indentWithSpaces, shift: indentLess },
+        { key: "Shift-Alt-f", run: formatDocument, preventDefault: true },
+      ]),
+      EditorView.contentAttributes.of({ "aria-label": "XML コード" }),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) code.value = update.state.doc.toString();
+        showHistory(update.state);
+      }),
+    ],
   });
+
+function showHistory(state: EditorState) {
+  canUndo.value = undoDepth(state) > 0;
+  canRedo.value = redoDepth(state) > 0;
+}
+
+onMounted(() => {
+  view = new EditorView({ parent: host.value!, state: createState(code.value) });
   showDiagnostics();
 });
 
@@ -153,9 +163,22 @@ watch(
   () => view?.dispatch({ effects: theme.reconfigure(themeExtension()) }),
 );
 
-// 外から内容が差し替えられたときだけ、エディタに反映する
-watch(code, (value) => {
-  if (view && value !== view.state.doc.toString()) {
+/** ほかの画面の、カーソルや履歴とスクロール位置 */
+const others = new Map<number | null, { state: EditorState; scroll: StateEffect<unknown> }>();
+
+watch([() => props.entry, code], ([entry, value], [previous]) => {
+  if (!view) return;
+  if (entry !== previous) {
+    closeCompletion(view);
+    others.set(previous, { state: view.state, scroll: view.scrollSnapshot() });
+    const saved = others.get(entry);
+    view.setState(saved?.state ?? createState(value));
+    if (saved) view.dispatch({ effects: [theme.reconfigure(themeExtension()), saved.scroll] });
+    showHistory(view.state);
+    showDiagnostics();
+  }
+  // 外から内容が差し替えられたときだけ、エディタに反映する
+  if (value !== view.state.doc.toString()) {
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
   }
 });

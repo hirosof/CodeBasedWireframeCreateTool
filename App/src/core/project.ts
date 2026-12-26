@@ -9,6 +9,9 @@ import type { XmlElement } from "./xml";
 
 export type EntryKind = "screen" | "component";
 
+/** 検査に必要な部分 */
+export type EntrySource = Pick<ProjectEntry, "id" | "kind" | "code">;
+
 /** プロジェクトの中の、1つの画面か共通部品 */
 export interface ProjectEntry {
   /** プロジェクトの中で変わらない番号 */
@@ -108,6 +111,14 @@ export function joinProject({ head, entries, tail }: Project): string {
   return head + body.join("") + tail;
 }
 
+const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
+const nameOf = (element: XmlElement | null) =>
+  normalize(element?.attrs.find((attr) => attr.name === "name")?.value ?? "");
+
+/** プロジェクトの名前。書かれていなければ空文字 */
+export const projectName = ({ head, tail }: Project): string =>
+  nameOf(parseXml(head === "" ? tail : `${head}</project>`).root);
+
 export interface EntryResult {
   /** 一覧に出す名前。書かれていなければ空文字 */
   name: string;
@@ -115,8 +126,6 @@ export interface EntryResult {
   screen: Screen | null;
   diagnostics: Diagnostic[];
 }
-
-const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
 
 /** 書きかけの XML から、最上位の要素の名前を読む */
 function guessName(code: string): string | null {
@@ -154,7 +163,7 @@ export function createProjectParser() {
   const lastGood = new Map<number, Parsed>();
   const lastNames = new Map<number, string>();
 
-  return function parseProject(entries: readonly ProjectEntry[]): Map<number, EntryResult> {
+  return function parseProject(entries: readonly EntrySource[]): Map<number, EntryResult> {
     const names = new Map<number, string>();
     const roots = new Map<number, XmlElement>();
     for (const { id, kind, code } of entries) {
@@ -164,7 +173,7 @@ export function createProjectParser() {
         lastGood.set(id, { code, root });
       }
       const name = root
-        ? normalize(root.attrs.find((attr) => attr.name === "name")?.value ?? "")
+        ? nameOf(root)
         : (guessName(code) ?? lastNames.get(id) ?? "");
       names.set(id, name);
       lastNames.set(id, name);

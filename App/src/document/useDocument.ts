@@ -1,11 +1,20 @@
 import { computed, ref, shallowRef } from "vue";
 import { DEFAULT_FORMAT, decodeText, encodeText, suggestFileName } from "../core/textFile";
 import type { TextFormat } from "../core/textFile";
+import { joinProject, projectName, splitProject } from "../core/project";
+import type { Project } from "../core/project";
+import { parseXml } from "../core/xml";
 import type { FilePlatform, FileRef } from "../platform/types";
 
 /** 自動保存と復元に使う、編集中のファイルの状態 */
 export interface DocumentState {
+  /** ファイル全体の内容 */
   code: string;
+  /**
+   * プロジェクトを分けた状態。書きかけで壊れた画面があると、code からは分け直せないため記録する。
+   * undefined なら code から判断する。
+   */
+  project?: (Project & { selected: number | null }) | null;
   /** 最後に開いた、または保存したときの内容 */
   savedCode: string;
   /** まだファイルになっていなければ null */
@@ -39,38 +48,96 @@ export function useDocument(options: {
   screenName: () => string;
 }) {
   const { platform, dialogs } = options;
-  const code = ref(options.initial.code);
-  const file = shallowRef<Omit<DocumentState, "code">>(options.initial);
+  /** プロジェクトに分けていないときの、ファイル全体の内容 */
+  const whole = ref("");
+  const project = shallowRef<Project | null>(null);
+  /** 編集中の画面か共通部品の番号。1つもなければ null */
+  const selected = ref<number | null>(null);
+  /** 画面ごとに分けられず、全体を1つのコードとして開いた .wfproj か */
+  const unsplit = ref(false);
+  const file = shallowRef<Omit<DocumentState, "code" | "project">>(options.initial);
+
+  /** ファイル全体の内容 */
+  const text = computed(() => (project.value ? joinProject(project.value) : whole.value));
+  /** コード欄の内容。プロジェクトでは、編集中の画面か共通部品だけ */
+  const code = computed({
+    get: () =>
+      project.value
+        ? (project.value.entries.find(({ id }) => id === selected.value)?.code ?? "")
+        : whole.value,
+    set: (value) => {
+      if (!project.value) {
+        whole.value = value;
+        return;
+      }
+      const entries = project.value.entries.map((entry) =>
+        entry.id === selected.value ? { ...entry, code: value } : entry,
+      );
+      project.value = { ...project.value, entries };
+    },
+  });
   /** 別の内容に入れ替わるたびに変わる番号 */
   const revision = ref(0);
-  const dirty = computed(() => code.value !== file.value.savedCode);
+  const dirty = computed(() => text.value !== file.value.savedCode);
   const displayName = computed(() => file.value.name ?? "新規ファイル");
 
   function getState(): DocumentState {
     const { savedCode, name, fileRef, format } = file.value;
-    return { code: code.value, savedCode, name, fileRef, format };
+    const parts = project.value && { ...project.value, selected: selected.value };
+    return { code: text.value, project: parts, savedCode, name, fileRef, format };
   }
 
+  function show(parts: Project | null, id?: number | null) {
+    project.value = parts;
+    const first = parts?.entries.find(({ kind }) => kind === "screen") ?? parts?.entries[0];
+    selected.value = id === undefined ? (first?.id ?? null) : id;
+  }
+
+  /** プロジェクトなら画面ごとに分け、分けられなければ全体を1つのコードとして開く */
+  function apply({ code: content, project: parts, ...rest }: DocumentState) {
+    file.value = rest;
+    whole.value = content;
+    unsplit.value = false;
+    if (parts) {
+      const { selected: id, ...own } = parts;
+      show(own, id);
+      return;
+    }
+    const isProject = /\.wfproj$/i.test(rest.name ?? "") || parseXml(content).root?.name === "project";
+    const result = isProject ? splitProject(content) : null;
+    show(result && "project" in result ? result.project : null);
+    unsplit.value = isProject && project.value === null;
+  }
+  apply(options.initial);
+
   function load(state: DocumentState) {
-    file.value = state;
-    code.value = state.code;
+    apply(state);
+    revision.value++;
+  }
+
+  /** 誤りを直した .wfproj を、画面ごとに分ける。まだ分けられなければ何もしない */
+  function split() {
+    const result = splitProject(whole.value);
+    if (!("project" in result)) return;
+    show(result.project);
+    unsplit.value = false;
     revision.value++;
   }
 
   /** 未保存の変更を捨てる */
   function revert() {
-    code.value = file.value.savedCode;
+    load({ ...file.value, code: file.value.savedCode });
   }
 
   async function saveAs(): Promise<boolean> {
-    const text = code.value;
+    const content = text.value;
     const { format, name } = file.value;
-    const target = await platform.saveAs(
-      name ?? suggestFileName(options.screenName()),
-      encodeText(text, format),
-    );
+    const suggestion = project.value
+      ? suggestFileName(projectName(project.value), "wfproj")
+      : suggestFileName(options.screenName(), "wfdata");
+    const target = await platform.saveAs(name ?? suggestion, encodeText(content, format));
     if (!target) return false;
-    file.value = { savedCode: text, name: target.name, fileRef: target.ref, format };
+    file.value = { savedCode: content, name: target.name, fileRef: target.ref, format };
     dialogs.notify("success", `「${target.name}」を保存しました`);
     return true;
   }
@@ -90,9 +157,9 @@ export function useDocument(options: {
       if (answer === "saveAs") return saveAs();
     }
     // 書き込みを待つ間に入力された分は、未保存のまま残す
-    const text = code.value;
-    await platform.write(fileRef, encodeText(text, format));
-    file.value = { ...file.value, savedCode: text };
+    const content = text.value;
+    await platform.write(fileRef, encodeText(content, format));
+    file.value = { ...file.value, savedCode: content };
     dialogs.notify("success", `「${name}」を保存しました`);
     return true;
   }
@@ -113,10 +180,6 @@ export function useDocument(options: {
     if (!(await canLeave())) return;
     const opened = await platform.open();
     if (!opened) return;
-    if (/\.wfproj$/i.test(opened.name)) {
-      dialogs.notify("error", "プロジェクト（.wfproj）は、まだ開けません");
-      return;
-    }
     const decoded = decodeText(opened.bytes);
     if (!decoded) {
       dialogs.notify("error", `「${opened.name}」は UTF-8 のテキストではないため、開けません`);
@@ -151,6 +214,11 @@ export function useDocument(options: {
 
   return {
     code,
+    text,
+    project,
+    selected,
+    unsplit,
+    split,
     dirty,
     displayName,
     file,

@@ -2,15 +2,20 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { exists, readFile, writeFile } from "@tauri-apps/plugin-fs";
 import type { CloseGuard } from "./index";
+import { saveExtension } from "./types";
 import type { FilePlatform } from "./types";
 
-const filters = [{ name: "ワイヤーフレーム", extensions: ["wfdata"] }];
+const filters = (extensions: string[]) => [{ name: "ワイヤーフレーム", extensions }];
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 export const tauriPlatform: FilePlatform = {
   canOverwrite: true,
   async open() {
-    const path = await open({ filters, multiple: false, directory: false });
+    const path = await open({
+      filters: filters(["wfdata", "wfproj"]),
+      multiple: false,
+      directory: false,
+    });
     if (path === null) return null;
     return { name: fileName(path), ref: path, bytes: await readFile(path) };
   },
@@ -20,7 +25,10 @@ export const tauriPlatform: FilePlatform = {
   },
   write: (ref, bytes) => writeFile(ref as string, bytes),
   async saveAs(name, bytes) {
-    const path = await save({ filters, defaultPath: name });
+    const path = await save({
+      filters: filters([saveExtension(name).slice(1)]),
+      defaultPath: name,
+    });
     if (path === null) return null;
     await writeFile(path, bytes);
     return { name: fileName(path), ref: path };

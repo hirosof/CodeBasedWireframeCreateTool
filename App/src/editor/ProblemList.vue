@@ -2,32 +2,45 @@
 import { computed } from "vue";
 import type { Diagnostic, Span } from "../core/model";
 
-const props = defineProps<{ code: string; diagnostics: Diagnostic[] }>();
-const emit = defineEmits<{ select: [span: Span] }>();
+export interface ProblemSource {
+  /** 画面か共通部品の番号 */
+  id: number | null;
+  name: string;
+  code: string;
+  diagnostics: Diagnostic[];
+}
+
+const props = defineProps<{ sources: ProblemSource[]; showNames: boolean }>();
+const emit = defineEmits<{ select: [id: number | null, span: Span] }>();
 
 const LABELS = { error: "エラー", warning: "警告" } as const;
 
 const count = (severity: Diagnostic["severity"]) =>
-  props.diagnostics.filter((d) => d.severity === severity).length;
+  items.value.filter((d) => d.severity === severity).length;
 
 const items = computed(() =>
-  props.diagnostics.map((d) => ({
-    ...d,
-    line: props.code.slice(0, d.from).split("\n").length,
-  })),
+  props.sources.flatMap(({ id, name, code, diagnostics }) =>
+    diagnostics.map((d) => ({
+      ...d,
+      id,
+      name,
+      line: code.slice(0, d.from).split("\n").length,
+    })),
+  ),
 );
 </script>
 
 <template>
   <section class="problems" aria-label="エラーと警告">
     <header class="summary" role="status">
-      <template v-if="diagnostics.length === 0">問題はありません</template>
+      <template v-if="items.length === 0">問題はありません</template>
       <template v-else>エラー {{ count("error") }}　警告 {{ count("warning") }}</template>
     </header>
     <ul v-if="items.length > 0" class="list">
       <li v-for="(item, i) in items" :key="i">
-        <button type="button" class="item" @click="emit('select', item)">
+        <button type="button" class="item" @click="emit('select', item.id, item)">
           <span :class="['severity', item.severity]">{{ LABELS[item.severity] }}</span>
+          <span v-if="showNames" class="name" :title="item.name">{{ item.name }}</span>
           <span class="line">{{ item.line }}行</span>
           <span>{{ item.message }}</span>
         </button>
@@ -84,6 +97,13 @@ const items = computed(() =>
 
 .severity.warning {
   color: var(--ui-warning);
+}
+
+.name {
+  flex: 0 0 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .line {

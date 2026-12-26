@@ -9,9 +9,10 @@ const screenOf = (...names: string[]) =>
 function setup(...names: string[]) {
   const screen = ref(screenOf(...names));
   const file = ref(0);
-  const view = useDialogView(screen, file);
+  const entry = ref(0);
+  const view = useDialogView(screen, file, entry);
   const shown = () => view.layers.value.map((dialog) => dialog.name);
-  return { screen, file, shown, selected: view.selected };
+  return { screen, file, entry, shown, selected: view.selected };
 }
 
 it("最初は1つ目を表示する", () => {
@@ -39,6 +40,30 @@ it("すべて消してから書き直すと、最初の表示に戻る", async (
   await nextTick();
   screen.value = screenOf("a");
   await nextTick();
+  expect(shown()).toEqual(["a"]);
+});
+
+it("画面ごとに選択を覚える", async () => {
+  const { screen, file, entry, selected, shown } = setup("a", "b");
+  const show = async (id: number, ...names: string[]) => {
+    entry.value = id;
+    screen.value = screenOf(...names);
+    await nextTick();
+  };
+  selected.value = 1;
+  await show(1, "a", "b");
+  expect(shown()).toEqual(["a"]);
+  selected.value = NO_DIALOG;
+  await show(2);
+  await show(0, "a", "b");
+  expect(shown()).toEqual(["b"]);
+  await show(1, "a", "b");
+  expect(shown()).toEqual([]);
+
+  // 開き直すと、覚えた選択も消す
+  file.value++;
+  await show(0, "a", "b");
+  await show(1, "a", "b");
   expect(shown()).toEqual(["a"]);
 });
 
