@@ -25,8 +25,9 @@ const THEME_ITEMS = [
   { label: "ダーク", value: "dark" },
 ];
 const WIREFRAME_ITEMS = [
-  { label: "常に白", value: "white" },
   { label: "配色に合わせる", value: "match" },
+  { label: "ライト", value: "light" },
+  { label: "ダーク", value: "dark" },
 ];
 </script>
 

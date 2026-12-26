@@ -6,14 +6,23 @@ export interface Settings {
   startup: "restore" | "new";
   theme: "auto" | "light" | "dark";
   /** ワイヤーフレームの背景。match は配色に合わせる */
-  wireframe: "white" | "match";
+  wireframe: "match" | "light" | "dark";
+}
+
+/** 保存済みの設定に、足りない項目を初期値で補う。以前の値 white（常に白）は light として読む */
+export function mergeSettings(
+  stored: Partial<Omit<Settings, "wireframe">> & { wireframe?: Settings["wireframe"] | "white" },
+  defaults: Settings,
+): Settings {
+  const { wireframe = defaults.wireframe, ...rest } = stored;
+  return { ...defaults, ...rest, wireframe: wireframe === "white" ? "light" : wireframe };
 }
 
 /** アプリ内に保存する設定。ファイルには書かない */
 export const settings = useLocalStorage<Settings>(
   "wireframe-settings",
-  { confirmClose: true, startup: "restore", theme: "auto", wireframe: "white" },
-  { mergeDefaults: true },
+  { confirmClose: true, startup: "restore", theme: "auto", wireframe: "match" },
+  { mergeDefaults: mergeSettings },
 );
 
 /** 実際に使う配色（light か dark）。html 要素のクラスにも反映される */
@@ -25,6 +34,7 @@ export const colorMode = useColorMode({
 });
 
 /** ワイヤーフレーム本体を暗く表示するか */
-export const wireframeDark = computed(
-  () => settings.value.wireframe === "match" && colorMode.value === "dark",
-);
+export const wireframeDark = computed(() => {
+  const { wireframe } = settings.value;
+  return (wireframe === "match" ? colorMode.value : wireframe) === "dark";
+});
