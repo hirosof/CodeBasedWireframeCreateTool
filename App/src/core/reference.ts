@@ -21,6 +21,8 @@ export interface Example {
   /** 表示に使う画面の大きさ（px）。`<screen>` から書いた例では使わない */
   width?: number;
   height?: number;
+  /** 表示する dialog の番号（書いた順、0から）。省略時は最初のもの */
+  dialog?: number;
 }
 
 interface Doc {
@@ -336,12 +338,18 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "画面中央に重ねる領域",
     keywords: ["ダイアログ", "モーダル", "ポップアップ", "確認画面"],
     attrs: {
+      name: {
+        summary: "プレビューで選ぶときの名前。画面には表示しない",
+        omitted: "`title` を使う。それもなければ「ダイアログ1」のような番号",
+      },
       title: { summary: "上部に付ける見出し", omitted: "見出しなし" },
       width: { summary: "幅", omitted: "480。画面の幅が足りなければ画面に合わせる" },
       height: { summary: "高さ", omitted: "内容に合わせる" },
     },
     notes: [
-      "`<screen>` の直下にだけ書けます。背景の画面は、薄暗く覆います。",
+      "`<screen>` か `<dialog>` の直下にだけ書けます。背景の画面は、薄暗く覆います。",
+      "並べて書くと、プレビューの見出しの選択欄で、表示するものを切り替えられます。",
+      "`<dialog>` の直下に書くと、外側の `<dialog>` の上に重ねて表示します。",
       "中の部品は縦に並びます。常に中央に置くため、`margin` は使えません。中央は、画面が下に伸びていても、本来の高さの範囲で決めます。",
     ],
     examples: [
@@ -355,6 +363,17 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         <button>キャンセル</button>
         <button variant="primary">削除</button>
     </row>
+</dialog>`,
+      },
+      {
+        width: 400,
+        height: 220,
+        dialog: 1,
+        xml: `<dialog name="編集" title="編集" width="320" padding="16">
+    <input label="名前" />
+    <dialog name="破棄の確認" width="240" padding="16">
+        <text>変更を破棄しますか？</text>
+    </dialog>
 </dialog>`,
       },
     ],

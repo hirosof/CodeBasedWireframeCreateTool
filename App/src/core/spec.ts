@@ -105,7 +105,10 @@ export const STRUCTURE_SPECS = {
     },
     children: [...PART_NAMES, "dialog"],
   },
-  dialog: { attrs: { title: STRING, ...SIZE, ...LAYOUT }, children: PART_NAMES },
+  dialog: {
+    attrs: { name: STRING, title: STRING, ...SIZE, ...LAYOUT },
+    children: [...PART_NAMES, "dialog"],
+  },
   item: { attrs: { name: STRING, text: STRING }, children: [] },
   tr: { attrs: {}, children: ["th", "td"] },
   th: CELL,

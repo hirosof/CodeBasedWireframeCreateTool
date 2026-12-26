@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { followSelection, listDialogs } from "./dialogs";
+import { parseScreen } from "./parse";
+
+const views = (xml: string) => listDialogs(parseScreen(`<screen>${xml}</screen>`).screen!);
+const named = (...names: string[]) => views(names.map((name) => `<dialog name="${name}"/>`).join(""));
+
+describe("listDialogs", () => {
+  it("name、title、番号の順で名前を決める", () => {
+    const labels = views('<dialog name="a" title="b"/><dialog title="c"/><dialog/>').map((v) => v.label);
+    expect(labels).toEqual(["a", "c", "ダイアログ3"]);
+  });
+
+  it("中の dialog は、外側と重ねて表示する", () => {
+    const list = views('<dialog name="a"><dialog name="b"><dialog/></dialog></dialog><dialog name="c"/>');
+    expect(list.map((view) => view.label)).toEqual(["a", "a › b", "a › b › ダイアログ3", "c"]);
+    expect(list[1].layers.map((dialog) => dialog.name)).toEqual(["a", "b"]);
+    expect(list[3].layers).toHaveLength(1);
+  });
+
+  it("dialog がなければ空", () => {
+    expect(views("<text>a</text>")).toEqual([]);
+  });
+});
+
+describe("followSelection", () => {
+  it.each([
+    ["変化がない", named("a", "b"), 1, named("a", "b"), 1],
+    ["前に追加した", named("a", "b"), 1, named("x", "a", "b"), 2],
+    ["名前を変えた", named("a", "b"), 1, named("a", "c"), 1],
+    ["前のものを消した", named("a", "b"), 1, named("b"), 0],
+    ["選んでいたものを消した", named("a", "b", "c"), 1, named("a", "c"), 0],
+    ["同じ名前がある", named("a", "a"), 1, named("a", "a"), 1],
+  ])("%s", (_, before, selected, after, expected) => {
+    expect(followSelection(before, selected, after)).toBe(expected);
+  });
+});

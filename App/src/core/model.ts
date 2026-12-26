@@ -141,10 +141,14 @@ export type WfNode =
 /** 画面の中央に重ねる部品 */
 export interface Dialog extends Layout {
   span: Span;
+  /** プレビューで選ぶときの名前。省略時は空文字 */
+  name: string;
   title: string;
   width: Size;
   height: Size;
   children: WfNode[];
+  /** この dialog の上に重ねるもの */
+  dialogs: Dialog[];
 }
 
 export interface Screen extends Layout {

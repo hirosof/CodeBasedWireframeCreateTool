@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import type { Screen } from "../core/model";
+import type { Dialog, Screen } from "../core/model";
 import { dialogStyle, layoutStyle } from "./style";
 import WfChildren from "./WfChildren.vue";
 
-defineProps<{ screen: Screen; dark: boolean }>();
+defineProps<{
+  screen: Screen;
+  /** 重ねて表示する dialog。後のものほど手前 */
+  dialogs: Dialog[];
+  dark: boolean;
+}>();
 
 /** 高さが auto のとき、中身が空でも見えるようにする */
 const MIN_AUTO_HEIGHT = 100;
@@ -18,7 +23,7 @@ const MIN_AUTO_HEIGHT = 100;
         :placement="{ direction: 'column', align: screen.align }"
       />
     </div>
-    <div v-for="(dialog, i) in screen.dialogs" :key="i" class="wf-overlay">
+    <div v-for="(dialog, i) in dialogs" :key="i" class="wf-overlay">
       <!-- 画面が伸びていても、本来の高さの範囲で中央に置く -->
       <div
         class="wf-overlay-area"

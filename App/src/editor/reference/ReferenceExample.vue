@@ -2,6 +2,7 @@
 import UButton from "@nuxt/ui/components/Button.vue";
 import { useClipboard } from "@vueuse/core";
 import { computed } from "vue";
+import { listDialogs } from "../../core/dialogs";
 import { parseScreen } from "../../core/parse";
 import { toScreenSource } from "../../core/reference";
 import type { Example } from "../../core/reference";
@@ -10,6 +11,9 @@ import { wireframeDark } from "../useSettings";
 
 const props = defineProps<{ example: Example }>();
 const screen = computed(() => parseScreen(toScreenSource(props.example)).screen);
+const dialogs = computed(
+  () => (screen.value && listDialogs(screen.value)[props.example.dialog ?? 0]?.layers) ?? [],
+);
 const { copy, copied } = useClipboard({ legacy: true });
 </script>
 
@@ -28,7 +32,13 @@ const { copy, copied } = useClipboard({ legacy: true });
       />
     </div>
     <div class="result">
-      <WireframePreview v-if="screen" :screen="screen" :dark="wireframeDark" class="screen" />
+      <WireframePreview
+        v-if="screen"
+        :screen="screen"
+        :dialogs="dialogs"
+        :dark="wireframeDark"
+        class="screen"
+      />
     </div>
   </div>
 </template>

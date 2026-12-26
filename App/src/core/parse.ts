@@ -70,7 +70,7 @@ function describeMisplaced(name: string): string {
     case "screen":
       return "<screen> は最上位にだけ書けます";
     case "dialog":
-      return "<dialog> は <screen> の直下にだけ書けます";
+      return "<dialog> は <screen> か <dialog> の直下にだけ書けます";
     case "item":
       return "<item> は <list>、<menu>、<tabs>、<select> の中にだけ書けます";
     case "tr":
@@ -343,19 +343,29 @@ export function parseScreen(source: string): ParseResult {
     }
   }
 
+  const isDialog = (child: XmlElement["children"][number]): child is XmlElement =>
+    child.kind === "element" && child.name === "dialog";
+
+  /** 中の部品と、上に重ねる dialog を分けて読む */
+  const readLayers = (element: XmlElement) => ({
+    children: readChildren({
+      ...element,
+      children: element.children.filter((child) => !isDialog(child)),
+    }),
+    dialogs: element.children.filter(isDialog).map(readDialog),
+  });
+
   function readDialog(element: XmlElement): Dialog {
     const attrs = readAttrs(element, STRUCTURE_SPECS.dialog);
     return {
       span: element.span,
+      name: normalize(attrs.get("name") ?? ""),
       title: attrs.get("title") ?? "",
       ...readSize(attrs),
       ...readLayout(attrs),
-      children: readChildren(element),
+      ...readLayers(element),
     };
   }
-
-  const isDialog = (child: XmlElement["children"][number]): child is XmlElement =>
-    child.kind === "element" && child.name === "dialog";
 
   const attrs = readAttrs(root, STRUCTURE_SPECS.screen);
   const device = DEVICES[(attrs.get("device") ?? "desktop") as keyof typeof DEVICES];
@@ -366,11 +376,7 @@ export function parseScreen(source: string): ParseResult {
     width: Number(attrs.get("width") ?? device.width),
     height: height === "auto" ? null : Number(height),
     ...readLayout(attrs),
-    children: readChildren({
-      ...root,
-      children: root.children.filter((child) => !isDialog(child)),
-    }),
-    dialogs: root.children.filter(isDialog).map(readDialog),
+    ...readLayers(root),
   };
   diagnostics.sort((a, b) => a.from - b.from);
   return { screen, diagnostics };

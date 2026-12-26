@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useElementSize } from "@vueuse/core";
 import { onMounted, shallowRef, useTemplateRef, watch } from "vue";
-import type { Screen } from "../core/model";
+import type { Dialog, Screen } from "../core/model";
 import guidesCss from "./guides.css?inline";
 import { markStretched } from "./guides";
 import wireframeCss from "./wireframe.css?inline";
@@ -9,6 +9,7 @@ import WfScreen from "./WfScreen.vue";
 
 const props = defineProps<{
   screen: Screen;
+  dialogs: Dialog[];
   dark: boolean;
   /** 伸びた部品の、指定した高さの位置に破線を出す */
   guides?: boolean;
@@ -30,7 +31,7 @@ onMounted(() => {
 // 描画が済んでから測る。大きさの監視は、初回の描画と非表示からの復帰のため
 const { height } = useElementSize(host);
 watch(
-  [() => props.screen, height],
+  [() => props.screen, () => props.dialogs, height],
   () => {
     if (props.guides && mountPoint.value) markStretched(mountPoint.value);
   },
@@ -41,7 +42,7 @@ watch(
 <template>
   <div ref="host">
     <Teleport v-if="mountPoint" :to="mountPoint">
-      <WfScreen :screen="screen" :dark="dark" />
+      <WfScreen :screen="screen" :dialogs="dialogs" :dark="dark" />
     </Teleport>
   </div>
 </template>

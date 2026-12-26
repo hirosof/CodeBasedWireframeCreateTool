@@ -11,12 +11,14 @@ import type { FilePlatform } from "../platform/types";
 import WireframePreview from "../renderer/WireframePreview.vue";
 import AppToolbar from "./AppToolbar.vue";
 import CodeEditor from "./CodeEditor.vue";
+import DialogSelect from "./DialogSelect.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
 import SettingsDialog from "./SettingsDialog.vue";
 import { ask, confirmRequest } from "./useConfirm";
+import { useDialogView } from "./useDialogView";
 import { useReference } from "./useReference";
 import { colorMode, settings, wireframeDark } from "./useSettings";
 
@@ -71,6 +73,8 @@ function parse(clear: boolean) {
 watchDebounced(code, () => parse(false), { debounce: 200 });
 // 別のファイルに切り替えたら、前のファイルのプレビューは残さない
 watch(revision, () => parse(true), { flush: "sync" });
+
+const { views: dialogViews, selected: selectedDialog, layers: dialogLayers } = useDialogView(screen, revision);
 
 // 自動保存。前回の内容を復元するか決まるまでは、上書きしない
 let deciding = props.recoverable !== null;
@@ -223,16 +227,25 @@ watch(
                 : "XML に誤りがあるため、表示できません"
             }}
           </span>
-          <span
-            v-if="screenSize && !referenceVisible"
-            :class="['screen-size', { extended: screenSize.extended }]"
-          >
-            {{ screenSize.text }}
-          </span>
+          <div v-if="!referenceVisible" class="pane-tools">
+            <DialogSelect
+              v-if="dialogViews.length > 0"
+              v-model="selectedDialog"
+              :views="dialogViews"
+            />
+            <span v-if="screenSize" :class="['screen-size', { extended: screenSize.extended }]">
+              {{ screenSize.text }}
+            </span>
+          </div>
         </header>
         <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
           <div v-if="screen" ref="previewScreen" class="preview-screen">
-            <WireframePreview :screen="screen" :dark="wireframeDark" guides />
+            <WireframePreview
+              :screen="screen"
+              :dialogs="dialogLayers"
+              :dark="wireframeDark"
+              guides
+            />
             <div
               v-if="screenSize?.extended"
               class="fold"
@@ -316,10 +329,13 @@ watch(
   white-space: nowrap;
 }
 
-.screen-size {
+.pane-tools {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
   margin-left: auto;
   padding-left: 12px;
-  white-space: nowrap;
 }
 
 .screen-size.extended {

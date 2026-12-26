@@ -160,6 +160,17 @@ describe("入力と表示の部品", () => {
       { title: "確認", width: { kind: "px", value: 400 }, gap: 8, children: [{ text: "b" }] },
     ]);
   });
+
+  it("dialog の中の dialog を、重ねるものとして分けて読む", () => {
+    const { screen, diagnostics } = parseScreen(
+      '<screen><dialog name=" 編集 "><text>a</text><dialog name="確認"/></dialog><dialog/></screen>',
+    );
+    expect(diagnostics).toEqual([]);
+    expect(screen!.dialogs).toMatchObject([
+      { name: "編集", children: [{ text: "a" }], dialogs: [{ name: "確認", dialogs: [] }] },
+      { name: "", dialogs: [] },
+    ]);
+  });
 });
 
 describe("警告", () => {
@@ -169,6 +180,7 @@ describe("警告", () => {
     ["<screen><item>a</item></screen>", "item", "の中にだけ書けます"],
     ["<screen><td>a</td></screen>", "td", "<tr> の中にだけ"],
     ["<screen><box><dialog/></box></screen>", "dialog", "直下にだけ"],
+    ["<screen><dialog><box><dialog/></box></dialog></screen>", "dialog", "直下にだけ"],
     ["<screen><tabs>a</tabs></screen>", "a", "<item> で囲んで"],
     ["<screen><list><text>a</text></list></screen>", "text", "<item> だけです"],
     ["<screen><list><itm>a</itm></list></screen>", "itm", "という要素はありません"],
