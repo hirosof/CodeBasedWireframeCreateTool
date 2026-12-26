@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SAMPLE_SCREEN } from "../core/sample";
 import { toBytes } from "../platform/types";
 import type { FilePlatform } from "../platform/types";
 import { createState, useDocument } from "./useDocument";
@@ -297,6 +298,21 @@ describe("未保存の変更", () => {
     expect(doc.code.value).toBe('<screen name="A" width="600" height="auto">\n\n</screen>');
     await doc.saveAs();
     expect(suggested).toEqual(["P.wfproj"]);
+  });
+
+  it("サンプルを、保存先のない新しいファイルとして開く", async () => {
+    dialogs.askNewFile.mockResolvedValue("sample");
+    const doc = setup();
+    await doc.open();
+    await doc.createNew();
+    expect([doc.code.value, doc.dirty.value, doc.file.value.fileRef]).toEqual([SAMPLE_SCREEN, false, null]);
+
+    doc.code.value = "変更";
+    await doc.openSample();
+    expect([doc.code.value, dialogs.confirmUnsaved.mock.calls.length]).toEqual(["変更", 1]);
+    dialogs.confirmUnsaved.mockResolvedValue("discard");
+    await doc.openSample();
+    expect(doc.code.value).toBe(SAMPLE_SCREEN);
   });
 
   it("新規作成を取り消すと、保存しないを選んでいても、変更を保つ", async () => {

@@ -7,12 +7,12 @@ interface NewRequest {
   initialName: string;
   /** 使えない画面の名前なら、その理由を返す */
   validate: (name: string) => string | null;
-  resolve: (file: NewFile | null) => void;
+  resolve: (file: NewFile | "sample" | null) => void;
 }
 
 export const newRequest = shallowRef<NewRequest | null>(null);
 
-function request(options: Omit<NewRequest, "resolve">): Promise<NewFile | null> {
+function request(options: Omit<NewRequest, "resolve">): Promise<NewFile | "sample" | null> {
   return new Promise((resolve) => {
     newRequest.value = {
       ...options,
@@ -24,10 +24,12 @@ function request(options: Omit<NewRequest, "resolve">): Promise<NewFile | null> 
   });
 }
 
-/** 新しいファイルの種類、名前、サイズを聞く。取り消されたら null */
+/** 新しいファイルの種類、名前、サイズを聞く。サンプルを選んだら sample、取り消されたら null */
 export const askNewFile = () =>
   request({ target: "file", initialName: "無題", validate: () => null });
 
 /** プロジェクトに加える画面の名前とサイズを聞く。取り消されたら null */
-export const askNewScreen = async (options: Pick<NewRequest, "initialName" | "validate">) =>
-  (await request({ target: "screen", ...options }))?.screen ?? null;
+export async function askNewScreen(options: Pick<NewRequest, "initialName" | "validate">) {
+  const file = await request({ target: "screen", ...options });
+  return file === null || file === "sample" ? null : file.screen;
+}

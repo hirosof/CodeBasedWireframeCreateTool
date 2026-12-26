@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { useElementSize, useEventListener, useLocalStorage, watchDebounced } from "@vueuse/core";
+import { useElementSize, useEventListener, useStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { imageTitle } from "../core/dialogs";
 import { planImages } from "../core/images";
@@ -11,10 +11,11 @@ import { projectName } from "../core/project";
 import { suggestFileName } from "../core/textFile";
 import { createZip } from "../core/zip";
 import type { ZipFile } from "../core/zip";
-import { useDocument } from "../document/useDocument";
+import { NEW_SCREEN, useDocument } from "../document/useDocument";
 import type { DocumentState } from "../document/useDocument";
 import { guardClose, setWindowTheme } from "../platform";
 import { saveDraft, saveSnapshot } from "../platform/draftStore";
+import { flushSettings, settingsStorage } from "../platform/settingsStore";
 import type { FilePlatform } from "../platform/types";
 import { toPng } from "../renderer/toPng";
 import WireframePreview from "../renderer/WireframePreview.vue";
@@ -94,6 +95,9 @@ const entries = useEntries(doc);
 const actions = useEntryActions(doc, entries);
 const screen = computed(() => entries.current.value?.screen ?? null);
 const broken = computed(() => entries.current.value?.broken ?? false);
+
+/** 起動したときの最小の画面のまま、何も書いていないか */
+const untouched = computed(() => !project.value && doc.file.value.name === null && code.value === NEW_SCREEN);
 
 const listOpen = ref(project.value !== null);
 watch(revision, () => (listOpen.value = project.value !== null));
@@ -285,7 +289,9 @@ void guardClose({
     if (leave && dirty.value) doc.revert();
     return leave === true;
   },
-  beforeClose: autosave,
+  beforeClose: async () => {
+    await Promise.all([autosave(), flushSettings()]);
+  },
 });
 
 const reference = useReference();
@@ -319,7 +325,7 @@ const screenSize = computed(() =>
 );
 
 // 左右の幅の割合。ウィンドウが狭い間だけ最小の幅に合わせ、保存した割合は変えない
-const savedRatio = useLocalStorage("wireframe-split", EVEN);
+const savedRatio = useStorage("wireframe-split", EVEN, settingsStorage);
 const { width: panesWidth } = useElementSize(useTemplateRef("panes"));
 // 境界の線の1を除く
 const splitWidth = computed(() => Math.max(panesWidth.value - 1, 0));
@@ -496,6 +502,16 @@ watch(
               >
             </div>
           </header>
+          <div v-if="untouched" v-show="!referenceVisible" class="guide">
+            <span>はじめての方へ</span>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="outline"
+              label="サンプルを開く"
+              @click="doc.openSample()"
+            />
+          </div>
           <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
             <div v-if="screen" ref="previewScreen" class="preview-screen">
               <WireframePreview
@@ -620,6 +636,16 @@ watch(
 }
 
 /* 同じ誤りは下部にも出るため、狭いときは先に縮める */
+.guide {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--ui-border);
+  font-size: 13px;
+}
+
 .pane-note {
   flex: 0 100 auto;
   overflow: hidden;

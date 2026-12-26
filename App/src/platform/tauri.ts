@@ -1,7 +1,8 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { exists, readFile, writeFile } from "@tauri-apps/plugin-fs";
+import { BaseDirectory, exists, mkdir, readFile, rename, writeFile } from "@tauri-apps/plugin-fs";
 import type { CloseGuard } from "./index";
+import type { SettingsFile } from "./settingsStore";
 import { openType, saveType, toBytes } from "./types";
 import type { FilePlatform, FileType } from "./types";
 
@@ -35,6 +36,24 @@ export const tauriPlatform: FilePlatform = {
     if (path === null) return null;
     await writeFile(path, await toBytes(content));
     return { name: fileName(path), ref: path };
+  },
+};
+
+/** 場所は tauri.conf.json の appDirectoriesOverride で決める */
+const SETTINGS_PATH = "settings.json";
+const baseDir = BaseDirectory.AppConfig;
+
+export const settingsFile: SettingsFile = {
+  async read() {
+    if (!(await exists(SETTINGS_PATH, { baseDir }))) return null;
+    return new TextDecoder().decode(await readFile(SETTINGS_PATH, { baseDir }));
+  },
+  async write(text) {
+    await mkdir("", { baseDir, recursive: true });
+    // 書き込みの途中で終了しても壊れないよう、別のファイルに書いてから置き換える
+    const temporary = `${SETTINGS_PATH}.tmp`;
+    await writeFile(temporary, new TextEncoder().encode(text), { baseDir });
+    await rename(temporary, SETTINGS_PATH, { oldPathBaseDir: baseDir, newPathBaseDir: baseDir });
   },
 };
 

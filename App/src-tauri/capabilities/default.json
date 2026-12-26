@@ -14,6 +14,15 @@
     "dialog:allow-save",
     "fs:allow-exists",
     "fs:allow-read-file",
-    "fs:allow-write-file"
+    "fs:allow-write-file",
+    "fs:allow-mkdir",
+    "fs:allow-rename",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        { "path": "$APPCONFIG" },
+        { "path": "$APPCONFIG/settings.json*" }
+      ]
+    }
   ]
 }

@@ -153,6 +153,14 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
     </template>
     <template #footer>
       <UButton
+        v-if="isFile"
+        class="mr-auto"
+        label="サンプルを開く"
+        color="neutral"
+        variant="outline"
+        @click="newRequest?.resolve('sample')"
+      />
+      <UButton
         label="キャンセル"
         color="neutral"
         variant="outline"

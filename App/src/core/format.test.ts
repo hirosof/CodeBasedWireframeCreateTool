@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import requirements from "../../../docs/requirements.md?raw";
-import { SAMPLE_SCREEN } from "../editor/sample";
+import { SAMPLE_SCREEN } from "./sample";
 import { formatXml } from "./format";
 import { parseScreen } from "./parse";
 import { ELEMENT_DOCS, TOPIC_DOCS, toScreenSource } from "./reference";

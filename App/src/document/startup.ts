@@ -16,12 +16,10 @@ export function decideStartup(options: {
   startup: "restore" | "new";
   /** 自動保存を担当するタブか */
   primary: boolean;
-  sample: string;
 }): { initial: DocumentState; recoverable: DocumentState | null } {
-  const { draft, startup, primary, sample } = options;
+  const { draft, startup, primary } = options;
   const blank = createState(NEW_SCREEN);
-  if (!primary) return { initial: blank, recoverable: null };
-  if (!draft) return { initial: createState(sample), recoverable: null };
+  if (!primary || !draft) return { initial: blank, recoverable: null };
   if (startup === "restore") return { initial: draft, recoverable: null };
   return { initial: blank, recoverable: draft.code === draft.savedCode ? null : draft };
 }

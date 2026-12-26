@@ -6,13 +6,13 @@ const saved = createState("保存済み");
 const unsaved = { ...createState("前"), code: "未保存" };
 
 it.each([
-  ["初回はサンプル", null, "restore", true, "サンプル", false],
+  ["初回は最小の画面", null, "restore", true, NEW_SCREEN, false],
   ["続きを開く", unsaved, "restore", true, "未保存", false],
   ["新規で始める", saved, "new", true, NEW_SCREEN, false],
   ["新規でも未保存があれば確認する", unsaved, "new", true, NEW_SCREEN, true],
   ["2つ目のタブは続きを開かない", unsaved, "restore", false, NEW_SCREEN, false],
 ] as const)("%s", (_, draft, startup, primary, code, asks) => {
-  const result = decideStartup({ draft, startup, primary, sample: "サンプル" });
+  const result = decideStartup({ draft, startup, primary });
   expect(result.initial.code).toBe(code);
   expect(result.recoverable !== null).toBe(asks);
 });

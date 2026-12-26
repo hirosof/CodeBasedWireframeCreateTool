@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef } from "vue";
+import { SAMPLE_SCREEN } from "../core/sample";
 import { DEFAULT_FORMAT, decodeText, encodeText, suggestFileName } from "../core/textFile";
 import type { TextFormat } from "../core/textFile";
 import { newFileCode } from "../core/newFile";
@@ -33,7 +34,8 @@ export interface DocumentDialogs {
   /** ほかで変更されたファイルをどうするか */
   confirmOverwrite(name: string): Promise<"overwrite" | "saveAs" | "cancel">;
   /** 新しいファイルの種類、名前、サイズ。取り消されたら null */
-  askNewFile(): Promise<NewFile | null>;
+  /** sample はサンプルを開く */
+  askNewFile(): Promise<NewFile | "sample" | null>;
   notify(kind: "success" | "error", message: string): void;
 }
 
@@ -197,7 +199,12 @@ export function useDocument(options: {
   async function createNew() {
     if (!(await canLeave())) return;
     const file = await dialogs.askNewFile();
-    if (file) load(createState(newFileCode(file)));
+    if (file) load(createState(file === "sample" ? SAMPLE_SCREEN : newFileCode(file)));
+  }
+
+  /** サンプルを、新しいファイルとして開く */
+  async function openSample() {
+    if (await canLeave()) load(createState(SAMPLE_SCREEN));
   }
 
   /** ファイルを選んで、文字として読む。取り消されたときや、読めなければ null */
@@ -294,6 +301,7 @@ export function useDocument(options: {
     load,
     revert,
     createNew: exclusive(createNew),
+    openSample: exclusive(openSample),
     open: exclusive(open),
     pickScreen: exclusive(pickScreen),
     buildScreen,

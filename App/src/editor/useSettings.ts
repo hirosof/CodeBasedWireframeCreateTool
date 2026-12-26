@@ -1,5 +1,6 @@
-import { useColorMode, useLocalStorage } from "@vueuse/core";
+import { useColorMode, useStorage } from "@vueuse/core";
 import { computed } from "vue";
+import { settingsStorage } from "../platform/settingsStore";
 
 export interface Settings {
   confirmClose: boolean;
@@ -18,10 +19,11 @@ export function mergeSettings(
   return { ...defaults, ...rest, wireframe: wireframe === "white" ? "light" : wireframe };
 }
 
-/** アプリ内に保存する設定。ファイルには書かない */
-export const settings = useLocalStorage<Settings>(
+/** アプリの設定。.wfdata や .wfproj には書かない */
+export const settings = useStorage<Settings>(
   "wireframe-settings",
   { confirmClose: true, startup: "restore", theme: "auto", wireframe: "match" },
+  settingsStorage,
   { mergeDefaults: mergeSettings },
 );
 
