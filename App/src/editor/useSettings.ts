@@ -5,12 +5,14 @@ export interface Settings {
   confirmClose: boolean;
   startup: "restore" | "new";
   theme: "auto" | "light" | "dark";
+  /** ワイヤーフレームの背景。match は配色に合わせる */
+  wireframe: "white" | "match";
 }
 
 /** アプリ内に保存する設定。ファイルには書かない */
 export const settings = useLocalStorage<Settings>(
   "wireframe-settings",
-  { confirmClose: true, startup: "restore", theme: "auto" },
+  { confirmClose: true, startup: "restore", theme: "auto", wireframe: "white" },
   { mergeDefaults: true },
 );
 
@@ -21,3 +23,8 @@ export const colorMode = useColorMode({
     set: (theme) => (settings.value.theme = theme),
   }),
 });
+
+/** ワイヤーフレーム本体を暗く表示するか */
+export const wireframeDark = computed(
+  () => settings.value.wireframe === "match" && colorMode.value === "dark",
+);

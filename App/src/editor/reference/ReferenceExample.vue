@@ -6,6 +6,7 @@ import { parseScreen } from "../../core/parse";
 import { toScreenSource } from "../../core/reference";
 import type { Example } from "../../core/reference";
 import WireframePreview from "../../renderer/WireframePreview.vue";
+import { wireframeDark } from "../useSettings";
 
 const props = defineProps<{ example: Example }>();
 const screen = computed(() => parseScreen(toScreenSource(props.example)).screen);
@@ -27,7 +28,7 @@ const { copy, copied } = useClipboard({ legacy: true });
       />
     </div>
     <div class="result">
-      <WireframePreview v-if="screen" :screen="screen" class="screen" />
+      <WireframePreview v-if="screen" :screen="screen" :dark="wireframeDark" class="screen" />
     </div>
   </div>
 </template>

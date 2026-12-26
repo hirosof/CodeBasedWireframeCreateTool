@@ -4,7 +4,7 @@ import type { Screen } from "../core/model";
 import wireframeCss from "./wireframe.css?inline";
 import WfScreen from "./WfScreen.vue";
 
-defineProps<{ screen: Screen }>();
+defineProps<{ screen: Screen; dark: boolean }>();
 
 const host = useTemplateRef<HTMLElement>("host");
 const mountPoint = shallowRef<HTMLElement>();
@@ -23,7 +23,7 @@ onMounted(() => {
 <template>
   <div ref="host">
     <Teleport v-if="mountPoint" :to="mountPoint">
-      <WfScreen :screen="screen" />
+      <WfScreen :screen="screen" :dark="dark" />
     </Teleport>
   </div>
 </template>

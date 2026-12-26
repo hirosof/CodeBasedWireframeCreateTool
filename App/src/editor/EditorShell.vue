@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { useEventListener, watchDebounced } from "@vueuse/core";
+import { useElementSize, useEventListener, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { parseScreen } from "../core/parse";
 import { useDocument } from "../document/useDocument";
@@ -14,10 +14,11 @@ import CodeEditor from "./CodeEditor.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
+import { describeScreenSize } from "./screenSize";
 import SettingsDialog from "./SettingsDialog.vue";
 import { ask, confirmRequest } from "./useConfirm";
 import { useReference } from "./useReference";
-import { colorMode, settings } from "./useSettings";
+import { colorMode, settings, wireframeDark } from "./useSettings";
 
 const props = defineProps<{
   platform: FilePlatform;
@@ -134,6 +135,14 @@ watch(referenceVisible, async (visible) => {
   previewBody.value.scrollTo(previewScroll);
 });
 
+const { height: actualHeight } = useElementSize(useTemplateRef("previewScreen"));
+// 非表示の間は測れず 0 になる
+const screenSize = computed(() =>
+  screen.value && actualHeight.value > 0
+    ? describeScreenSize(screen.value, actualHeight.value)
+    : null,
+);
+
 function handleHelpKey() {
   if (settingsOpen.value || confirmRequest.value) return;
   if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
@@ -214,9 +223,25 @@ watch(
                 : "XML に誤りがあるため、表示できません"
             }}
           </span>
+          <span
+            v-if="screenSize && !referenceVisible"
+            :class="['screen-size', { extended: screenSize.extended }]"
+          >
+            {{ screenSize.text }}
+          </span>
         </header>
         <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
-          <WireframePreview v-if="screen" :screen="screen" class="preview-screen" />
+          <div v-if="screen" ref="previewScreen" class="preview-screen">
+            <WireframePreview :screen="screen" :dark="wireframeDark" />
+            <div
+              v-if="screenSize?.extended"
+              class="fold"
+              :style="{ top: `${screen.height}px` }"
+              aria-hidden="true"
+            >
+              <span class="fold-label">{{ screen.height }}</span>
+            </div>
+          </div>
         </div>
         <ReferencePane
           v-show="referenceVisible"
@@ -264,6 +289,7 @@ watch(
   display: flex;
   align-items: center;
   padding-block: 0;
+  white-space: nowrap;
 }
 
 .pane-tab {
@@ -283,8 +309,22 @@ watch(
 }
 
 .pane-note {
+  overflow: hidden;
   margin-left: 12px;
   color: var(--ui-error);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.screen-size {
+  margin-left: auto;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
+.screen-size.extended {
+  color: var(--ui-warning);
+  font-weight: bold;
 }
 
 .pane-body {
@@ -299,7 +339,33 @@ watch(
 }
 
 .preview-screen {
+  position: relative;
   width: max-content;
   box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+}
+
+/* 本来の高さの目印。白い背景でも暗い背景でも見える色にする */
+.fold {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 2px dashed #d97706;
+  pointer-events: none;
+}
+
+/* 中身に重ならないよう、画面の右外側に出す */
+.fold-label {
+  position: absolute;
+  top: -1px;
+  left: 100%;
+  padding-left: 6px;
+  color: #92400e;
+  font-size: 12px;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.dark .fold-label {
+  color: var(--ui-warning);
 }
 </style>

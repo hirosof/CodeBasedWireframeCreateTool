@@ -47,6 +47,8 @@ function describeProblem(spec: AttrSpec, value: string): string | null {
       return null;
     case "number":
       return NUMBER.test(value) ? null : "0以上の数値で指定してください";
+    case "screenHeight":
+      return value === "auto" || NUMBER.test(value) ? null : "0以上の数値か auto で指定してください";
     case "size":
       return parseSize(value) ? null : "数値、auto、fill、2fr のような比率のいずれかで指定してください";
     case "edges":
@@ -357,11 +359,12 @@ export function parseScreen(source: string): ParseResult {
 
   const attrs = readAttrs(root, STRUCTURE_SPECS.screen);
   const device = DEVICES[(attrs.get("device") ?? "desktop") as keyof typeof DEVICES];
+  const height = attrs.get("height") ?? device.height;
   const screen: Screen = {
     span: root.span,
     name: attrs.get("name") ?? "",
     width: Number(attrs.get("width") ?? device.width),
-    height: Number(attrs.get("height") ?? device.height),
+    height: height === "auto" ? null : Number(height),
     ...readLayout(attrs),
     children: readChildren({
       ...root,

@@ -7,6 +7,8 @@ export type AttrSpec =
   | { kind: "string" }
   | { kind: "number" }
   | { kind: "size" }
+  /** 画面の高さ。数値か auto */
+  | { kind: "screenHeight" }
   | { kind: "edges" }
   | { kind: "enum"; values: readonly string[] };
 
@@ -98,7 +100,7 @@ export const STRUCTURE_SPECS = {
       name: STRING,
       device: { kind: "enum", values: Object.keys(DEVICES) },
       width: NUMBER,
-      height: NUMBER,
+      height: { kind: "screenHeight" },
       ...LAYOUT,
     },
     children: [...PART_NAMES, "dialog"],

@@ -3,26 +3,35 @@ import type { Screen } from "../core/model";
 import { dialogStyle, layoutStyle } from "./style";
 import WfChildren from "./WfChildren.vue";
 
-defineProps<{ screen: Screen }>();
+defineProps<{ screen: Screen; dark: boolean }>();
+
+/** 高さが auto のとき、中身が空でも見えるようにする */
+const MIN_AUTO_HEIGHT = 100;
 </script>
 
 <template>
-  <div class="wf-screen" :style="{ width: `${screen.width}px` }">
+  <div :class="['wf-screen', { 'wf-dark': dark }]" :style="{ width: `${screen.width}px` }">
     <!-- 中身が高さを超えたら下に伸ばすため、高さは最小値として指定する -->
-    <div class="wf-screen-body" :style="[{ minHeight: `${screen.height}px` }, layoutStyle(screen)]">
+    <div class="wf-screen-body" :style="[{ minHeight: `${screen.height ?? MIN_AUTO_HEIGHT}px` }, layoutStyle(screen)]">
       <WfChildren
         :nodes="screen.children"
         :placement="{ direction: 'column', align: screen.align }"
       />
     </div>
     <div v-for="(dialog, i) in screen.dialogs" :key="i" class="wf-overlay">
-      <div class="wf-dialog" :style="dialogStyle(dialog)">
-        <div v-if="dialog.title" class="wf-box-title">{{ dialog.title }}</div>
-        <div class="wf-box-body" :style="layoutStyle(dialog)">
-          <WfChildren
-            :nodes="dialog.children"
-            :placement="{ direction: 'column', align: dialog.align }"
-          />
+      <!-- 画面が伸びていても、本来の高さの範囲で中央に置く -->
+      <div
+        class="wf-overlay-area"
+        :style="screen.height === null ? {} : { alignSelf: 'start', minHeight: `${screen.height}px` }"
+      >
+        <div class="wf-dialog" :style="dialogStyle(dialog)">
+          <div v-if="dialog.title" class="wf-box-title">{{ dialog.title }}</div>
+          <div class="wf-box-body" :style="layoutStyle(dialog)">
+            <WfChildren
+              :nodes="dialog.children"
+              :placement="{ direction: 'column', align: dialog.align }"
+            />
+          </div>
         </div>
       </div>
     </div>

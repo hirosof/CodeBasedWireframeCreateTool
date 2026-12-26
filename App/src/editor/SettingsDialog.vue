@@ -24,6 +24,10 @@ const THEME_ITEMS = [
   { label: "ライト", value: "light" },
   { label: "ダーク", value: "dark" },
 ];
+const WIREFRAME_ITEMS = [
+  { label: "常に白", value: "white" },
+  { label: "配色に合わせる", value: "match" },
+];
 </script>
 
 <template>
@@ -50,6 +54,13 @@ const THEME_ITEMS = [
           orientation="horizontal"
           :ui="{ fieldset: 'gap-x-6' }"
           :items="THEME_ITEMS"
+        />
+        <URadioGroup
+          v-model="settings.wireframe"
+          legend="ワイヤーフレームの背景"
+          orientation="horizontal"
+          :ui="{ fieldset: 'gap-x-6' }"
+          :items="WIREFRAME_ITEMS"
         />
       </div>
     </template>

@@ -241,7 +241,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "ボタン",
     keywords: ["押す", "操作", "送信"],
     attrs: {
-      variant: { summary: "`primary` で主要なボタンにする", omitted: "通常のボタン（白地に枠線）" },
+      variant: { summary: "`primary` で主要なボタンにする", omitted: "通常のボタン（枠線のみ）" },
       width: { summary: "幅", omitted: "文字の幅に合わせる" },
       height: { summary: "高さ", omitted: "文字の高さに合わせる" },
     },
@@ -341,8 +341,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       height: { summary: "高さ", omitted: "内容に合わせる" },
     },
     notes: [
-      "`<screen>` の直下にだけ書けます。背景は薄いグレーで覆います。",
-      "中の部品は縦に並びます。常に中央に置くため、`margin` は使えません。",
+      "`<screen>` の直下にだけ書けます。背景の画面は、薄暗く覆います。",
+      "中の部品は縦に並びます。常に中央に置くため、`margin` は使えません。中央は、画面が下に伸びていても、本来の高さの範囲で決めます。",
     ],
     examples: [
       {
@@ -370,15 +370,24 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         omitted: "`desktop`",
       },
       width: { summary: "画面の幅。`device` より優先", omitted: "`device` の幅" },
-      height: { summary: "画面の高さ。`device` より優先", omitted: "`device` の高さ" },
+      height: { summary: "画面の高さ。`device` より優先。`auto` は中身に合わせる", omitted: "`device` の高さ" },
     },
-    notes: ["中の部品は縦に並びます。中身が高さを超えると、画面を下に伸ばして全体を表示します。"],
+    notes: [
+      "中の部品は縦に並びます。",
+      "中身が高さを超えると、画面を下に伸ばして全体を表示します。プレビューには、本来の高さに破線を出します。",
+      "`height=\"auto\"` では余りの高さがないため、直下の `height=\"fill\"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100です。",
+    ],
     examples: [
       {
         xml: `<screen version="1" name="ログイン" width="320" height="200" padding="16" gap="16">
     <heading>ログイン</heading>
     <input label="メールアドレス" />
     <button variant="primary">次へ</button>
+</screen>`,
+      },
+      {
+        xml: `<screen version="1" name="お知らせ" width="320" height="auto" padding="16">
+    <text>高さは中身に合わせる</text>
 </screen>`,
       },
     ],
@@ -548,6 +557,8 @@ function describeValues(spec: AttrSpec): string {
       return "文字";
     case "number":
       return "数値（px）";
+    case "screenHeight":
+      return "`800` / `auto`";
     case "size":
       return "`200` / `auto` / `fill` / `2fr`";
     case "edges":

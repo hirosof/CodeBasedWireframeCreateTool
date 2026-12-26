@@ -152,7 +152,8 @@ export interface Screen extends Layout {
   name: string;
   /** `device` を解決した後の値（px） */
   width: number;
-  height: number;
+  /** null は `auto`（中身に合わせる） */
+  height: number | null;
   children: WfNode[];
   dialogs: Dialog[];
 }

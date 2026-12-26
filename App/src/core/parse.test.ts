@@ -20,6 +20,16 @@ describe("画面", () => {
     });
   });
 
+  it("screen の height だけに auto を使える", () => {
+    const auto = parseScreen('<screen device="phone" height="auto"/>');
+    expect(auto.screen).toMatchObject({ width: 390, height: null });
+    expect(auto.diagnostics).toEqual([]);
+
+    const wrong = parseScreen('<screen width="auto" height="fill"/>');
+    expect(wrong.screen).toMatchObject({ width: 1280, height: 800 });
+    expect(wrong.diagnostics.map((d) => d.severity)).toEqual(["warning", "warning"]);
+  });
+
   it("device のサイズを使い、width / height の指定を優先する", () => {
     expect(parseScreen('<screen device="phone"/>').screen).toMatchObject({ width: 390, height: 844 });
     expect(parseScreen('<screen device="tablet" height="500"/>').screen).toMatchObject({ width: 820, height: 500 });
