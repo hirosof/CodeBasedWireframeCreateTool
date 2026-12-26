@@ -4,8 +4,24 @@
  */
 export type FileRef = unknown;
 
-/** 保存先の選択画面で使う拡張子。画面とプロジェクトを取り違えないよう、1つに絞る */
-export const saveExtension = (name: string) => (/\.wfproj$/i.test(name) ? ".wfproj" : ".wfdata");
+export interface FileType {
+  description: string;
+  mime: string;
+  extensions: readonly string[];
+}
+
+const wireframeType = (extensions: readonly string[]): FileType => ({
+  description: "ワイヤーフレーム",
+  mime: "application/xml",
+  extensions,
+});
+
+/** 保存先の選択画面で選べる種類。画面とプロジェクトなどを取り違えないよう、1つに絞る */
+export function saveType(name: string): FileType {
+  if (/\.png$/i.test(name)) return { description: "PNG 画像", mime: "image/png", extensions: [".png"] };
+  return wireframeType([/\.wfproj$/i.test(name) ? ".wfproj" : ".wfdata"]);
+}
+export const openType = wireframeType;
 
 export const SCREEN_EXTENSIONS = [".wfdata"];
 export const ALL_EXTENSIONS = [".wfdata", ".wfproj"];

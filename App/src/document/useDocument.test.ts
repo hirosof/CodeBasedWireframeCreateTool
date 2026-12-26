@@ -307,6 +307,22 @@ describe("未保存の変更", () => {
   });
 });
 
+it("画像を保存しても、編集中のファイルは変えない", async () => {
+  const doc = setup();
+  await doc.open();
+  target = "図.png";
+  const image = async () => new Blob(["PNG"]);
+  expect(await doc.saveImage("一覧_編集", image)).toBe(true);
+  expect(suggested).toEqual(["一覧_編集.png"]);
+  expect(files.get("図.png")).toBe("PNG");
+  expect(doc.displayName.value).toBe("a.wfdata");
+
+  target = null;
+  expect(await doc.saveImage("一覧", image)).toBe(false);
+  expect(await doc.saveImage("一覧", () => Promise.reject(new Error("大きすぎる")))).toBeUndefined();
+  expect(dialogs.notify).toHaveBeenLastCalledWith("error", expect.stringContaining("大きすぎる"));
+});
+
 it("失敗を通知し、次の操作を受け付ける", async () => {
   const doc = setup();
   opened = "ない.wfdata";

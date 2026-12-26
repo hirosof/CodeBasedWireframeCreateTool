@@ -247,6 +247,15 @@ export function useDocument(options: {
     return true;
   }
 
+  /** 画像を作って保存する。編集中のファイルは変えない。取り消されたら false */
+  async function saveImage(title: string, createImage: () => Promise<Blob>): Promise<boolean> {
+    const bytes = new Uint8Array(await (await createImage()).arrayBuffer());
+    const target = await platform.saveAs(suggestFileName(title, "png"), bytes);
+    if (!target) return false;
+    dialogs.notify("success", `「${target.name}」に書き出しました`);
+    return true;
+  }
+
   // 選択画面や確認の表示中に、別の操作を重ねて始めない
   let busy = false;
   function exclusive<A extends unknown[], T>(action: (...args: A) => Promise<T>) {
@@ -286,6 +295,7 @@ export function useDocument(options: {
     pickScreen: exclusive(pickScreen),
     buildScreen,
     saveScreen: exclusive(saveScreen),
+    saveImage: exclusive(saveImage),
     save: exclusive(save),
     saveAs: exclusive(saveAs),
     canLeave: exclusive(canLeave),

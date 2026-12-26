@@ -37,6 +37,8 @@ export function useDialogView(
     else selected.value = followSelection(previous.views, previous.selected, after);
   });
 
-  const layers = computed(() => views.value[selected.value]?.layers ?? []);
-  return { views, selected, layers };
+  /** 選んでいる表示。dialog を表示しないときは undefined */
+  const current = computed((): DialogView | undefined => views.value[selected.value]);
+  const layers = computed(() => current.value?.layers ?? []);
+  return { views, selected, current, layers };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followSelection, listDialogs } from "./dialogs";
+import { followSelection, imageTitle, listDialogs } from "./dialogs";
 import { parseScreen } from "./parse";
 
 const views = (xml: string) => listDialogs(parseScreen(`<screen>${xml}</screen>`).screen!);
@@ -21,6 +21,13 @@ describe("listDialogs", () => {
   it("dialog がなければ空", () => {
     expect(views("<text>a</text>")).toEqual([]);
   });
+});
+
+it("画像の名前は、画面と dialog の名前をつなぐ", () => {
+  const list = views('<dialog name="a › b"><dialog name="c"/></dialog>');
+  expect(imageTitle("一覧", undefined)).toBe("一覧");
+  expect(imageTitle("一覧", list[1])).toBe("一覧_a › b_c");
+  expect(imageTitle("", list[0])).toBe("無題_a › b");
 });
 
 describe("followSelection", () => {

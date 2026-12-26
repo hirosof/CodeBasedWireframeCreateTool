@@ -12,8 +12,10 @@ defineProps<{
   /** 上書きできない環境では、保存がダウンロードになる */
   canOverwrite: boolean;
   autosaves: boolean;
+  /** 画像にできる画面があるか */
+  hasScreen: boolean;
 }>();
-const emit = defineEmits<{ toggleList: []; new: []; open: []; save: []; saveAs: []; settings: [] }>();
+const emit = defineEmits<{ toggleList: []; new: []; open: []; save: []; saveAs: []; png: []; settings: [] }>();
 
 const button = { color: "neutral", variant: "ghost", size: "sm" } as const;
 </script>
@@ -45,6 +47,14 @@ const button = { color: "neutral", variant: "ghost", size: "sm" } as const;
       label="別名で保存"
       title="Ctrl+Shift+S"
       @click="emit('saveAs')"
+    />
+    <UButton
+      v-bind="button"
+      icon="i-lucide-image-down"
+      label="書き出し"
+      title="PNG に書き出す"
+      :disabled="!hasScreen"
+      @click="emit('png')"
     />
     <div class="ml-auto flex min-w-0 items-center gap-3 px-2 text-sm">
       <span v-if="!autosaves" class="text-warning">別のタブで開いているため、自動保存していません</span>

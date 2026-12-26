@@ -3,6 +3,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useElementSize, useEventListener, useLocalStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
+import { imageTitle } from "../core/dialogs";
 import type { Diagnostic, Span } from "../core/model";
 import { projectName } from "../core/project";
 import { useDocument } from "../document/useDocument";
@@ -10,6 +11,7 @@ import type { DocumentState } from "../document/useDocument";
 import { guardClose, setWindowTheme } from "../platform";
 import { saveDraft, saveSnapshot } from "../platform/draftStore";
 import type { FilePlatform } from "../platform/types";
+import { toPng } from "../renderer/toPng";
 import WireframePreview from "../renderer/WireframePreview.vue";
 import AppToolbar from "./AppToolbar.vue";
 import CodeDialog from "./CodeDialog.vue";
@@ -21,6 +23,8 @@ import NameDialog from "./NameDialog.vue";
 import NewDialog from "./NewDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
+import PngDialog from "./PngDialog.vue";
+import type { PngStyle } from "./PngDialog.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
@@ -47,6 +51,7 @@ const props = defineProps<{
 const toast = useToast();
 const settingsOpen = ref(false);
 const projectCodeOpen = ref(false);
+const pngOpen = ref(false);
 const exportOpen = ref(false);
 /** 書き出す前に確かめている画面 */
 const exporting = ref({ name: "", source: "" });
@@ -127,11 +132,41 @@ async function openProblem(id: number | null, span: Span) {
   editor.value?.reveal(span);
 }
 
-const { views: dialogViews, selected: selectedDialog, layers: dialogLayers } = useDialogView(
-  screen,
-  revision,
-  selected,
+const {
+  views: dialogViews,
+  selected: selectedDialog,
+  current: dialogView,
+  layers: dialogLayers,
+} = useDialogView(screen, revision, selected);
+
+const pngTarget = computed(() =>
+  [label(entries.current.value?.name ?? ""), ...(dialogView.value?.names ?? [])].join(" › "),
 );
+
+function openPng() {
+  // 入力の直後でも、最新の内容を画像にする
+  entries.refresh();
+  pngOpen.value = true;
+}
+
+const createPng = (style: PngStyle) =>
+  toPng({ screen: screen.value!, dialogs: dialogLayers.value, ...style });
+
+const savePng = async (style: PngStyle) => {
+  const title = imageTitle(entries.current.value?.name ?? "", dialogView.value);
+  return (await doc.saveImage(title, () => createPng(style))) === true;
+};
+
+async function copyPng(style: PngStyle) {
+  try {
+    // Safari では、押した直後に書き込みを始める必要があるため、画像ができるのを待たずに渡す
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": createPng(style) })]);
+    toast.add({ title: "画像をコピーしました", color: "success", duration: 2500 });
+  } catch (error) {
+    const description = error instanceof Error ? error.message : String(error);
+    toast.add({ title: "画像をコピーできませんでした", description, color: "error", duration: 8000 });
+  }
+}
 
 // 自動保存。前回の内容を復元するか決まるまでは、上書きしない
 let deciding = props.recoverable !== null;
@@ -237,7 +272,8 @@ const covered = computed(
     nameRequest.value !== null ||
     newRequest.value !== null ||
     projectCodeOpen.value ||
-    exportOpen.value,
+    exportOpen.value ||
+    pngOpen.value,
 );
 
 function handleHelpKey() {
@@ -284,6 +320,8 @@ watch(
       @open="doc.open()"
       @save="doc.save()"
       @save-as="doc.saveAs()"
+      :has-screen="entries.current.value !== null"
+      @png="openPng"
       @settings="settingsOpen = true"
     />
     <div class="body">
@@ -416,6 +454,13 @@ watch(
     </div>
     <ProblemList :sources="problems" :show-names="project !== null" @select="openProblem" />
     <SettingsDialog v-model:open="settingsOpen" />
+    <PngDialog
+      v-model:open="pngOpen"
+      :target="pngTarget"
+      :problem="broken || !screen ? 'XML に誤りがあるため、書き出せません' : null"
+      :save="savePng"
+      :copy="copyPng"
+    />
     <CodeDialog
       v-model:open="exportOpen"
       :title="`「${label(exporting.name)}」の書き出し`"

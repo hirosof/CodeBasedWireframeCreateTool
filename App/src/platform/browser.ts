@@ -1,5 +1,5 @@
-import { saveExtension } from "./types";
-import type { FilePlatform, FileRef } from "./types";
+import { openType, saveType } from "./types";
+import type { FilePlatform, FileRef, FileType } from "./types";
 
 // TypeScript の標準の型に含まれない、Chrome・Edge 系のファイル操作
 interface PermissionHandle extends FileSystemFileHandle {
@@ -18,9 +18,9 @@ declare global {
   }
 }
 
-const picker = (extensions: readonly string[]): PickerOptions => ({
+const picker = ({ description, mime, extensions }: FileType): PickerOptions => ({
   id: "wireframe",
-  types: [{ description: "ワイヤーフレーム", accept: { "application/xml": [...extensions] } }],
+  types: [{ description, accept: { [mime]: [...extensions] } }],
 });
 
 /** 選択の取り消しを null に置き換える */
@@ -45,7 +45,7 @@ async function writeHandle(handle: FileSystemFileHandle, bytes: Uint8Array<Array
 export const overwritePlatform: FilePlatform = {
   canOverwrite: true,
   async open(extensions) {
-    const handles = await orNull(window.showOpenFilePicker!(picker(extensions)));
+    const handles = await orNull(window.showOpenFilePicker!(picker(openType(extensions))));
     if (!handles) return null;
     const file = await handles[0].getFile();
     return { name: file.name, ref: handles[0], bytes: await readFile(file) };
@@ -65,7 +65,7 @@ export const overwritePlatform: FilePlatform = {
   write: (ref, bytes) => writeHandle(ref as FileSystemFileHandle, bytes),
   async saveAs(name, bytes) {
     const handle = await orNull(
-      window.showSaveFilePicker!({ ...picker([saveExtension(name)]), suggestedName: name }),
+      window.showSaveFilePicker!({ ...picker(saveType(name)), suggestedName: name }),
     );
     if (!handle) return null;
     await writeHandle(handle, bytes);
