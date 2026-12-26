@@ -24,7 +24,7 @@ export const KIND_LABELS = { screen: "画面", component: "共通部品" } as co
 
 type Doc = Pick<
   ReturnType<typeof useDocument>,
-  "code" | "project" | "selected" | "updateProject" | "convert" | "pickScreen" | "saveScreen"
+  "code" | "project" | "selected" | "updateProject" | "convert" | "pickScreen"
 >;
 
 /** 一覧の「＋」と「…」から行う操作 */
@@ -90,7 +90,6 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
 
   const add = (kind: EntryKind) => insert(kind, () => askCode(kind));
   const importScreen = () => insert("screen", pickCode);
-  const exportScreen = (item: EntryView) => doc.saveScreen(item.id, item.name);
 
   async function rename(item: EntryView) {
     const name = await askName({
@@ -152,5 +151,5 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     apply(removed, doc.selected.value === item.id ? next : doc.selected.value);
   }
 
-  return { add, importScreen, exportScreen, rename, renameTitle, duplicate, move, remove };
+  return { add, importScreen, rename, renameTitle, duplicate, move, remove };
 }

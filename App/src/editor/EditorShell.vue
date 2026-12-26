@@ -12,6 +12,7 @@ import { saveDraft, saveSnapshot } from "../platform/draftStore";
 import type { FilePlatform } from "../platform/types";
 import WireframePreview from "../renderer/WireframePreview.vue";
 import AppToolbar from "./AppToolbar.vue";
+import CodeDialog from "./CodeDialog.vue";
 import CodeEditor from "./CodeEditor.vue";
 import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
@@ -21,7 +22,6 @@ import NewDialog from "./NewDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import ProblemList from "./ProblemList.vue";
-import ProjectCodeDialog from "./ProjectCodeDialog.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
 import SettingsDialog from "./SettingsDialog.vue";
@@ -29,6 +29,7 @@ import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
 import { useDialogView } from "./useDialogView";
 import { useEntries } from "./useEntries";
+import type { EntryView } from "./useEntries";
 import { useEntryActions } from "./useEntryActions";
 import { nameRequest } from "./useNamePrompt";
 import { askNewFile, newRequest } from "./useNewPrompt";
@@ -46,6 +47,9 @@ const props = defineProps<{
 const toast = useToast();
 const settingsOpen = ref(false);
 const projectCodeOpen = ref(false);
+const exportOpen = ref(false);
+/** 書き出す前に確かめている画面 */
+const exporting = ref({ name: "", source: "" });
 const editor = useTemplateRef("editor");
 
 const doc = useDocument({
@@ -102,6 +106,19 @@ const completionScope = computed((): CompletionScope => {
     .map(({ name }) => name);
   return { root: entries.current.value?.kind ?? "screen", components: [...new Set(names)] };
 });
+
+function confirmExport({ id, name }: EntryView) {
+  const source = doc.buildScreen(id, name);
+  if (source === null) return;
+  exporting.value = { name, source };
+  exportOpen.value = true;
+}
+
+async function saveExport() {
+  const { name, source } = exporting.value;
+  // 保存先の選択を取り消したときは、開いたままにする
+  if (await doc.saveScreen(name, source)) exportOpen.value = false;
+}
 
 async function openProblem(id: number | null, span: Span) {
   if (project.value) selected.value = id;
@@ -219,7 +236,8 @@ const covered = computed(
     confirmRequest.value !== null ||
     nameRequest.value !== null ||
     newRequest.value !== null ||
-    projectCodeOpen.value,
+    projectCodeOpen.value ||
+    exportOpen.value,
 );
 
 function handleHelpKey() {
@@ -277,7 +295,7 @@ watch(
         @select="project && (selected = $event)"
         @add="actions.add"
         @import="actions.importScreen"
-        @export="actions.exportScreen"
+        @export="confirmExport"
         @rename="actions.rename"
         @rename-title="actions.renameTitle"
         @show-code="projectCodeOpen = true"
@@ -398,8 +416,19 @@ watch(
     </div>
     <ProblemList :sources="problems" :show-names="project !== null" @select="openProblem" />
     <SettingsDialog v-model:open="settingsOpen" />
-    <ProjectCodeDialog
+    <CodeDialog
+      v-model:open="exportOpen"
+      :title="`「${label(exporting.name)}」の書き出し`"
+      description="共通部品を展開した、.wfdata の内容です。ここでは編集できません"
+      :code="exporting.source"
+      :dark="colorMode === 'dark'"
+      action="書き出す"
+      @action="saveExport"
+    />
+    <CodeDialog
       v-model:open="projectCodeOpen"
+      title="全体のコード"
+      description="保存したときに .wfproj に書かれる内容です。ここでは編集できません"
       :code="text"
       :dark="colorMode === 'dark'"
     />

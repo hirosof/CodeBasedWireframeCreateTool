@@ -230,16 +230,21 @@ export function useDocument(options: {
     return null;
   }
 
-  /** プロジェクトの1画面を、.wfdata に書き出す。編集中のファイルは変えない */
-  async function saveScreen(id: number, title: string) {
+  /** プロジェクトの1画面を .wfdata にした内容。書き出せなければ、理由を知らせて null を返す */
+  function buildScreen(id: number, title: string): string | null {
     const result = exportScreen(project.value?.entries ?? [], id);
-    if ("error" in result) {
-      dialogs.notify("error", `「${title || "名前なし"}」を書き出せません。${result.error}`);
-      return;
-    }
-    const bytes = encodeText(result.source, file.value.format);
+    if ("source" in result) return result.source;
+    dialogs.notify("error", `「${title || "名前なし"}」を書き出せません。${result.error}`);
+    return null;
+  }
+
+  /** buildScreen の内容を保存する。編集中のファイルは変えない。取り消されたら false */
+  async function saveScreen(title: string, source: string): Promise<boolean> {
+    const bytes = encodeText(source, file.value.format);
     const target = await platform.saveAs(suggestFileName(title, "wfdata"), bytes);
-    if (target) dialogs.notify("success", `「${target.name}」に書き出しました`);
+    if (!target) return false;
+    dialogs.notify("success", `「${target.name}」に書き出しました`);
+    return true;
   }
 
   // 選択画面や確認の表示中に、別の操作を重ねて始めない
@@ -279,6 +284,7 @@ export function useDocument(options: {
     createNew: exclusive(createNew),
     open: exclusive(open),
     pickScreen: exclusive(pickScreen),
+    buildScreen,
     saveScreen: exclusive(saveScreen),
     save: exclusive(save),
     saveAs: exclusive(saveAs),

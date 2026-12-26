@@ -185,16 +185,20 @@ describe("プロジェクト", () => {
     const doc = await open(SOURCE.replaceAll("\n", "\r\n"));
     doc.code.value = '<screen name="一">\n  <use component="部品"/>\n</screen>';
     target = "一.wfdata";
-    await doc.saveScreen(1, "一");
+    const source = doc.buildScreen(1, "一")!;
+    expect(source).toBe('<screen version="1" name="一">\n  <column />\n</screen>\n');
+    expect(await doc.saveScreen("一", source)).toBe(true);
     expect(suggested).toEqual(["一.wfdata"]);
     // 改行は、元のプロジェクトに合わせる
     expect(files.get("一.wfdata")).toBe('<screen version="1" name="一">\r\n  <column />\r\n</screen>\r\n');
     expect([doc.displayName.value, doc.dirty.value]).toEqual(["p.wfproj", true]);
 
     doc.code.value = '<screen name="一"><use component="x"/></screen>';
-    await doc.saveScreen(1, "一");
+    expect(doc.buildScreen(1, "一")).toBeNull();
     expect(dialogs.notify).toHaveBeenLastCalledWith("error", expect.stringContaining("「x」"));
-    expect(suggested).toHaveLength(1);
+
+    target = null;
+    expect(await doc.saveScreen("一", source)).toBe(false);
   });
 
   it("取り込む画面を読む。使えないファイルは理由を知らせる", async () => {
