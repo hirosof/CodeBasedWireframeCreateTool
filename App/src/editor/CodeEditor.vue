@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { acceptCompletion } from "@codemirror/autocomplete";
-import { indentLess, indentMore } from "@codemirror/commands";
+import {
+  indentLess,
+  indentMore,
+  isolateHistory,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
+} from "@codemirror/commands";
 import { xml, xmlLanguage } from "@codemirror/lang-xml";
 import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
@@ -9,7 +17,8 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { keymap } from "@codemirror/view";
 import type { Command } from "@codemirror/view";
 import { EditorView, basicSetup } from "codemirror";
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
+import { formatXml } from "../core/format";
 import { locate } from "../core/locate";
 import type { Diagnostic, Span } from "../core/model";
 import { completeDialogButtons } from "./dialogButtons";
@@ -17,8 +26,11 @@ import { completionElements } from "./schema";
 
 const code = defineModel<string>({ required: true });
 const props = defineProps<{ diagnostics: Diagnostic[]; dark: boolean }>();
+const emit = defineEmits<{ formatFailed: [error: Diagnostic] }>();
 const host = useTemplateRef<HTMLElement>("host");
 let view: EditorView | undefined;
+const canUndo = ref(false);
+const canRedo = ref(false);
 
 const theme = new Compartment();
 const themeExtension = () => (props.dark ? oneDark : []);
@@ -34,6 +46,32 @@ const indentWithSpaces: Command = (target) => {
   );
   if (multiline) return indentMore(target);
   target.dispatch(state.replaceSelection(INDENT), { scrollIntoView: true, userEvent: "input" });
+  return true;
+};
+
+/** 全体の字下げや改行を整える。元に戻すときは1回で戻る */
+const formatDocument: Command = (target) => {
+  const { state } = target;
+  if (state.readOnly) return false;
+  const source = state.doc.toString();
+  const result = formatXml(source);
+  if ("error" in result) {
+    emit("formatFailed", result.error);
+    return true;
+  }
+  if (result.edits.length === 0) return true;
+  const changes = state.changes(result.edits);
+  // 文字の直前にあるカーソルは、字下げが増えても、その文字の直前に残す
+  const map = (position: number) =>
+    changes.mapPos(position, /\S/.test(source.charAt(position)) ? 1 : -1);
+  const { anchor, head } = state.selection.main;
+  target.dispatch({
+    changes,
+    selection: { anchor: map(anchor), head: map(head) },
+    annotations: isolateHistory.of("full"),
+    scrollIntoView: true,
+    userEvent: "format",
+  });
   return true;
 };
 
@@ -53,10 +91,13 @@ onMounted(() => {
         keymap.of([
           { key: "Tab", run: acceptCompletion },
           { key: "Tab", run: indentWithSpaces, shift: indentLess },
+          { key: "Shift-Alt-f", run: formatDocument, preventDefault: true },
         ]),
         EditorView.contentAttributes.of({ "aria-label": "XML コード" }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) code.value = update.state.doc.toString();
+          canUndo.value = undoDepth(update.state) > 0;
+          canRedo.value = redoDepth(update.state) > 0;
         }),
       ],
     }),
@@ -89,7 +130,23 @@ function reveal({ from, to }: Span) {
 /** カーソルを囲む要素と属性。要素の外なら null */
 const locateCursor = () => view && locate(view.state.doc.toString(), view.state.selection.main.head);
 const hasFocus = () => view?.hasFocus ?? false;
-defineExpose({ reveal, locateCursor, hasFocus });
+
+/** ボタンから実行し、続けて入力できるようにカーソルをコード欄に戻す */
+function runFromButton(command: Command) {
+  if (!view) return;
+  command(view);
+  view.focus();
+}
+defineExpose({
+  reveal,
+  locateCursor,
+  hasFocus,
+  canUndo,
+  canRedo,
+  undo: () => runFromButton(undo),
+  redo: () => runFromButton(redo),
+  format: () => runFromButton(formatDocument),
+});
 
 watch(
   () => props.dark,

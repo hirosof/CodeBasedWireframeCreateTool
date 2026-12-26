@@ -2,6 +2,7 @@
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useElementSize, useEventListener, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import type { Diagnostic } from "../core/model";
 import { parseScreen } from "../core/parse";
 import { useDocument } from "../document/useDocument";
 import type { DocumentState } from "../document/useDocument";
@@ -11,6 +12,7 @@ import type { FilePlatform } from "../platform/types";
 import WireframePreview from "../renderer/WireframePreview.vue";
 import AppToolbar from "./AppToolbar.vue";
 import CodeEditor from "./CodeEditor.vue";
+import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import ProblemList from "./ProblemList.vue";
@@ -147,6 +149,16 @@ const screenSize = computed(() =>
     : null,
 );
 
+function notifyFormatFailed({ from, message }: Diagnostic) {
+  const line = code.value.slice(0, from).split("\n").length;
+  toast.add({
+    title: "XML に誤りがあるため、整形できません",
+    description: `${line}行目：${message}`,
+    color: "error",
+    duration: 8000,
+  });
+}
+
 function handleHelpKey() {
   if (settingsOpen.value || confirmRequest.value) return;
   if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
@@ -190,7 +202,16 @@ watch(
     />
     <main class="panes">
       <section class="pane" aria-label="コード">
-        <header class="pane-header">コード</header>
+        <header class="pane-header code-header">
+          <span>コード</span>
+          <CodeTools
+            :can-undo="editor?.canUndo ?? false"
+            :can-redo="editor?.canRedo ?? false"
+            @undo="editor?.undo()"
+            @redo="editor?.redo()"
+            @format="editor?.format()"
+          />
+        </header>
         <div class="pane-body">
           <CodeEditor
             :key="revision"
@@ -198,6 +219,7 @@ watch(
             v-model="code"
             :diagnostics="result.diagnostics"
             :dark="colorMode === 'dark'"
+            @format-failed="notifyFormatFailed"
           />
         </div>
       </section>
@@ -296,6 +318,15 @@ watch(
   border-bottom: 1px solid var(--ui-border);
   background: var(--ui-bg-muted);
   font-size: 13px;
+}
+
+/* 右側の見出しと高さを揃える */
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 33.5px;
+  padding-block: 0;
 }
 
 .pane-tabs {
