@@ -45,6 +45,9 @@ const CHECKED = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
 const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   row: LAYOUT,
   column: LAYOUT,
+  header: LAYOUT,
+  footer: LAYOUT,
+  main: LAYOUT,
   box: { title: STRING, ...LAYOUT },
   spacer: {},
   divider: {},
@@ -69,6 +72,9 @@ export const PART_NAMES = Object.keys(PART_ATTRS) as WfNode["type"][];
 const PART_CHILDREN: Partial<Record<WfNode["type"], readonly string[]>> = {
   row: PART_NAMES,
   column: PART_NAMES,
+  header: PART_NAMES,
+  footer: PART_NAMES,
+  main: PART_NAMES,
   box: PART_NAMES,
   select: ["item"],
   list: ["item"],

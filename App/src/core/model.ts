@@ -36,7 +36,9 @@ interface NodeBase {
 }
 
 export interface ContainerNode extends NodeBase, Layout {
-  type: "row" | "column";
+  type: "row" | "column" | "header" | "footer" | "main";
+  /** 中の部品の並び */
+  direction: "row" | "column";
   children: WfNode[];
 }
 

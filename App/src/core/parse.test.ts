@@ -62,6 +62,25 @@ describe("部品", () => {
     });
   });
 
+  it("header と footer は横並びで、上下中央に揃える", () => {
+    for (const name of ["header", "footer"]) {
+      expect(first(`<${name}><text>a</text></${name}>`)).toMatchObject({
+        type: name, direction: "row", align: "center", width: { kind: "auto" }, height: { kind: "auto" },
+        children: [{ type: "text", text: "a" }],
+      });
+      expect(first(`<${name} align="end"/>`)).toMatchObject({ align: "end" });
+    }
+  });
+
+  it("main は縦並びで、大きさを省略した方向だけ残りを埋める", () => {
+    const fill = { kind: "fr", value: 1 };
+    expect(first("<main/>")).toMatchObject({
+      direction: "column", align: "stretch", width: fill, height: fill,
+    });
+    expect(first('<main width="200"/>')).toMatchObject({ width: { kind: "px", value: 200 }, height: fill });
+    expect(first('<main height="auto"/>')).toMatchObject({ width: fill, height: { kind: "auto" } });
+  });
+
   it("見出しのレベルを読む", () => {
     expect(first("<heading>a</heading>")).toMatchObject({ level: 1 });
     expect(first('<heading level="3">a</heading>')).toMatchObject({ level: 3 });

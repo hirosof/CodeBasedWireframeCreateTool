@@ -64,6 +64,11 @@ const FIELD_WIDTH: AttrDoc = {
   omitted: "縦並びの中では横いっぱい。それ以外では200",
 };
 
+const BAR_ALIGN: AttrDoc = {
+  summary: "上下方向の揃え",
+  omitted: "`center`（上下中央に揃える）",
+};
+
 export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   row: {
     summary: "横並び",
@@ -80,8 +85,11 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   column: {
     summary: "縦並び",
-    keywords: ["縦", "列", "カラム", "配置", "レイアウト"],
-    notes: ["`<row>` の中に置くと、左右に分かれた画面を作れます。"],
+    keywords: ["縦", "列", "カラム", "配置", "レイアウト", "枠なし", "div"],
+    notes: [
+      "`<row>` の中に置くと、左右に分かれた画面を作れます。",
+      "枠のない領域としても使えます（HTML の `div` に近いもの）。",
+    ],
     examples: [
       {
         xml: `<row gap="16">
@@ -93,6 +101,84 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         <heading level="2">ホーム</heading>
         <text>ようこそ</text>
     </column>
+</row>`,
+      },
+    ],
+  },
+  header: {
+    summary: "画面や領域の上部。横並び",
+    keywords: ["ヘッダー", "ヘッダ", "上部", "配置", "レイアウト"],
+    attrs: { align: BAR_ALIGN },
+    notes: [
+      "上下中央に揃うほかは、`<row>` と同じです。書いた順に並ぶため、上部に置くには先頭に書きます。",
+      "枠や区切り線は付きません。線を引くには `<divider>` を置きます。",
+    ],
+    examples: [
+      {
+        xml: `<header padding="8" justify="between">
+    <heading level="2">サンプルアプリ</heading>
+    <button>ログアウト</button>
+</header>
+<divider />`,
+      },
+    ],
+  },
+  footer: {
+    summary: "画面や領域の下部。横並び",
+    keywords: ["フッター", "フッタ", "下部", "配置", "レイアウト"],
+    attrs: { align: BAR_ALIGN },
+    notes: [
+      "上下中央に揃うほかは、`<row>` と同じです。画面の下端に付けるには、前に `<main>` を置きます。",
+      "枠や区切り線は付きません。線を引くには `<divider>` を置きます。",
+      "`<dialog>` のボタン欄にも使えます。",
+    ],
+    examples: [
+      {
+        xml: `<divider />
+<footer padding="8" justify="center">
+    <text>フッター</text>
+</footer>`,
+      },
+    ],
+  },
+  main: {
+    summary: "主な内容の領域。残りを埋める。縦並び",
+    keywords: ["メイン", "本体", "中央", "配置", "レイアウト"],
+    attrs: {
+      width: { summary: "幅", omitted: "`fill`。横並びの中では、残りの幅を埋める" },
+      height: { summary: "高さ", omitted: "`fill`。縦並びの中では、残りの高さを埋める" },
+    },
+    notes: [
+      "大きさを省略すると残りの領域を埋めるほかは、`<column>` と同じです。",
+      "`<header>` と `<footer>` の間に置くと、`<footer>` が下端に付きます。",
+      "`<row>` の中でメニューと並べると、残りの幅を埋めます。",
+    ],
+    examples: [
+      {
+        height: 260,
+        xml: `<header padding="8" justify="between">
+    <heading level="2">サンプルアプリ</heading>
+    <button>ログアウト</button>
+</header>
+<divider />
+<main padding="16 8">
+    <text>本文</text>
+</main>
+<divider />
+<footer padding="8" justify="center">
+    <text>フッター</text>
+</footer>`,
+      },
+      {
+        xml: `<row gap="16">
+    <menu width="100" selected="ホーム">
+        <item>ホーム</item>
+        <item>設定</item>
+    </menu>
+    <main gap="8">
+        <heading level="2">ホーム</heading>
+        <text>ようこそ</text>
+    </main>
 </row>`,
       },
     ],
@@ -477,7 +563,7 @@ export const TOPIC_DOCS = {
     keywords: ["幅", "高さ", "大きさ", "比率", "割合"],
     rows: [
       ["200", "固定の大きさ（px）"],
-      ["auto", "内容に合わせる。省略したときと同じ"],
+      ["auto", "内容に合わせる。`<main>` 以外では、省略したときと同じ"],
       ["fill", "残りをすべて使う。`1fr` と同じ"],
       ["2fr", "残りを比率で分ける"],
     ],
@@ -554,7 +640,7 @@ export const TOPIC_IDS = Object.keys(TOPIC_DOCS) as TopicId[];
 
 /** 一覧での分類と並び順 */
 export const GROUPS: readonly { title: string; names: readonly ElementName[] }[] = [
-  { title: "配置", names: ["row", "column", "box", "spacer", "divider"] },
+  { title: "配置", names: ["row", "column", "header", "footer", "main", "box", "spacer", "divider"] },
   { title: "文字", names: ["heading", "text", "link"] },
   { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "button"] },
   { title: "表示", names: ["image", "list", "table", "menu", "tabs"] },

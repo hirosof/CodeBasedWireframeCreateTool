@@ -123,18 +123,18 @@ export function parseScreen(source: string): ParseResult {
   const attrSpan = (element: XmlElement, name: string): Span =>
     element.attrs.find((attr) => attr.name === name)?.span ?? element.nameSpan;
 
-  function readLayout(attrs: Attrs): Layout {
+  function readLayout(attrs: Attrs, defaultAlign: Align = "stretch"): Layout {
     return {
       gap: Number(attrs.get("gap") ?? 0),
       padding: parseEdges(attrs.get("padding") ?? "0")!,
-      align: (attrs.get("align") ?? "stretch") as Align,
+      align: (attrs.get("align") ?? defaultAlign) as Align,
       justify: (attrs.get("justify") ?? "start") as Justify,
     };
   }
 
-  const readSize = (attrs: Attrs) => ({
-    width: parseSize(attrs.get("width") ?? "auto")!,
-    height: parseSize(attrs.get("height") ?? "auto")!,
+  const readSize = (attrs: Attrs, omitted: "auto" | "fill" = "auto") => ({
+    width: parseSize(attrs.get("width") ?? omitted)!,
+    height: parseSize(attrs.get("height") ?? omitted)!,
   });
 
   function readChildren(element: XmlElement): WfNode[] {
@@ -263,13 +263,37 @@ export function parseScreen(source: string): ParseResult {
     const label = attrs.get("label") ?? "";
     const base = {
       span: element.span,
-      ...readSize(attrs),
+      // main は、親の残りの領域を埋める
+      ...readSize(attrs, type === "main" ? "fill" : "auto"),
       margin: parseEdges(attrs.get("margin") ?? "0")!,
     };
     switch (type) {
       case "row":
       case "column":
-        return { ...base, type, ...readLayout(attrs), children: readChildren(element) };
+        return {
+          ...base,
+          type,
+          direction: type,
+          ...readLayout(attrs),
+          children: readChildren(element),
+        };
+      case "header":
+      case "footer":
+        return {
+          ...base,
+          type,
+          direction: "row",
+          ...readLayout(attrs, "center"),
+          children: readChildren(element),
+        };
+      case "main":
+        return {
+          ...base,
+          type,
+          direction: "column",
+          ...readLayout(attrs),
+          children: readChildren(element),
+        };
       case "box":
         return {
           ...base,
