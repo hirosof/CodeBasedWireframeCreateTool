@@ -7,6 +7,7 @@ import type { AttrSpec, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 /*
  * リファレンスと補完に出す説明文と記述例。
  * 使える値や書ける場所は spec.ts から作り、ここには書かない。
+ * 値は、そのとおりに書くものだけを `auto` のようなコードにし、自分で決めるものは言葉で書いて例を添える。
  * 文中の `<tabs>` のような要素名は、その要素の説明へのリンクになる。
  */
 
@@ -46,7 +47,7 @@ export interface ElementDoc extends Doc {
 
 export interface TopicDoc extends Doc {
   title: string;
-  /** 書き方と意味 */
+  /** 書き方と意味。書き方は、そのとおりに書く部分をコードで示す */
   rows: readonly (readonly [string, string])[];
 }
 
@@ -68,7 +69,7 @@ export const SHARED_ATTRS: Record<string, AttrDoc> = {
 
 const FIELD_WIDTH: AttrDoc = {
   summary: "幅",
-  omitted: "縦並びの中では横いっぱい。それ以外では200",
+  omitted: "縦並びの中では横いっぱい。それ以外では200px",
 };
 
 const BAR_ALIGN: AttrDoc = {
@@ -230,8 +231,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "区切り線",
     keywords: ["線", "罫線", "仕切り"],
     attrs: {
-      width: { summary: "幅。横並びの中では線の太さ", omitted: "縦並びの中では横いっぱい、横並びの中では太さ1" },
-      height: { summary: "高さ。縦並びの中では線の太さ", omitted: "縦並びの中では太さ1、横並びの中では並びの高さいっぱい" },
+      width: { summary: "幅。横並びの中では線の太さ", omitted: "縦並びの中では横いっぱい、横並びの中では太さ1px" },
+      height: { summary: "高さ。縦並びの中では線の太さ", omitted: "縦並びの中では太さ1px、横並びの中では並びの高さいっぱい" },
     },
     notes: ["縦並びの中では横線、横並びの中では縦線になります。"],
     examples: [
@@ -355,8 +356,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "画像の仮枠",
     keywords: ["画像", "写真", "イラスト", "アイコン", "図"],
     attrs: {
-      width: { summary: "幅", omitted: "縦並びの中では横いっぱい。それ以外では160" },
-      height: { summary: "高さ", omitted: "120。横並びの中では、並びが120より高ければその高さに揃える" },
+      width: { summary: "幅", omitted: "縦並びの中では横いっぱい。それ以外では160px" },
+      height: { summary: "高さ", omitted: "120px。横並びの中では、並びが120pxより高ければその高さに揃える" },
     },
     notes: ["×印の枠に説明文を重ねます。実際の画像は表示できません。"],
     examples: [{ xml: `<image width="200" height="120">商品写真</image>` }],
@@ -436,7 +437,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         omitted: "`title` を使う。それもなければ「ダイアログ1」のような番号",
       },
       title: { summary: "上部に付ける見出し", omitted: "見出しなし" },
-      width: { summary: "幅", omitted: "480。画面の幅が足りなければ画面に合わせる" },
+      width: { summary: "幅", omitted: "480px。画面の幅が足りなければ画面に合わせる" },
       height: { summary: "高さ", omitted: "内容に合わせる" },
     },
     notes: [
@@ -488,7 +489,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     notes: [
       "中の部品は縦に並びます。",
       "中身が高さを超えると、画面を下に伸ばして全体を表示します。プレビューには、本来の高さに破線を出します。",
-      "`height=\"auto\"` では余りの高さがないため、直下の `height=\"fill\"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100です。",
+      "`height=\"auto\"` では余りの高さがないため、直下の `height=\"fill\"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100pxです。",
     ],
     examples: [
       {
@@ -665,10 +666,10 @@ export const TOPIC_DOCS = {
     summary: "`width` と `height` の書き方",
     keywords: ["幅", "高さ", "大きさ", "比率", "割合"],
     rows: [
-      ["200", "固定の大きさ（px）"],
-      ["auto", "内容に合わせる。`<main>` 以外では、省略したときと同じ"],
-      ["fill", "残りをすべて使う。`1fr` と同じ"],
-      ["2fr", "残りを比率で分ける"],
+      ["数値（例: `200`）", "固定の大きさ（px）"],
+      ["`auto`", "内容に合わせる。`<main>` 以外では、省略したときと同じ"],
+      ["`fill`", "残りをすべて使う。`1fr` と同じ"],
+      ["比率（例: `2fr`）", "残りを比率で分ける。`1fr` と `2fr` なら1対2"],
     ],
     notes: [
       "縦並びの中の部品は、幅を省略すると横いっぱいに広がります。親の `align` が `stretch` 以外なら、内容に合わせた幅になります。",
@@ -691,9 +692,9 @@ export const TOPIC_DOCS = {
     summary: "`gap`・`padding`・`margin` の使い分け",
     keywords: ["間隔", "スペース", "パディング", "マージン"],
     rows: [
-      ["8", "上下左右すべて8"],
-      ["8 16", "上下8、左右16"],
-      ["8 16 24 16", "上8、右16、下24、左16"],
+      ["数値を1つ（例: `8`）", "上下左右すべて。例ではすべて8px"],
+      ["数値を2つ（例: `8 16`）", "上下、左右の順。例では上下8px、左右16px"],
+      ["数値を4つ（例: `8 16 24 16`）", "上、右、下、左の順。例では上8px、右16px、下24px、左16px"],
     ],
     notes: [
       "表の書き方は `padding` と `margin` のものです。順番は CSS と同じです。`gap` には数値を1つだけ書きます。",
@@ -715,11 +716,11 @@ export const TOPIC_DOCS = {
     summary: "要素の中と `text` 属性、記号の書き方",
     keywords: ["記号", "エスケープ", "改行", "空白", "コメント"],
     rows: [
-      ["<button>保存</button>", "要素の中に書く"],
-      ["<button text=\"保存\" />", "`text` 属性に書く。表示は同じ"],
-      ["&lt;", "「<」を表示する"],
-      ["&amp;", "「&」を表示する"],
-      ["<!-- メモ -->", "表示しないメモ（コメント）"],
+      ["`<button>保存</button>`", "要素の中に書く"],
+      ["`<button text=\"保存\" />`", "`text` 属性に書く。表示は同じ"],
+      ["`&lt;`", "「<」を表示する"],
+      ["`&amp;`", "「&」を表示する"],
+      ["`<!-- メモ -->`", "表示しないメモ（コメント）"],
     ],
     notes: [
       "両方に書いた場合は、要素の中の文字を使い、警告します。",
@@ -769,11 +770,11 @@ function describeValues(spec: AttrSpec): string {
     case "number":
       return "数値（px）";
     case "screenHeight":
-      return "`800` / `auto`";
+      return "数値（px） / `auto`";
     case "size":
-      return "`200` / `auto` / `fill` / `2fr`";
+      return "数値（px） / `auto` / `fill` / 比率（例: `2fr`）";
     case "edges":
-      return "`8` / `8 16` / `8 16 24 16`";
+      return "数値（px）を1つ、2つ、4つ（例: `8 16`）";
     case "enum":
       return spec.values.map((value) => `\`${value}\``).join(" / ");
   }

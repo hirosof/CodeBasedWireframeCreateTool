@@ -107,6 +107,26 @@ it("書ける場所と、中に書けるものを定義から作る", () => {
   expect(describeChildren("input")).toBe("なし");
 });
 
+describe("値の書き方", () => {
+  const valuesOf = (element: ElementName, attr: string) =>
+    listAttrs(element).find(({ name }) => name === attr)?.values;
+
+  it("自分で決める値は言葉で書き、そのとおりに書く値と区別する", () => {
+    expect(valuesOf("column", "width")).toBe("数値（px） / `auto` / `fill` / 比率（例: `2fr`）");
+    expect(valuesOf("column", "padding")).toBe("数値（px）を1つ、2つ、4つ（例: `8 16`）");
+    expect(valuesOf("column", "gap")).toBe("数値（px）");
+    expect(valuesOf("screen", "height")).toBe("数値（px） / `auto`");
+    expect(valuesOf("heading", "level")).toBe("`1` / `2` / `3`");
+  });
+
+  it.each(elements)("<%s> の、例ではない数値は、選べる値に限る", (name) => {
+    for (const { name: attr, values } of listAttrs(name)) {
+      if (ALL_ELEMENTS[name].attrs[attr].kind === "enum") continue;
+      expect(values.replace(/例: `[^`]*`/g, ""), attr).not.toMatch(/`[^`]*\d[^`]*`/);
+    }
+  });
+});
+
 describe("検索", () => {
   const names = (query: string) =>
     searchReference(query).map(({ entry }) => (entry.kind === "element" ? entry.name : entry.id));

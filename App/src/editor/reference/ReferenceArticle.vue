@@ -43,8 +43,8 @@ const content = computed(() => {
         <tr><th>書き方</th><th>意味</th></tr>
       </thead>
       <tbody>
-        <tr v-for="[code, meaning] in content.rows" :key="code">
-          <td class="code">{{ code }}</td>
+        <tr v-for="[syntax, meaning] in content.rows" :key="syntax">
+          <td><DocText :text="syntax" /></td>
           <td><DocText :text="meaning" @open="emit('open', $event)" /></td>
         </tr>
       </tbody>
