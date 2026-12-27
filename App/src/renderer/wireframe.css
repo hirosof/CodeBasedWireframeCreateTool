@@ -196,6 +196,21 @@
   font-weight: bold;
 }
 
+/* 右端の印の有無によらず、帯の中央に置く */
+.wf-box-title-center {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+
+.wf-box-title-center > :first-child {
+  grid-column: 2;
+  text-align: center;
+}
+
+.wf-box-title-center > :nth-child(2) {
+  justify-self: end;
+}
+
 .wf-box-title-closed {
   border-bottom: 0;
 }
@@ -521,4 +536,21 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.wf-table-cell-center {
+  justify-content: center;
+}
+
+.wf-table-cell-end {
+  justify-content: flex-end;
+}
+
+/* 折り返した文字も寄せる。中に置いた入力欄などの文字には影響させない */
+.wf-table-cell-center > .wf-cell > :is(.wf-text, .wf-link, .wf-heading) {
+  text-align: center;
+}
+
+.wf-table-cell-end > .wf-cell > :is(.wf-text, .wf-link, .wf-heading) {
+  text-align: right;
 }

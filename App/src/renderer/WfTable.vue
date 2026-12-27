@@ -18,7 +18,7 @@ const placement: Placement = { direction: "row", align: "center" };
             :key="c"
             :style="{ width: cell.width === undefined ? 'auto' : `${cell.width}px` }"
           >
-            <div class="wf-table-cell">
+            <div :class="['wf-table-cell', `wf-table-cell-${cell.textAlign}`]">
               <WfChildren :nodes="cell.children" :placement="placement" />
             </div>
           </component>

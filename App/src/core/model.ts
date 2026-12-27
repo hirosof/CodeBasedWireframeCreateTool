@@ -42,9 +42,15 @@ export interface ContainerNode extends NodeBase, Layout {
   children: WfNode[];
 }
 
+/** 文字を寄せる向き */
+export type TextAlign = "start" | "center" | "end";
+/** 見出しを置く位置 */
+export type TitleAlign = "start" | "center";
+
 export interface BoxNode extends NodeBase, Layout {
   type: "box";
   title?: string;
+  titleAlign: TitleAlign;
   /** 折りたためる box の開閉。折りたためない box では null */
   open: boolean | null;
   children: WfNode[];
@@ -70,6 +76,8 @@ export interface InputNode extends NodeBase {
   label: string;
   placeholder: string;
   value: string;
+  /** 欄の中の文字を寄せる向き。textarea では常に start */
+  textAlign: TextAlign;
 }
 
 export interface CheckNode extends NodeBase {
@@ -124,6 +132,7 @@ export interface Choices {
 export interface SelectNode extends NodeBase, Choices {
   type: "select";
   label: string;
+  textAlign: TextAlign;
 }
 
 export interface TabsNode extends NodeBase, Choices {
@@ -153,6 +162,8 @@ export interface MenuNode extends NodeBase, MenuContent {
 export interface TableCell {
   header: boolean;
   width?: number;
+  /** 一番上の行の th から引き継いだものを含む */
+  textAlign: TextAlign;
   children: WfNode[];
 }
 
@@ -187,6 +198,7 @@ export interface Dialog extends Layout {
   /** 書き出すファイル名に、名前の代わりに使う文字。省略時は空文字 */
   exportName: string;
   title: string;
+  titleAlign: TitleAlign;
   width: Size;
   height: Size;
   children: WfNode[];

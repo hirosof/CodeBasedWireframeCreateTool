@@ -18,7 +18,7 @@ const grows = computed(() => props.node.type === "textarea" || props.node.height
   <div class="wf-field">
     <div v-if="node.label" class="wf-label">{{ node.label }}</div>
     <div :class="['wf-control', `wf-control-${node.type}`, { 'wf-control-grow': grows }]">
-      <div :class="['wf-value', { 'wf-placeholder': !value }]">{{ value || placeholder }}</div>
+      <div :class="['wf-value', { 'wf-placeholder': !value }]" :style="{ textAlign: node.textAlign }">{{ value || placeholder }}</div>
       <div v-if="node.type === 'select'">▼</div>
     </div>
   </div>

@@ -260,6 +260,38 @@ describe("入力と表示の部品", () => {
     });
   });
 
+  it("一番上の行の th の textAlign を、下のセルに引き継ぐ", () => {
+    const aligns = (rows: string) => {
+      const node = first(`<table>${rows}</table>`);
+      return node.type === "table" ? node.rows.map((row) => row.map(({ textAlign }) => textAlign)) : [];
+    };
+    expect(
+      aligns('<tr><th/><th textAlign="end"/></tr><tr><td/><td/></tr><tr><td textAlign="center"/><td textAlign="start"/><td/></tr>'),
+    ).toEqual([["start", "end"], ["start", "end"], ["center", "start", "start"]]);
+    // td や、2行目以降の th は、そのセルだけに効く
+    expect(aligns('<tr><td textAlign="end"/></tr><tr><th textAlign="center"/></tr><tr><td/></tr>')).toEqual([
+      ["end"],
+      ["center"],
+      ["start"],
+    ]);
+  });
+
+  it("入力欄の文字と、見出しの位置を読む", () => {
+    expect(first('<input textAlign="end"/>')).toMatchObject({ textAlign: "end" });
+    expect(first("<input/>")).toMatchObject({ textAlign: "start" });
+    expect(first('<select textAlign="end"><item>1</item></select>')).toMatchObject({ textAlign: "end" });
+    expect(first('<box title="a" titleAlign="center"/>')).toMatchObject({ titleAlign: "center" });
+    const { screen, diagnostics } = parseScreen(
+      '<screen><dialog title="a" titleAlign="center"/><dialog titleAlign="center"/><box titleAlign="center"/><box title="a" titleAlign="end"/></screen>',
+    );
+    expect(screen!.dialogs[0].titleAlign).toBe("center");
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      "「titleAlign」は、「title」のある <dialog> でだけ使えます",
+      "「titleAlign」は、「title」のある <box> でだけ使えます",
+      expect.stringContaining("「titleAlign」に「end」は指定できません"),
+    ]);
+  });
+
   it("dialog を画面の部品と分けて読む", () => {
     const { screen, diagnostics } = parseScreen(
       '<screen><text>a</text><dialog title="確認" width="400" gap="8"><text>b</text></dialog></screen>',

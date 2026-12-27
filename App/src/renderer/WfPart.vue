@@ -19,7 +19,11 @@ const size = computed(() => sizeStyle(props.node, props.placement));
     <div v-if="node.type === 'box'" class="wf-box">
       <div
         v-if="node.title"
-        :class="['wf-box-title', { 'wf-box-title-closed': node.open === false }]"
+        :class="[
+          'wf-box-title',
+          `wf-box-title-${node.titleAlign}`,
+          { 'wf-box-title-closed': node.open === false },
+        ]"
       >
         <div>{{ node.title }}</div>
         <div v-if="node.open !== null">{{ node.open ? "▾" : "▸" }}</div>

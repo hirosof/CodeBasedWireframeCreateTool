@@ -43,7 +43,9 @@ const insets = computed(() => frameInsets(props.screen));
         :style="screen.height === null ? {} : { alignSelf: 'start', minHeight: `${screen.height}px` }"
       >
         <div class="wf-dialog" :style="dialogStyle(dialog)">
-          <div v-if="dialog.title" class="wf-box-title">{{ dialog.title }}</div>
+          <div v-if="dialog.title" :class="['wf-box-title', `wf-box-title-${dialog.titleAlign}`]">
+            <div>{{ dialog.title }}</div>
+          </div>
           <div class="wf-box-body" :style="layoutStyle(dialog)">
             <WfChildren
               :nodes="dialog.children"

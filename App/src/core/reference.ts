@@ -226,6 +226,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     keywords: ["枠", "カード", "パネル", "グループ", "折りたたみ", "開閉", "アコーディオン"],
     attrs: {
       title: { summary: "枠の上部に付ける見出し", omitted: "見出しなし" },
+      titleAlign: { summary: "`title` の位置。`title` があるときだけ使える", omitted: "`start`（左）" },
       open: {
         summary: "折りたためる形で描き、開いているかを決める。`title` があるときだけ使える",
         omitted: "折りたためない普通の枠",
@@ -324,12 +325,45 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   input: {
     summary: "1行の入力欄",
-    keywords: ["入力", "テキストボックス", "フォーム"],
-    attrs: { width: FIELD_WIDTH },
+    keywords: ["入力", "テキストボックス", "フォーム", "パスワード", "日付", "数値", "金額", "検索", "必須", "エラー"],
+    attrs: {
+      textAlign: {
+        summary: "欄の中の文字を寄せる向き。`value` と `placeholder` に効く",
+        omitted: "`start`（左）",
+      },
+      width: FIELD_WIDTH,
+    },
+    notes: [
+      "種類を選ぶ属性はありません。パスワードや日付などは、`value` に見せたい文字を書きます。",
+      "数値は、`textAlign=\"end\"` で右に寄せられます。単位は、横に `<text>` を並べて書きます。",
+    ],
     examples: [
       {
-        xml: `<input label="氏名" placeholder="例：山田太郎" />
-<input label="メールアドレス" value="yamada@example.com" />`,
+        xml: `<column gap="12">
+    <input label="入力前" placeholder="例：山田太郎" />
+    <input label="入力済み" value="山田太郎" />
+    <input label="パスワード" value="●●●●●●●●" />
+    <input label="日付" value="2026/04/01" />
+    <input label="電話番号（必須）" />
+</column>`,
+      },
+      {
+        xml: `<row gap="8" align="end">
+    <input label="金額" value="12,000" textAlign="end" width="120" />
+    <text margin="0 0 6 0">円</text>
+</row>`,
+      },
+      {
+        xml: `<column gap="16">
+    <row gap="8">
+        <input placeholder="名前で検索" width="fill" />
+        <button>検索</button>
+    </row>
+    <column gap="4">
+        <input label="メールアドレス" value="yamada@" />
+        <text>※ 正しい形式で入力してください</text>
+    </column>
+</column>`,
       },
     ],
   },
@@ -347,6 +381,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     keywords: ["選択", "プルダウン", "ドロップダウン", "セレクトボックス", "フォーム"],
     attrs: {
       selected: { summary: "選択中にする項目の名前", omitted: "最初の項目を選択中にする" },
+      textAlign: { summary: "欄の中の文字を寄せる向き。「▼」は右端のまま", omitted: "`start`（左）" },
       width: FIELD_WIDTH,
     },
     notes: ["項目は `<item>` で書きます。選択中の項目だけを表示し、候補の一覧は開きません。"],
@@ -356,6 +391,15 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     <item>管理者</item>
     <item>一般</item>
 </select>`,
+      },
+      {
+        xml: `<row gap="8">
+    <input label="単価" value="1,200" textAlign="end" width="120" />
+    <select label="数量" selected="10" textAlign="end" width="120">
+        <item>1</item>
+        <item>10</item>
+    </select>
+</row>`,
       },
     ],
   },
@@ -509,7 +553,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   table: {
     summary: "表",
     keywords: ["テーブル", "一覧", "グリッド"],
-    notes: ["行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。"],
+    notes: ["行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。", "数値の列は、一番上の行の `<th>` に `textAlign=\"end\"` を書くと、列全体を右に寄せられます。"],
     examples: [
       {
         xml: `<table>
@@ -590,6 +634,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
       exportName: { summary: "画像のファイル名に、`name` の代わりに使う名前", omitted: "プレビューで選ぶときの名前を使う" },
       title: { summary: "上部に付ける見出し", omitted: "見出しなし" },
+      titleAlign: { summary: "`title` の位置。`title` があるときだけ使える", omitted: "`start`（左）" },
       position: {
         summary: "置く場所。`left`・`right`・`top`・`bottom` は、画面の端に付ける",
         omitted: "`center`（中央）",
@@ -736,7 +781,13 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   th: {
     summary: "表の見出しのセル",
     keywords: ["表", "テーブル", "セル", "列幅"],
-    attrs: { width: { summary: "列の幅", omitted: "内容から自動で決まる" } },
+    attrs: {
+      width: { summary: "列の幅", omitted: "内容から自動で決まる" },
+      textAlign: {
+        summary: "中身を寄せる向き。一番上の行に書くと、その列の下のセルにも効く",
+        omitted: "`start`（左）",
+      },
+    },
     notes: ["文字も部品も置けます。複数あれば横に並びます。"],
     examples: [
       {
@@ -745,12 +796,25 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     <tr><td>1</td><td>山田</td></tr>
 </table>`,
       },
+      {
+        xml: `<table>
+    <tr><th>品名</th><th width="100" textAlign="end">金額</th></tr>
+    <tr><td>りんご</td><td>120</td></tr>
+    <tr><td>みかん</td><td>1,200</td></tr>
+</table>`,
+      },
     ],
   },
   td: {
     summary: "表のセル",
     keywords: ["表", "テーブル", "セル", "列幅"],
-    attrs: { width: { summary: "列の幅", omitted: "内容から自動で決まる" } },
+    attrs: {
+      width: { summary: "列の幅", omitted: "内容から自動で決まる" },
+      textAlign: {
+        summary: "中身を寄せる向き",
+        omitted: "一番上の行の `<th>` と同じ。そこにもなければ `start`（左）",
+      },
+    },
     notes: ["文字も部品も置けます。複数あれば横に並びます。"],
     examples: [
       {

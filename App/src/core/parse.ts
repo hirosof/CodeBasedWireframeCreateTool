@@ -16,6 +16,8 @@ import type {
   Size,
   Span,
   TableCell,
+  TextAlign,
+  TitleAlign,
   WfNode,
 } from "./model";
 import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
@@ -441,7 +443,20 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     return items.indexOf(matches[0]);
   }
 
-  function readCell(element: XmlElement): TableCell {
+  /** 一番上の行の th に書いた textAlign は、その列の下のセルにも使う */
+  function readRows(table: XmlElement): TableCell[][] {
+    const inherited: (TextAlign | undefined)[] = [];
+    return pickChildren(table, ["tr"]).map((row, r) => {
+      readAttrs(row, STRUCTURE_SPECS.tr);
+      return pickChildren(row, ["th", "td"]).map((element, c) => {
+        const { textAlign, ...cell } = readCell(element);
+        if (r === 0 && cell.header) inherited[c] = textAlign;
+        return { ...cell, textAlign: textAlign ?? inherited[c] ?? "start" };
+      });
+    });
+  }
+
+  function readCell(element: XmlElement): Omit<TableCell, "textAlign"> & { textAlign?: TextAlign } {
     const header = element.name === "th";
     const attrs = readAttrs(element, STRUCTURE_SPECS[header ? "th" : "td"]);
     const width = attrs.get("width");
@@ -474,7 +489,21 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
       else warn(child.nameSpan, describeMisplaced(child.name));
     }
     flush();
-    return { header, width: width === undefined ? undefined : Number(width), children };
+    return {
+      header,
+      width: width === undefined ? undefined : Number(width),
+      textAlign: attrs.get("textAlign") as TextAlign | undefined,
+      children,
+    };
+  }
+
+  const readTextAlign = (attrs: Attrs) => (attrs.get("textAlign") ?? "start") as TextAlign;
+
+  function readTitleAlign(element: XmlElement, attrs: Attrs): TitleAlign {
+    if (attrs.has("titleAlign") && !attrs.get("title")) {
+      warn(attrSpan(element, "titleAlign"), `「titleAlign」は、「title」のある <${element.name}> でだけ使えます`);
+    }
+    return (attrs.get("titleAlign") ?? "start") as TitleAlign;
   }
 
   function warnContent(element: XmlElement) {
@@ -554,6 +583,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           ...(foldable && open === "false" ? { height: AUTO } : {}),
           type,
           title,
+          titleAlign: readTitleAlign(element, attrs),
           open: foldable ? open === "true" : null,
           ...readLayout(attrs),
           children: readChildren(element),
@@ -583,6 +613,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           label,
           placeholder: attrs.get("placeholder") ?? "",
           value: attrs.get("value") ?? "",
+          textAlign: readTextAlign(attrs),
         };
       case "checkbox":
       case "radio":
@@ -613,7 +644,13 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
       case "list":
         return { ...base, type, ...readList(element, attrs) };
       case "select":
-        return { ...base, type, label, ...readChoices(element, attrs) };
+        return {
+          ...base,
+          type,
+          label,
+          textAlign: readTextAlign(attrs),
+          ...readChoices(element, attrs),
+        };
       case "tabs":
         return { ...base, type, ...readChoices(element, attrs) };
       case "menu":
@@ -622,10 +659,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
         return {
           ...base,
           type,
-          rows: pickChildren(element, ["tr"]).map((row) => {
-            readAttrs(row, STRUCTURE_SPECS.tr);
-            return pickChildren(row, ["th", "td"]).map(readCell);
-          }),
+          rows: readRows(element),
         };
     }
   }
@@ -679,6 +713,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
       name: normalize(attrs.get("name") ?? ""),
       exportName: normalize(attrs.get("exportName") ?? ""),
       title: attrs.get("title") ?? "",
+      titleAlign: readTitleAlign(element, attrs),
       ...readSize(attrs),
       ...readLayout(attrs),
       children,

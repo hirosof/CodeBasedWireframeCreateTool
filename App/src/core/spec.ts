@@ -45,6 +45,8 @@ const COMMON = {
 
 const DIRECTION = { kind: "enum", values: ["column", "row"] } satisfies AttrSpec;
 const VARIANT = { kind: "enum", values: ["primary"] } satisfies AttrSpec;
+const TEXT_ALIGN = { kind: "enum", values: ["start", "center", "end"] } satisfies AttrSpec;
+const TITLE_ALIGN = { kind: "enum", values: ["start", "center"] } satisfies AttrSpec;
 const BOOLEAN = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
 
 /** 部品ごとの属性。共通の属性は PART_SPECS で足す */
@@ -55,15 +57,15 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   footer: LAYOUT,
   main: LAYOUT,
   sidebar: LAYOUT,
-  box: { title: STRING, open: BOOLEAN, ...LAYOUT },
+  box: { title: STRING, titleAlign: TITLE_ALIGN, open: BOOLEAN, ...LAYOUT },
   spacer: {},
   divider: {},
   heading: { level: { kind: "enum", values: ["1", "2", "3"] }, text: STRING },
   text: { text: STRING },
   link: { text: STRING },
-  input: { label: STRING, placeholder: STRING, value: STRING },
+  input: { label: STRING, placeholder: STRING, value: STRING, textAlign: TEXT_ALIGN },
   textarea: { label: STRING, placeholder: STRING, value: STRING },
-  select: { label: STRING, selected: STRING },
+  select: { label: STRING, selected: STRING, textAlign: TEXT_ALIGN },
   checkbox: { checked: BOOLEAN, text: STRING },
   radio: { checked: BOOLEAN, text: STRING },
   switch: { checked: BOOLEAN, text: STRING },
@@ -107,7 +109,7 @@ export const DEVICES = {
   desktop: { width: 1280, height: 800 },
 } as const;
 
-const CELL: ElementSpec = { attrs: { width: NUMBER }, children: PART_NAMES };
+const CELL: ElementSpec = { attrs: { width: NUMBER, textAlign: TEXT_ALIGN }, children: PART_NAMES };
 
 /** 部品以外の要素 */
 export const STRUCTURE_SPECS = {
@@ -131,6 +133,7 @@ export const STRUCTURE_SPECS = {
       name: STRING,
       exportName: STRING,
       title: STRING,
+      titleAlign: TITLE_ALIGN,
       position: { kind: "enum", values: ["center", "left", "right", "top", "bottom"] },
       ...SIZE,
       ...LAYOUT,
