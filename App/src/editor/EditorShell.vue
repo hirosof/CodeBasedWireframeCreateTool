@@ -153,6 +153,7 @@ async function saveExport() {
 async function openProblem(id: number | null, span: Span) {
   if (project.value) selected.value = id;
   if (narrow.value) showPane("code");
+  codeHidden.value = false;
   // コード欄が切り替わるのを待つ
   await nextTick();
   editor.value?.reveal(span);
@@ -341,6 +342,21 @@ watch(
   },
 );
 
+/** 広いときに、コードを隠しているか。次に開いたときに戸惑わないよう、保存しない */
+const codeHidden = ref(false);
+/** コードとプレビューを、横に並べず1つだけ表示するか */
+const single = computed(() => narrow.value || codeHidden.value);
+const codeConcealed = computed(() => (narrow.value ? !codeShown.value : codeHidden.value));
+const hideButton = useTemplateRef("hideButton");
+const showButton = useTemplateRef("showButton");
+async function setCodeHidden(hidden: boolean) {
+  codeHidden.value = hidden;
+  await nextTick();
+  // 押したボタンが消えるため、代わりに出たボタンに移す
+  const button = (hidden ? showButton : hideButton).value?.$el as HTMLElement | undefined;
+  button?.focus();
+}
+
 // 非表示の間はスクロール位置が失われるため、控えておいて戻す
 const previewBody = useTemplateRef("previewBody");
 let previewScroll = { left: 0, top: 0 };
@@ -511,13 +527,25 @@ watch(
       />
       <main
         ref="panes"
-        :class="['panes', { narrow }]"
+        :class="['panes', { narrow, single }]"
         :inert="narrow && listOpen && !unsplit"
-        :style="narrow ? {} : { gridTemplateColumns: `${splitRatio}fr 1px ${1 - splitRatio}fr` }"
+        :style="single ? {} : { gridTemplateColumns: `${splitRatio}fr 1px ${1 - splitRatio}fr` }"
       >
-        <section :class="['pane', { concealed: narrow && !codeShown }]" aria-label="コード">
+        <section :class="['pane', { concealed: codeConcealed }]" aria-label="コード">
           <header class="pane-header code-header">
-            <span v-if="!narrow">コード</span>
+            <div v-if="!narrow" class="code-title">
+              <UButton
+                ref="hideButton"
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-chevrons-left"
+                aria-label="コードを隠す"
+                title="コードを隠す"
+                @click="setCodeHidden(true)"
+              />
+              <span>コード</span>
+            </div>
             <CodeTools
               class="ml-auto"
               :can-undo="editor?.canUndo ?? false"
@@ -554,12 +582,24 @@ watch(
             />
           </div>
         </section>
-        <PaneSplitter v-if="!narrow" v-model="splitRatio" :width="splitWidth" />
+        <PaneSplitter v-if="!single" v-model="splitRatio" :width="splitWidth" />
         <section
           :class="['pane', { concealed: narrow && codeShown }]"
           :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'"
         >
           <header v-if="!narrow || !referenceVisible" class="pane-header pane-tabs">
+            <UButton
+              v-if="!narrow && codeHidden"
+              ref="showButton"
+              class="show-code"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-chevrons-right"
+              aria-label="コードを表示"
+              title="コードを表示"
+              @click="setCodeHidden(false)"
+            />
             <button
               v-if="!narrow"
               type="button"
@@ -730,12 +770,12 @@ watch(
   background: var(--ui-bg);
 }
 
-.panes.narrow {
+.panes.single {
   grid-template-columns: minmax(0, 1fr);
 }
 
 /* スクロール位置や大きさの測定を保つため、消さずに同じ場所へ重ねる */
-.panes.narrow > .pane {
+.panes.single > .pane {
   grid-area: 1 / 1;
 }
 
@@ -765,6 +805,17 @@ watch(
   justify-content: space-between;
   height: var(--pane-header-height);
   padding-block: 0;
+}
+
+.code-title {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: -6px;
+}
+
+.show-code {
+  margin: 0 4px 0 -6px;
 }
 
 .pane-tabs {
