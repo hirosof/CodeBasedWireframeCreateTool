@@ -8,7 +8,7 @@ export interface Sample {
 export const SAMPLES: readonly Sample[] = [
   {
     title: "一覧画面",
-    description: "ヘッダー、メニュー、表のある基本の画面",
+    description: "ヘッダー、サイドバー、表のある基本の画面",
     code: `<screen version="1" name="ユーザー一覧" width="560" height="440">
     <header padding="12" justify="between" align="center">
         <heading>ユーザー一覧</heading>
@@ -16,20 +16,20 @@ export const SAMPLES: readonly Sample[] = [
     </header>
     <divider />
     <row height="fill">
-        <column width="140" padding="12">
+        <sidebar width="140" padding="12">
             <menu selected="ユーザー">
                 <item>ホーム</item>
                 <item>ユーザー</item>
                 <item>設定</item>
             </menu>
-        </column>
+        </sidebar>
         <divider />
         <main padding="16" gap="16">
             <input label="検索" placeholder="名前で検索" width="fill" />
             <table>
-                <tr><th>名前</th><th>所属</th></tr>
-                <tr><td>山田</td><td>開発部</td></tr>
-                <tr><td>佐藤</td><td>営業部</td></tr>
+                <tr><th>名前</th><th>所属</th><th>状態</th></tr>
+                <tr><td>山田</td><td>開発部</td><td><badge variant="primary">有効</badge></td></tr>
+                <tr><td>佐藤</td><td>営業部</td><td><badge>招待中</badge></td></tr>
             </table>
         </main>
     </row>
@@ -74,6 +74,7 @@ export const SAMPLES: readonly Sample[] = [
     <header padding="16" justify="between" align="center">
         <heading>ユーザーの詳細</heading>
         <row gap="8">
+            <button>履歴</button>
             <button>編集</button>
             <button>削除</button>
         </row>
@@ -111,6 +112,58 @@ export const SAMPLES: readonly Sample[] = [
             <button variant="primary">削除する</button>
         </row>
     </dialog>
+    <!-- position を書くと、画面の端に付きます -->
+    <dialog name="履歴" title="変更の履歴" position="right" width="240" padding="16" gap="16">
+        <list>
+            <item>所属を変更（4月1日）</item>
+            <item>登録（3月15日）</item>
+        </list>
+        <spacer />
+        <button>閉じる</button>
+    </dialog>
+</screen>
+`,
+  },
+  {
+    title: "設定画面",
+    description: "ウィンドウの枠と、開閉するメニューや項目のある画面",
+    code: `<screen version="1" name="設定" width="640" height="480" frame="window">
+    <row height="fill">
+        <sidebar width="180" padding="12">
+            <!-- 項目の中に menu を書くと入れ子になり、open="false" で閉じた形になります -->
+            <menu>
+                <item>全般</item>
+                <item>通知
+                    <menu selected="音">
+                        <item>音</item>
+                        <item>メール</item>
+                    </menu>
+                </item>
+                <item open="false">アカウント
+                    <menu>
+                        <item>プロフィール</item>
+                        <item>パスワード</item>
+                    </menu>
+                </item>
+            </menu>
+        </sidebar>
+        <divider />
+        <main padding="16" gap="16">
+            <heading level="2">音</heading>
+            <switch checked="true">通知音を鳴らす</switch>
+            <slider label="音量" value="70" />
+            <box title="時間帯" open="true" padding="16" gap="16">
+                <switch>夜間は鳴らさない</switch>
+                <row gap="16">
+                    <input label="開始" value="22:00" width="fill" />
+                    <input label="終了" value="7:00" width="fill" />
+                </row>
+            </box>
+            <box title="詳細設定" open="false" padding="16">
+                <checkbox>画面を開いている間も鳴らす</checkbox>
+            </box>
+        </main>
+    </row>
 </screen>
 `,
   },
