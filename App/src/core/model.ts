@@ -192,10 +192,20 @@ export interface Dialog extends Layout {
   dialogs: Dialog[];
 }
 
+/** 画面の外側に付ける枠 */
+export interface ScreenFrame {
+  type: "window" | "browser";
+  title: string;
+  /** browser のアドレス欄に出す文字 */
+  url: string;
+}
+
 export interface Screen extends Layout {
   span: Span;
   name: string;
-  /** `device` を解決した後の値（px） */
+  /** 枠を付けないときは null */
+  frame: ScreenFrame | null;
+  /** `device` を解決した後の値（px）。大きさは枠を含まない */
   width: number;
   /** null は `auto`（中身に合わせる） */
   height: number | null;

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { Dialog, Screen } from "../core/model";
-import { dialogStyle, layoutStyle } from "./style";
+import { dialogStyle, frameInsets, layoutStyle } from "./style";
 import WfChildren from "./WfChildren.vue";
+import WfFrame from "./WfFrame.vue";
 
-defineProps<{
+const props = defineProps<{
   screen: Screen;
   /** 重ねて表示する dialog。後のものほど手前 */
   dialogs: Dialog[];
@@ -12,10 +14,21 @@ defineProps<{
 
 /** 高さが auto のとき、中身が空でも見えるようにする */
 const MIN_AUTO_HEIGHT = 100;
+
+const insets = computed(() => frameInsets(props.screen));
 </script>
 
 <template>
-  <div :class="['wf-screen', { 'wf-dark': dark }]" :style="{ width: `${screen.width}px` }">
+  <div
+    :class="['wf-screen', { 'wf-dark': dark, 'wf-framed': screen.frame }]"
+    :style="{ width: `${screen.width + insets.side * 2}px` }"
+  >
+    <!-- 上の枠線の分を除く -->
+    <WfFrame
+      v-if="screen.frame"
+      :frame="screen.frame"
+      :style="{ height: `${insets.top - insets.side}px` }"
+    />
     <!-- 中身が高さを超えたら下に伸ばすため、高さは最小値として指定する -->
     <div class="wf-screen-body" :style="[{ minHeight: `${screen.height ?? MIN_AUTO_HEIGHT}px` }, layoutStyle(screen)]">
       <WfChildren

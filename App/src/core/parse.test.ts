@@ -271,6 +271,15 @@ describe("入力と表示の部品", () => {
     ]);
   });
 
+  it("画面の枠を読む。題名は、省略すると name を使う", () => {
+    const read = (attrs: string) => parseScreen(`<screen name="一覧" width="300" height="200" ${attrs}/>`).screen!;
+    expect(read("").frame).toBeNull();
+    expect(read('frame="window"').frame).toEqual({ type: "window", title: "一覧", url: "" });
+    expect(read('frame="browser" title="題名" url="https://example.com"')).toMatchObject({
+      frame: { type: "browser", title: "題名", url: "https://example.com" }, width: 300, height: 200,
+    });
+  });
+
   it("dialog の場所を読み、端では使えない大きさを無視する", () => {
     const dialog = (attrs: string) => parseScreen(`<screen><dialog ${attrs}/></screen>`).screen!.dialogs[0];
     const px = (value: number) => ({ kind: "px", value });
@@ -344,6 +353,10 @@ describe("警告", () => {
     ['<screen><dialog position="right" height="80"/></screen>', 'height="80"', "高さいっぱい"],
     ['<screen><dialog position="top" width="80"/></screen>', 'width="80"', "幅いっぱい"],
     ['<screen><dialog position="middle"/></screen>', 'position="middle"', "center、left、right、top、bottom"],
+    ['<screen title="a"/>', 'title="a"', "「frame」を指定した"],
+    ['<screen url="a"/>', 'url="a"', "「browser」の"],
+    ['<screen frame="window" url="a"/>', 'url="a"', "「browser」の"],
+    ['<screen frame="chrome" title="a" url="b"/>', 'frame="chrome"', "window、browser"],
     ['<screen><list marker="abc"/></screen>', 'marker="abc"', "bullet、number"],
     ['<screen><text margin="-8">a</text></screen>', 'margin="-8"', "0以上の数値"],
     ['<screen><text margin="auto">a</text></screen>', 'margin="auto"', "0以上の数値"],

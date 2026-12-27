@@ -642,7 +642,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   screen: {
     summary: "1つの画面。最上位に書く",
-    keywords: ["画面", "ページ", "スクリーン", "サイズ", "スマートフォン"],
+    keywords: ["画面", "ページ", "スクリーン", "サイズ", "スマートフォン", "ウィンドウ", "ブラウザ", "枠", "タイトルバー", "クライアント領域"],
     attrs: {
       version: { summary: "ファイル形式の版", omitted: "`1`" },
       name: { summary: "画面の名前。初回保存のファイル名にも使う", omitted: "名前なし" },
@@ -650,12 +650,22 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         summary: "定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800",
         omitted: "`desktop`",
       },
-      width: { summary: "画面の幅。`device` より優先", omitted: "`device` の幅" },
-      height: { summary: "画面の高さ。`device` より優先。`auto` は中身に合わせる", omitted: "`device` の高さ" },
+      width: { summary: "画面の幅。`device` より優先。枠は含まない", omitted: "`device` の幅" },
+      height: {
+        summary: "画面の高さ。`device` より優先。`auto` は中身に合わせる。枠は含まない",
+        omitted: "`device` の高さ",
+      },
+      frame: {
+        summary: "画面の外側に付ける枠。`window` はウィンドウ、`browser` はブラウザ",
+        omitted: "枠なし",
+      },
+      title: { summary: "枠の題名か、タブに出す文字。`frame` があるときだけ使える", omitted: "`name` を使う" },
+      url: { summary: "アドレス欄に出す文字。`frame=\"browser\"` でだけ使える", omitted: "空" },
     },
     notes: [
       "中の部品は縦に並びます。",
       "中身が高さを超えると、画面を下に伸ばして全体を表示します。プレビューには、本来の高さに破線を出します。",
+      "大きさは、枠の内側（クライアント領域）のものです。`frame` の枠はその外側に付くため、付け外ししても中の配置は変わりません。画像には枠も含まれ、その分だけ大きくなります。",
       "`height=\"auto\"` では余りの高さがないため、直下の `height=\"fill\"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100pxです。",
     ],
     examples: [
@@ -669,6 +679,16 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       {
         xml: `<screen version="1" name="お知らせ" width="320" height="auto" padding="16">
     <text>高さは中身に合わせる</text>
+</screen>`,
+      },
+      {
+        xml: `<screen version="1" name="設定" width="320" height="100" padding="16" frame="window">
+    <switch checked="true">自動で更新する</switch>
+</screen>`,
+      },
+      {
+        xml: `<screen version="1" name="ユーザー一覧" width="320" height="100" padding="16" frame="browser" url="https://example.com/users">
+    <heading level="2">ユーザー一覧</heading>
 </screen>`,
       },
     ],

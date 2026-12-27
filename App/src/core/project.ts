@@ -241,7 +241,7 @@ export function createProjectParser() {
         } else {
           const { content, diagnostics } = parseComponent(code, findFrom(name));
           const screen = root &&
-            content && { ...content, span: root.span, name, width: componentWidth(name), height: null };
+            content && { ...content, span: root.span, name, frame: null, width: componentWidth(name), height: null };
           result = { screen: screen ?? null, diagnostics };
         }
 

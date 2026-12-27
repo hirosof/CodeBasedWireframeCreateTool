@@ -52,10 +52,87 @@
   box-sizing: border-box;
 }
 
-/* 画面本体と dialog を同じ場所に重ねる */
+/* 画面本体と dialog を同じ場所に重ねる。1行目は画面の枠が使う */
 .wf-screen-body,
 .wf-overlay {
+  grid-area: 2 / 1;
+}
+
+/* 幅は frameInsets とそろえる */
+.wf-framed {
+  border: 1px solid var(--wf-line);
+}
+
+.wf-frame {
   grid-area: 1 / 1;
+  overflow: hidden;
+  border-bottom: 1px solid var(--wf-line);
+  background: var(--wf-surface);
+  font-size: 13px;
+}
+
+.wf-frame-bar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 0 12px;
+}
+
+.wf-frame-text {
+  flex: 1 1 0;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-frame-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--wf-control-line);
+  stroke-width: 1.2;
+}
+
+.wf-frame-tabs {
+  display: flex;
+  align-items: flex-end;
+  height: 34px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--wf-line);
+}
+
+/* 下の線を消して、下の段とつなげる */
+.wf-frame-tab {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 220px;
+  max-width: 100%;
+  height: 28px;
+  margin-bottom: -1px;
+  padding: 0 10px;
+  border: 1px solid var(--wf-line);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--wf-bg);
+}
+
+.wf-frame-tools {
+  height: 44px;
+  background: var(--wf-bg);
+}
+
+.wf-frame-address {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--wf-line);
+  border-radius: 14px;
 }
 
 .wf-screen-body {

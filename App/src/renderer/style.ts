@@ -1,5 +1,5 @@
 import type { CSSProperties } from "vue";
-import type { Align, Dialog, Edges, Layout, Size, WfNode } from "../core/model";
+import type { Align, Dialog, Edges, Layout, Screen, Size, WfNode } from "../core/model";
 
 /** 部品が置かれている親の並べ方 */
 export interface Placement {
@@ -107,6 +107,12 @@ export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSPro
 function dialogSize(size: Size, auto: string): string {
   if (size.kind === "px") return `${size.value}px`;
   return size.kind === "fr" ? "100%" : auto;
+}
+
+/** 画面の枠が、上とそれ以外の辺に足す大きさ（px）。枠線を含む */
+export function frameInsets({ frame }: Screen): { top: number; side: number } {
+  if (!frame) return { top: 0, side: 0 };
+  return { top: frame.type === "window" ? 32 : 80, side: 1 };
 }
 
 /** 重ねる dialog の場所とサイズ */

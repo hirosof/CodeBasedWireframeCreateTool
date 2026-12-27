@@ -11,6 +11,7 @@ import type {
   MenuContent,
   ParseResult,
   Screen,
+  ScreenFrame,
   Size,
   Span,
   TableCell,
@@ -118,14 +119,38 @@ export function parseScreen(source: string, find: FindComponent = () => "unknown
   if (!root) return { screen: null, diagnostics };
   const device = DEVICES[(attrs.get("device") ?? "desktop") as keyof typeof DEVICES];
   const height = attrs.get("height") ?? device.height;
+  const name = attrs.get("name") ?? "";
   const screen: Screen = {
     span: root.span,
-    name: attrs.get("name") ?? "",
+    name,
+    frame: readFrame(root, attrs, name, diagnostics),
     width: Number(attrs.get("width") ?? device.width),
     height: height === "auto" ? null : Number(height),
     ...content,
   };
   return { screen, diagnostics };
+}
+
+/** 画面の枠を読む。効果のない title と url は警告する */
+function readFrame(
+  root: XmlElement,
+  attrs: Attrs,
+  name: string,
+  diagnostics: Diagnostic[],
+): ScreenFrame | null {
+  const type = attrs.get("frame") as ScreenFrame["type"] | undefined;
+  const warn = (attr: string, message: string) => {
+    const span = root.attrs.find((item) => item.name === attr)!.span;
+    diagnostics.push({ from: span.from, to: span.to, severity: "warning", message });
+  };
+  // frame の値が誤っていれば、その警告だけを出す
+  if (type || !root.attrs.some((attr) => attr.name === "frame")) {
+    if (attrs.has("title") && !type) warn("title", "「title」は、「frame」を指定した <screen> でだけ使えます");
+    if (attrs.has("url") && type !== "browser") {
+      warn("url", "「url」は、「frame」が「browser」の <screen> でだけ使えます");
+    }
+  }
+  return type ? { type, title: attrs.get("title") ?? name, url: attrs.get("url") ?? "" } : null;
 }
 
 /** 共通部品の XML を、呼び出した場所に入れる内容に変換する */

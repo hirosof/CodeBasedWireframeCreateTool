@@ -17,6 +17,7 @@ import { guardClose, setWindowTheme } from "../platform";
 import { saveDraft, saveSnapshot } from "../platform/draftStore";
 import { flushSettings, settingsStorage } from "../platform/settingsStore";
 import type { FilePlatform } from "../platform/types";
+import { frameInsets } from "../renderer/style";
 import { toPng } from "../renderer/toPng";
 import WireframePreview from "../renderer/WireframePreview.vue";
 import AppToolbar from "./AppToolbar.vue";
@@ -358,10 +359,15 @@ watch(selected, () => {
 
 const previewScreen = useTemplateRef("previewScreen");
 const { height: actualHeight } = useElementSize(previewScreen);
+// 大きさは、画面の枠の内側で数える
+const insets = computed(() => (screen.value ? frameInsets(screen.value) : { top: 0, side: 0 }));
 // 非表示の間は測れず 0 になる
 const screenSize = computed(() =>
   screen.value && actualHeight.value > 0
-    ? describeScreenSize(screen.value, actualHeight.value)
+    ? describeScreenSize(
+        screen.value,
+        actualHeight.value - insets.value.top - insets.value.side,
+      )
     : null,
 );
 
@@ -369,7 +375,7 @@ const screenSize = computed(() =>
 const { width: previewWidth } = useElementSize(previewBody);
 const fitScale = computed(() =>
   narrow.value && screen.value && previewWidth.value > 0
-    ? Math.min(previewWidth.value / screen.value.width, 1)
+    ? Math.min(previewWidth.value / (screen.value.width + insets.value.side * 2), 1)
     : 1,
 );
 const actualSize = ref(false);
@@ -626,7 +632,7 @@ watch(
                 <div
                   v-if="screenSize?.extended"
                   class="fold"
-                  :style="{ top: `${screen.height}px` }"
+                  :style="{ top: `${screen.height! + insets.top}px` }"
                   aria-hidden="true"
                 >
                   <span class="fold-label">{{ screen.height }}</span>
