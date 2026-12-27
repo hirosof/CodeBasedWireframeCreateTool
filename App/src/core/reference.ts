@@ -191,17 +191,64 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
     ],
   },
+  sidebar: {
+    summary: "左右に置くメニューなどの領域。縦並び",
+    keywords: ["サイドバー", "サイドメニュー", "左", "右", "ナビゲーション", "配置", "レイアウト"],
+    attrs: { width: { summary: "幅", omitted: "200px" } },
+    notes: [
+      "幅を省略すると200pxになるほかは、`<column>` と同じです。",
+      "`<row>` の中で `<main>` と並べます。右に置くには、`<main>` の後に書きます。",
+      "枠や区切り線は付きません。線を引くには `<divider>` を置きます。",
+    ],
+    examples: [
+      {
+        width: 560,
+        height: 240,
+        xml: `<row height="fill">
+    <sidebar padding="8">
+        <menu selected="ユーザー">
+            <item>ホーム</item>
+            <item>ユーザー</item>
+        </menu>
+    </sidebar>
+    <divider />
+    <main padding="16">
+        <heading level="2">ユーザー一覧</heading>
+    </main>
+</row>`,
+      },
+    ],
+  },
   box: {
     summary: "枠付きの領域",
-    keywords: ["枠", "カード", "パネル", "グループ"],
-    attrs: { title: { summary: "枠の上部に付ける見出し", omitted: "見出しなし" } },
-    notes: ["中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。"],
+    keywords: ["枠", "カード", "パネル", "グループ", "折りたたみ", "開閉", "アコーディオン"],
+    attrs: {
+      title: { summary: "枠の上部に付ける見出し", omitted: "見出しなし" },
+      open: {
+        summary: "折りたためる形で描き、開いているかを決める。`title` があるときだけ使える",
+        omitted: "折りたためない普通の枠",
+      },
+    },
+    notes: [
+      "中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。",
+      "`open=\"true\"` は見出しに「▾」を付け、`open=\"false\"` は「▸」を付けて中身を隠します。閉じている間は `height` を使いません。",
+    ],
     examples: [
       {
         xml: `<box title="詳細" padding="16" gap="8">
     <text>名前：山田</text>
     <text>所属：開発部</text>
 </box>`,
+      },
+      {
+        xml: `<column gap="8">
+    <box title="基本設定" open="true" padding="16">
+        <input label="名前" />
+    </box>
+    <box title="詳細設定" open="false" padding="16">
+        <input label="識別子" />
+    </box>
+</column>`,
       },
     ],
   },
@@ -854,7 +901,7 @@ export const TOPIC_IDS = Object.keys(TOPIC_DOCS) as TopicId[];
 
 /** 一覧での分類と並び順 */
 export const GROUPS: readonly { title: string; names: readonly ElementName[] }[] = [
-  { title: "配置", names: ["row", "column", "header", "footer", "main", "box", "spacer", "divider"] },
+  { title: "配置", names: ["row", "column", "header", "footer", "main", "sidebar", "box", "spacer", "divider"] },
   { title: "文字", names: ["heading", "text", "link"] },
   { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "switch", "slider", "button"] },
   { title: "表示", names: ["image", "badge", "list", "table", "menu", "tabs"] },

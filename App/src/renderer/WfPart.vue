@@ -17,8 +17,14 @@ const size = computed(() => sizeStyle(props.node, props.placement));
   <!-- 余白や枠線が比率の計算に混ざらないよう、サイズは外枠が受け持つ -->
   <div :class="['wf-cell', { 'wf-divider': node.type === 'divider' }]" :style="size">
     <div v-if="node.type === 'box'" class="wf-box">
-      <div v-if="node.title" class="wf-box-title">{{ node.title }}</div>
-      <div class="wf-box-body" :style="layoutStyle(node)">
+      <div
+        v-if="node.title"
+        :class="['wf-box-title', { 'wf-box-title-closed': node.open === false }]"
+      >
+        <div>{{ node.title }}</div>
+        <div v-if="node.open !== null">{{ node.open ? "▾" : "▸" }}</div>
+      </div>
+      <div v-if="node.open !== false" class="wf-box-body" :style="layoutStyle(node)">
         <WfChildren :nodes="node.children" :placement="{ direction: 'column', align: node.align }" />
       </div>
     </div>

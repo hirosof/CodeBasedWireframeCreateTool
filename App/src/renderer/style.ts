@@ -84,6 +84,9 @@ export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSPro
   } else if ((node.type === "button" || node.type === "badge") && align === "stretch") {
     // 広げる指定がない限り、文字の大きさに合わせる
     style.alignSelf = "flex-start";
+  } else if (node.type === "box" && node.open === false && horizontal && align === "stretch") {
+    // 閉じた box は、並びの高さまで広げない
+    style.alignSelf = "flex-start";
   } else if (verticalSlider && !horizontal && align === "stretch") {
     // 縦置きの slider は、横には広げない
     style.alignSelf = "flex-start";

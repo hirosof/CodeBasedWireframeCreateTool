@@ -30,6 +30,12 @@ describe("数値で指定した高さは、中身に合わせて伸ばせる", (
   });
 });
 
+it("閉じた box は、横並びの高さまで広げない", () => {
+  const inRow = (attrs: string) => sizeStyle(boxOf(attrs), { direction: "row", align: "stretch" }).alignSelf;
+  expect(inRow('title="a" open="false"')).toBe("flex-start");
+  expect(inRow('title="a" open="true"')).toBeUndefined();
+});
+
 it("badge は、広げる指定がなければ文字の大きさに合わせる", () => {
   const badge = (attrs: string) => screenOf(`<badge ${attrs}>a</badge>`).children[0];
   for (const direction of ["row", "column"] as const) {

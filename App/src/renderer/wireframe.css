@@ -110,10 +110,17 @@
 }
 
 .wf-box-title {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
   padding: 4px 8px;
   border-bottom: 1px solid var(--wf-line);
   background: var(--wf-surface);
   font-weight: bold;
+}
+
+.wf-box-title-closed {
+  border-bottom: 0;
 }
 
 .wf-box-body {

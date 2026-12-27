@@ -22,6 +22,13 @@ import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
 type PartName = WfNode["type"];
+
+/** 大きさを省略したときの、auto ではない値 */
+const OMITTED_SIZE: Partial<Record<PartName, { width?: string; height?: string }>> = {
+  // 親の残りの領域を埋める
+  main: { width: "fill", height: "fill" },
+  sidebar: { width: "200" },
+};
 type Attrs = Map<string, string>;
 
 const NUMBER = /^\d+(?:\.\d+)?$/;
@@ -192,9 +199,9 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     };
   }
 
-  const readSize = (attrs: Attrs, omitted: "auto" | "fill" = "auto") => ({
-    width: parseSize(attrs.get("width") ?? omitted)!,
-    height: parseSize(attrs.get("height") ?? omitted)!,
+  const readSize = (attrs: Attrs, omitted: { width?: string; height?: string } = {}) => ({
+    width: parseSize(attrs.get("width") ?? omitted.width ?? "auto")!,
+    height: parseSize(attrs.get("height") ?? omitted.height ?? "auto")!,
   });
 
   function readChildren(element: XmlElement): WfNode[] {
@@ -471,8 +478,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     const label = attrs.get("label") ?? "";
     const base = {
       span: element.span,
-      // main は、親の残りの領域を埋める
-      ...readSize(attrs, type === "main" ? "fill" : "auto"),
+      ...readSize(attrs, OMITTED_SIZE[type]),
       margin: parseEdges(attrs.get("margin") ?? "0")!,
     };
     switch (type) {
@@ -495,6 +501,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           children: readChildren(element),
         };
       case "main":
+      case "sidebar":
         return {
           ...base,
           type,
@@ -502,14 +509,24 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           ...readLayout(attrs),
           children: readChildren(element),
         };
-      case "box":
+      case "box": {
+        const title = attrs.get("title");
+        const open = attrs.get("open");
+        if (open !== undefined && !title) {
+          warn(attrSpan(element, "open"), "「open」は、「title」のある <box> でだけ使えます");
+        }
+        const foldable = open !== undefined && Boolean(title);
         return {
           ...base,
+          // 閉じていれば、見出しだけの高さにする
+          ...(foldable && open === "false" ? { height: AUTO } : {}),
           type,
-          title: attrs.get("title"),
+          title,
+          open: foldable ? open === "true" : null,
           ...readLayout(attrs),
           children: readChildren(element),
         };
+      }
       case "heading":
         return {
           ...base,

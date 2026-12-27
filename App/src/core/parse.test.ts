@@ -62,6 +62,28 @@ describe("部品", () => {
     });
   });
 
+  it("sidebar は縦並びで、幅を省略すると200にする", () => {
+    expect(first("<sidebar><text>a</text></sidebar>")).toMatchObject({
+      type: "sidebar", direction: "column", align: "stretch",
+      width: { kind: "px", value: 200 }, height: { kind: "auto" }, children: [{ text: "a" }],
+    });
+    expect(first('<sidebar width="auto"/>')).toMatchObject({ width: { kind: "auto" } });
+    expect(first('<sidebar width="1fr" height="80"/>')).toMatchObject({
+      width: { kind: "fr" }, height: { kind: "px", value: 80 },
+    });
+  });
+
+  it("box の開閉を読み、閉じていれば高さの指定を使わない", () => {
+    expect(first('<box title="a" height="80"/>')).toMatchObject({ open: null, height: { value: 80 } });
+    expect(first('<box title="a" open="true" height="80"/>')).toMatchObject({ open: true, height: { value: 80 } });
+    expect(first('<box title="a" open="false" height="80"/>')).toMatchObject({ open: false, height: { kind: "auto" } });
+  });
+
+  it("見出しのない box では、open を使わない", () => {
+    const { screen } = parseScreen('<screen><box open="false" height="80"/></screen>');
+    expect(screen!.children[0]).toMatchObject({ open: null, height: { value: 80 } });
+  });
+
   it("header と footer は横並びで、上下中央に揃える", () => {
     for (const name of ["header", "footer"]) {
       expect(first(`<${name}><text>a</text></${name}>`)).toMatchObject({
@@ -304,6 +326,9 @@ describe("警告", () => {
     ["<screen><slider>a</slider></screen>", "slider", "何も書けません"],
     ['<screen><switch checked="on">a</switch></screen>', 'checked="on"', "true、false"],
     ['<screen><badge variant="danger">a</badge></screen>', 'variant="danger"', "primary"],
+    ['<screen><box open="false"/></screen>', 'open="false"', "「title」のある"],
+    ['<screen><box title="" open="true"/></screen>', 'open="true"', "「title」のある"],
+    ['<screen><box title="a" open="false"><row gap="x"/></box></screen>', 'gap="x"', "0以上の数値"],
     ['<screen><list marker="abc"/></screen>', 'marker="abc"', "bullet、number"],
     ['<screen><text margin="-8">a</text></screen>', 'margin="-8"', "0以上の数値"],
     ['<screen><text margin="auto">a</text></screen>', 'margin="auto"', "0以上の数値"],
