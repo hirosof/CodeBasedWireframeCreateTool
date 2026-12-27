@@ -276,6 +276,19 @@ describe("入力と表示の部品", () => {
     ]);
   });
 
+  it("押せない、入力できない状態を読む", () => {
+    for (const name of ["input", "textarea", "checkbox", "radio", "switch", "slider", "button"]) {
+      expect(first(`<${name} disabled="true"/>`)).toMatchObject({ disabled: true });
+      expect(first(`<${name}/>`)).toMatchObject({ disabled: false });
+    }
+    expect(first('<select disabled="true"><item>a</item></select>')).toMatchObject({ disabled: true });
+    expect(parseScreen('<screen><badge disabled="true">a</badge></screen>').diagnostics).toHaveLength(1);
+  });
+
+  it("属性値では &#10; だけを改行として残し、直接書いた改行は空白にする", () => {
+    expect(first('<textarea value="a&#10;b\nc\r\nd\te"/>')).toMatchObject({ value: "a\nb c d e" });
+  });
+
   it("入力欄の文字と、見出しの位置を読む", () => {
     expect(first('<input textAlign="end"/>')).toMatchObject({ textAlign: "end" });
     expect(first("<input/>")).toMatchObject({ textAlign: "start" });

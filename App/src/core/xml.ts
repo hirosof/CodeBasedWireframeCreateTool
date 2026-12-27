@@ -58,9 +58,14 @@ export function parseXml(source: string, expected = "screen"): {
     errors.push({ ...spanOf(span), severity: "error", message });
   };
 
-  /** `&lt;` などを文字に戻す。単独の `&` は誤りとして記録する */
-  function decode(span: Span): string {
-    return slice(span).replace(/&(?:[^\s&;<]*;)?/g, (raw, offset: number) => {
+  /**
+   * `&lt;` などを文字に戻す。単独の `&` は誤りとして記録する。
+   * 属性値では、XML の決まりに合わせて、直接書いた改行とタブを空白にする。`&#10;` は改行として残る。
+   */
+  function decode(span: Span, inAttr = false): string {
+    const pattern = inAttr ? /&(?:[^\s&;<]*;)?|\r\n?|[\n\t]/g : /&(?:[^\s&;<]*;)?/g;
+    return slice(span).replace(pattern, (raw, offset: number) => {
+      if (!raw.startsWith("&")) return " ";
       const at = { from: span.from + offset, to: span.from + offset + raw.length };
       if (raw === "&") {
         error(at, "「&」は「&amp;」と書いてください");
@@ -90,7 +95,7 @@ export function parseXml(source: string, expected = "screen"): {
       if (slice(valueSpan).includes("<")) {
         error(valueSpan, "属性値の中の「<」は「&lt;」と書いてください");
       }
-      attrs.push({ name, value: decode(valueSpan), span: spanOf(node), valueSpan });
+      attrs.push({ name, value: decode(valueSpan, true), span: spanOf(node), valueSpan });
     }
     return attrs;
   }

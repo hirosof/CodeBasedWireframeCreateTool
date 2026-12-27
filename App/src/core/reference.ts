@@ -67,6 +67,7 @@ export const SHARED_ATTRS: Record<string, AttrDoc> = {
   placeholder: { summary: "未入力のときの薄い文字", omitted: "表示しない" },
   value: { summary: "入力済みの文字。`placeholder` より優先", omitted: "未入力" },
   checked: { summary: "選択中にするか", omitted: "`false`（選択なし）" },
+  disabled: { summary: "押せない、入力できない状態にするか。薄く表示する", omitted: "`false`（普通の状態）" },
 };
 
 const FIELD_WIDTH: AttrDoc = {
@@ -325,7 +326,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   input: {
     summary: "1行の入力欄",
-    keywords: ["入力", "テキストボックス", "フォーム", "パスワード", "日付", "数値", "金額", "検索", "必須", "エラー"],
+    keywords: ["入力", "テキストボックス", "フォーム", "パスワード", "日付", "数値", "金額", "検索", "必須", "エラー", "無効", "入力できない"],
     attrs: {
       textAlign: {
         summary: "欄の中の文字を寄せる向き。`value` と `placeholder` に効く",
@@ -335,6 +336,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "種類を選ぶ属性はありません。パスワードや日付などは、`value` に見せたい文字を書きます。",
+      "入力できない欄は、`disabled=\"true\"` と書きます。`<textarea>`・`<select>`・`<checkbox>`・`<radio>`・`<switch>`・`<slider>`・`<button>` にも使えます。",
       "数値は、`textAlign=\"end\"` で右に寄せられます。単位は、横に `<text>` を並べて書きます。",
     ],
     examples: [
@@ -345,6 +347,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     <input label="パスワード" value="●●●●●●●●" />
     <input label="日付" value="2026/04/01" />
     <input label="電話番号（必須）" />
+    <input label="利用者番号（変更できません）" value="1024" disabled="true" />
 </column>`,
       },
       {
@@ -369,12 +372,19 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   textarea: {
     summary: "複数行の入力欄",
-    keywords: ["入力", "テキストエリア", "フォーム", "備考"],
+    keywords: ["入力", "テキストエリア", "フォーム", "備考", "改行", "複数行"],
     attrs: {
       width: FIELD_WIDTH,
       height: { summary: "高さ。`label` を含む", omitted: "3行分ほど。横並びの中では並びの高さに揃える" },
     },
-    examples: [{ xml: `<textarea label="備考" placeholder="自由に入力" height="120" />` }],
+    notes: [
+      "`value` と `placeholder` の中で改行するには、`&#10;` と書きます。コードの中で直接改行しても、空白として扱います。",
+      "行が増えて収まらなければ、欄が下に伸びます。",
+    ],
+    examples: [
+      { xml: `<textarea label="備考" placeholder="自由に入力" height="120" />` },
+      { xml: `<textarea label="備考" value="1行目&#10;2行目" />` },
+    ],
   },
   select: {
     summary: "選択欄",
@@ -474,7 +484,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   button: {
     summary: "ボタン",
-    keywords: ["押す", "操作", "送信"],
+    keywords: ["押す", "操作", "送信", "無効", "押せない"],
     attrs: {
       variant: { summary: "`primary` で主要なボタンにする", omitted: "通常のボタン（枠線のみ）" },
       width: { summary: "幅", omitted: "文字の幅に合わせる" },
@@ -488,6 +498,12 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     <button>キャンセル</button>
 </row>
 <button width="fill">横いっぱい</button>`,
+      },
+      {
+        xml: `<row gap="8">
+    <button variant="primary" disabled="true">登録</button>
+    <button disabled="true">削除</button>
+</row>`,
       },
     ],
   },

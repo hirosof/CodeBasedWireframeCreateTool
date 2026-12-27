@@ -75,14 +75,17 @@ export interface InputNode extends NodeBase {
   type: "input" | "textarea";
   label: string;
   placeholder: string;
+  /** textarea では、中の改行をそのまま表示する */
   value: string;
   /** 欄の中の文字を寄せる向き。textarea では常に start */
   textAlign: TextAlign;
+  disabled: boolean;
 }
 
 export interface CheckNode extends NodeBase {
   type: "checkbox" | "radio" | "switch";
   checked: boolean;
+  disabled: boolean;
   text: string;
 }
 
@@ -92,12 +95,15 @@ export interface SliderNode extends NodeBase {
   direction: "row" | "column";
   /** つまみの位置。左端か下端が0、右端か上端が100 */
   position: number;
+  disabled: boolean;
 }
 
 /** 目立たせるかを選べる、文字だけの部品 */
 export interface ButtonNode extends NodeBase {
   type: "button" | "badge";
   primary: boolean;
+  /** badge では常に false */
+  disabled: boolean;
   text: string;
 }
 
@@ -133,6 +139,7 @@ export interface SelectNode extends NodeBase, Choices {
   type: "select";
   label: string;
   textAlign: TextAlign;
+  disabled: boolean;
 }
 
 export interface TabsNode extends NodeBase, Choices {

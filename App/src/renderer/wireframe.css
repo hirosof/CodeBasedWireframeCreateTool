@@ -264,6 +264,12 @@
   border: 1px solid var(--wf-line);
 }
 
+/* 未入力の placeholder と見分けられるよう、背景も変える */
+.wf-control-disabled {
+  background: var(--wf-surface);
+  color: var(--wf-muted);
+}
+
 .wf-control-textarea {
   min-height: 75px;
 }
@@ -275,6 +281,11 @@
 .wf-value {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* `&#10;` で書いた改行を表示する */
+.wf-control-textarea .wf-value {
+  white-space: pre-line;
 }
 
 .wf-placeholder {
@@ -426,6 +437,10 @@
   border-color: var(--wf-strong);
   background: var(--wf-strong);
   color: var(--wf-on-strong);
+}
+
+.wf-disabled {
+  opacity: 0.4;
 }
 
 .wf-image {

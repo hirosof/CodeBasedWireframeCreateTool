@@ -497,6 +497,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     };
   }
 
+  const isDisabled = (attrs: Attrs) => attrs.get("disabled") === "true";
   const readTextAlign = (attrs: Attrs) => (attrs.get("textAlign") ?? "start") as TextAlign;
 
   function readTitleAlign(element: XmlElement, attrs: Attrs): TitleAlign {
@@ -614,6 +615,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           placeholder: attrs.get("placeholder") ?? "",
           value: attrs.get("value") ?? "",
           textAlign: readTextAlign(attrs),
+          disabled: isDisabled(attrs),
         };
       case "checkbox":
       case "radio":
@@ -622,6 +624,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           ...base,
           type,
           checked: attrs.get("checked") === "true",
+          disabled: isDisabled(attrs),
           text: readText(element, attrs),
         };
       case "slider":
@@ -632,6 +635,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           direction: attrs.get("direction") === "column" ? "column" : "row",
           label,
           position: readSliderPosition(element, attrs),
+          disabled: isDisabled(attrs),
         };
       case "button":
       case "badge":
@@ -639,6 +643,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           ...base,
           type,
           primary: attrs.get("variant") === "primary",
+          disabled: isDisabled(attrs),
           text: readText(element, attrs),
         };
       case "list":
@@ -649,6 +654,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           type,
           label,
           textAlign: readTextAlign(attrs),
+          disabled: isDisabled(attrs),
           ...readChoices(element, attrs),
         };
       case "tabs":
