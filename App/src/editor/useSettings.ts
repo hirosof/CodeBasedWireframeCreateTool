@@ -8,6 +8,8 @@ export interface Settings {
   theme: "auto" | "light" | "dark";
   /** ワイヤーフレームの背景。match は配色に合わせる */
   wireframe: "match" | "light" | "dark";
+  /** コードの長い行を折り返すか */
+  wrapLines: boolean;
 }
 
 /** 保存済みの設定に、足りない項目を初期値で補う。以前の値 white（常に白）は light として読む */
@@ -22,7 +24,7 @@ export function mergeSettings(
 /** アプリの設定。.wfdata や .wfproj には書かない */
 export const settings = useStorage<Settings>(
   "wireframe-settings",
-  { confirmClose: true, startup: "restore", theme: "auto", wireframe: "match" },
+  { confirmClose: true, startup: "restore", theme: "auto", wireframe: "match", wrapLines: false },
   settingsStorage,
   { mergeDefaults: mergeSettings },
 );

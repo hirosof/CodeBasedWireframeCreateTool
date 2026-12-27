@@ -13,9 +13,18 @@ const confirmClose = computed({
   set: (value) => (settings.value.confirmClose = value === "on"),
 });
 
+const wrapLines = computed({
+  get: () => (settings.value.wrapLines ? "on" : "off"),
+  set: (value) => (settings.value.wrapLines = value === "on"),
+});
+
 const CONFIRM_ITEMS = [
   { label: "確認する", value: "on" },
   { label: "確認しない", value: "off" },
+];
+const WRAP_ITEMS = [
+  { label: "折り返さない", value: "off" },
+  { label: "折り返す", value: "on" },
 ];
 const STARTUP_ITEMS = [
   { label: "前回の続きを開く", value: "restore" },
@@ -65,6 +74,16 @@ const WIREFRAME_ITEMS = [
           :ui="{ fieldset: 'gap-x-6' }"
           :items="WIREFRAME_ITEMS"
         />
+        <div class="flex flex-col gap-2">
+          <URadioGroup
+            v-model="wrapLines"
+            legend="コードの長い行"
+            orientation="horizontal"
+            :ui="{ fieldset: 'gap-x-6' }"
+            :items="WRAP_ITEMS"
+          />
+          <p class="text-sm text-muted">コード欄では、Alt+Z でも切り替えられます</p>
+        </div>
         <p class="text-sm text-muted select-text">CodeBasedWireframeCreateTool<br />{{ version }}</p>
       </div>
     </template>

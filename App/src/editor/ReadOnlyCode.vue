@@ -4,9 +4,10 @@ import { EditorState } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView, basicSetup } from "codemirror";
 import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
+import { lineWrap } from "./lineWrap";
 
-/** 表示している間に内容と配色は変わらない前提で、作るときに1回だけ読む */
-const props = defineProps<{ code: string; dark: boolean; label: string }>();
+/** 表示している間に内容や設定は変わらない前提で、作るときに1回だけ読む */
+const props = defineProps<{ code: string; dark: boolean; wrap: boolean; label: string }>();
 const host = useTemplateRef<HTMLElement>("host");
 let view: EditorView | undefined;
 
@@ -18,6 +19,7 @@ onMounted(() => {
       extensions: [
         basicSetup,
         props.dark ? oneDark : [],
+        props.wrap ? lineWrap : [],
         xmlLanguage,
         // 入力はできないが、カーソルを置いて選択やコピーができる
         EditorState.readOnly.of(true),
@@ -35,6 +37,8 @@ onBeforeUnmount(() => view?.destroy());
 
 <style scoped>
 .code {
+  /* 折り返した行の字下げを、欄の幅に合わせて抑えるため */
+  container-type: inline-size;
   height: 100%;
 }
 

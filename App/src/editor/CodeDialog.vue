@@ -10,6 +10,7 @@ defineProps<{
   description: string;
   code: string;
   dark: boolean;
+  wrap: boolean;
   action?: string;
 }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -25,7 +26,7 @@ const emit = defineEmits<{ action: [] }>();
   >
     <template #body>
       <div class="h-[60vh]">
-        <ReadOnlyCode :code="code" :dark="dark" :label="title" />
+        <ReadOnlyCode :code="code" :dark="dark" :wrap="wrap" :label="title" />
       </div>
     </template>
     <template #footer>

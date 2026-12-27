@@ -25,6 +25,7 @@ import { locate } from "../core/locate";
 import type { Diagnostic, Span } from "../core/model";
 import { completeDialogButtons } from "./dialogButtons";
 import { diffLines } from "./diffLines";
+import { lineWrap } from "./lineWrap";
 import { createCompletionSource } from "./schema";
 import type { CompletionScope } from "./schema";
 
@@ -34,9 +35,11 @@ const props = defineProps<{
   entry: number | null;
   diagnostics: Diagnostic[];
   dark: boolean;
+  /** 長い行を折り返すか */
+  wrap: boolean;
   scope: CompletionScope;
 }>();
-const emit = defineEmits<{ formatFailed: [error: Diagnostic] }>();
+const emit = defineEmits<{ formatFailed: [error: Diagnostic]; toggleWrap: [] }>();
 const host = useTemplateRef<HTMLElement>("host");
 let view: EditorView | undefined;
 const canUndo = ref(false);
@@ -44,6 +47,8 @@ const canRedo = ref(false);
 
 const theme = new Compartment();
 const themeExtension = () => (props.dark ? oneDark : []);
+const wrapping = new Compartment();
+const wrapExtension = () => (props.wrap ? lineWrap : []);
 
 /** 画面の切り替えや共通部品の追加で候補が変わるため、補完を開くたびに最新のものを使う */
 const completionSource = computed(() => createCompletionSource(props.scope));
@@ -60,6 +65,11 @@ const indentWithSpaces: Command = (target) => {
   );
   if (multiline) return indentMore(target);
   target.dispatch(state.replaceSelection(INDENT), { scrollIntoView: true, userEvent: "input" });
+  return true;
+};
+
+const toggleWrap: Command = () => {
+  emit("toggleWrap");
   return true;
 };
 
@@ -95,6 +105,7 @@ const createState = (doc: string) =>
     extensions: [
       basicSetup,
       theme.of(themeExtension()),
+      wrapping.of(wrapExtension()),
       xmlLanguage,
       autoCloseTags,
       xmlLanguage.data.of({ autocomplete: completeXml }),
@@ -106,6 +117,7 @@ const createState = (doc: string) =>
         { key: "Tab", run: acceptCompletion },
         { key: "Tab", run: indentWithSpaces, shift: indentLess },
         { key: "Shift-Alt-f", run: formatDocument, preventDefault: true },
+        { key: "Alt-z", run: toggleWrap, preventDefault: true },
       ]),
       EditorView.contentAttributes.of({ "aria-label": "XML コード" }),
       EditorView.updateListener.of((update) => {
@@ -173,6 +185,16 @@ watch(
   () => view?.dispatch({ effects: theme.reconfigure(themeExtension()) }),
 );
 
+watch(
+  () => props.wrap,
+  () => {
+    if (!view) return;
+    // 行の高さが変わっても、一番上に見えている行を保つ
+    const scroll = view.scrollSnapshot();
+    view.dispatch({ effects: [wrapping.reconfigure(wrapExtension()), scroll] });
+  },
+);
+
 /** ほかの画面の、カーソルや履歴とスクロール位置 */
 const others = new Map<number | null, { state: EditorState; scroll: StateEffect<unknown> }>();
 
@@ -183,7 +205,15 @@ watch([() => props.entry, code], ([entry, value], [previous]) => {
     others.set(previous, { state: view.state, scroll: view.scrollSnapshot() });
     const saved = others.get(entry);
     view.setState(saved?.state ?? createState(value));
-    if (saved) view.dispatch({ effects: [theme.reconfigure(themeExtension()), saved.scroll] });
+    if (saved) {
+      view.dispatch({
+        effects: [
+          theme.reconfigure(themeExtension()),
+          wrapping.reconfigure(wrapExtension()),
+          saved.scroll,
+        ],
+      });
+    }
     showHistory(view.state);
     showDiagnostics();
   }
@@ -204,6 +234,8 @@ watch([() => props.entry, code], ([entry, value], [previous]) => {
 
 <style scoped>
 .code-editor {
+  /* 折り返した行の字下げを、欄の幅に合わせて抑えるため */
+  container-type: inline-size;
   height: 100%;
 }
 

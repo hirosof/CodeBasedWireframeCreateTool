@@ -544,6 +544,8 @@ watch(
               :entry="selected"
               :diagnostics="entries.current.value?.diagnostics ?? entries.fileProblems.value"
               :dark="colorMode === 'dark'"
+              :wrap="settings.wrapLines"
+              @toggle-wrap="settings.wrapLines = !settings.wrapLines"
               :scope="completionScope"
               @format-failed="notifyFormatFailed"
             />
@@ -672,6 +674,7 @@ watch(
       description="共通部品を展開した、.wfdata の内容です。ここでは編集できません"
       :code="exporting.source"
       :dark="colorMode === 'dark'"
+      :wrap="settings.wrapLines"
       action="書き出す"
       @action="saveExport"
     />
@@ -681,6 +684,7 @@ watch(
       description="保存したときに .wfproj に書かれる内容です。ここでは編集できません"
       :code="text"
       :dark="colorMode === 'dark'"
+      :wrap="settings.wrapLines"
     />
     <ConfirmDialog />
     <NameDialog />
