@@ -47,6 +47,8 @@ export interface ElementDoc extends Doc {
 
 export interface TopicDoc extends Doc {
   title: string;
+  /** 表の見出し。省略すると「書き方」と「意味」 */
+  columns?: readonly [string, string];
   /** 書き方と意味。書き方は、そのとおりに書く部分をコードで示す */
   rows: readonly (readonly [string, string])[];
 }
@@ -911,6 +913,38 @@ export const TOPIC_DOCS = {
     <text>gap だけ離れる</text>
     <text margin="16 0 0 0">gap と margin の分だけ離れる</text>
 </box>`,
+      },
+    ],
+  },
+  overflow: {
+    title: "はみ出し",
+    summary: "中身が `width` や `height` に収まらないとき",
+    keywords: ["はみ出す", "はみ出る", "伸びる", "超える", "収まらない", "破線", "点線", "オーバーフロー", "overflow"],
+    columns: ["場合", "動作"],
+    rows: [
+      [
+        "画面の `height` を超えた",
+        "画面が下に伸びる。プレビューには、本来の高さに破線と数値が出る。右上のサイズは「指定 300、+40」のように、本来の高さと超えた分を示す",
+      ],
+      ["部品の `height` を超えた", "部品が下に伸び、続く部品は下にずれる。プレビューには、指定した高さに破線が出る"],
+      ["幅を超えた", "伸びずに、はみ出したまま表示する。破線は出ない"],
+    ],
+    notes: [
+      "間違いではないため、エラーや警告にはなりません。破線は、書き出した画像には入りません。",
+      "破線をなくすには、`height` を大きくするか、`auto` にします。",
+      "内側の部品が伸びて外側にも収まらなくなると、外側も伸びます。",
+      "下の例では、`height=\"60\"` の `<box>` が中身に合わせて伸びています。破線は、例には出ません。「サンプルを開く」の「中身が収まらない画面」で確かめられます。",
+    ],
+    examples: [
+      {
+        xml: `<column gap="8">
+    <box height="60" padding="8" gap="8">
+        <text>1行目</text>
+        <text>2行目</text>
+        <text>3行目</text>
+    </box>
+    <text>伸びた分だけ下にずれる</text>
+</column>`,
       },
     ],
   },

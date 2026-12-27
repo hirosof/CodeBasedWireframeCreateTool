@@ -18,11 +18,12 @@ const content = computed(() => {
   const { entry } = props;
   if (entry.kind === "topic") {
     const topic: TopicDoc = TOPIC_DOCS[entry.id];
-    return { ...topic, attrs: [], places: [] };
+    return { columns: ["書き方", "意味"], ...topic, attrs: [], places: [] };
   }
   return {
     ...ELEMENT_DOCS[entry.name],
     title: entry.name,
+    columns: [],
     rows: [],
     attrs: listAttrs(entry.name),
     places: [
@@ -40,7 +41,7 @@ const content = computed(() => {
 
     <table v-if="content.rows.length > 0">
       <thead>
-        <tr><th>書き方</th><th>意味</th></tr>
+        <tr><th v-for="column in content.columns" :key="column">{{ column }}</th></tr>
       </thead>
       <tbody>
         <tr v-for="[syntax, meaning] in content.rows" :key="syntax">

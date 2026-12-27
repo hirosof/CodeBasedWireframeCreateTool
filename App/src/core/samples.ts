@@ -168,6 +168,30 @@ export const SAMPLES: readonly Sample[] = [
 `,
   },
   {
+    title: "中身が収まらない画面",
+    description: "画面や部品が下に伸びるときの表示",
+    code: `<screen version="1" name="お知らせ" width="480" height="280">
+    <!-- 中身が収まらないと、画面が下に伸びます。破線は本来の高さです -->
+    <!-- 破線をなくすには、height を大きくするか、height="auto" にします -->
+    <header padding="16">
+        <heading>お知らせ</heading>
+    </header>
+    <divider />
+    <main padding="16" gap="16">
+        <!-- 部品も下に伸び、続く部品はその分だけ下がります -->
+        <box title="メンテナンス" height="100" padding="16" gap="8">
+            <text>4月1日の午前2時から5時まで、サービスを停止します。</text>
+            <text>停止中は、保存していない内容が失われることがあります。</text>
+            <text>作業中の方は、早めに保存してください。</text>
+        </box>
+        <box title="新しい機能" padding="16">
+            <text>一覧を名前で検索できるようになりました。</text>
+        </box>
+    </main>
+</screen>
+`,
+  },
+  {
     title: "複数の画面と共通部品",
     description: "プロジェクトで、画面をまとめる書き方",
     code: `<project version="1" name="サンプルアプリ">
