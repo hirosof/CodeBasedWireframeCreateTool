@@ -1,0 +1,173 @@
+# 表示
+
+## image
+
+画像の仮枠。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+- ×印の枠に説明文を重ねます。実際の画像は表示できません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では横いっぱい。それ以外では160px |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 120px。横並びの中では、並びが120pxより高ければその高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<image width="200" height="120">商品写真</image>
+```
+
+## badge
+
+状態や件数を示す小さなラベル。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `variant` | `primary` で濃い背景にする | `primary` | 枠線のみ |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 文字の幅に合わせる |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 文字の高さに合わせる |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row gap="8" align="center">
+    <text>お知らせ</text>
+    <badge variant="primary">3</badge>
+    <badge>公開中</badge>
+</row>
+```
+
+## list
+
+箇条書き。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`
+- 項目は `<item>` で書きます。
+- `<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
+- `marker` は段ごとに決めます。番号は、段ごとに1から数えます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `marker` | 項目の前に付ける印。`bullet` は「•」、`number` は番号 | `bullet` / `number` | `bullet`（「•」） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<list>
+    <item>項目1</item>
+    <item>項目2</item>
+</list>
+```
+
+```xml
+<list marker="number">
+    <item>申し込む
+        <list>
+            <item>名前を入力する</item>
+            <item>送信する</item>
+        </list>
+    </item>
+    <item>確認メールを開く</item>
+</list>
+```
+
+## table
+
+表。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<tr>`
+- 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
+- 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<table>
+    <tr><th>名前</th><th width="80">操作</th></tr>
+    <tr><td>山田</td><td><link>編集</link></td></tr>
+    <tr><td>佐藤</td><td><link>編集</link></td></tr>
+</table>
+```
+
+## menu
+
+メニュー。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`
+- 項目は `<item>` で書きます。
+- `<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
+- 内側を閉じた形で描くには、`<item>` に `open="false"` を付けます。
+- 横に並べる `<menu>` は、入れ子にできません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `direction` | 並べる向き。`column` は縦、`row` は横 | `column` / `row` | `column`（縦） |
+| `selected` | 選択中にする項目の名前。直下の項目だけを指す | 文字 | 選択なし |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<menu selected="ユーザー">
+    <item>ホーム</item>
+    <item>ユーザー</item>
+</menu>
+<menu direction="row" selected="ホーム">
+    <item>ホーム</item>
+    <item>設定</item>
+</menu>
+```
+
+```xml
+<menu>
+    <item>ホーム</item>
+    <item>設定
+        <menu selected="ユーザー">
+            <item>ユーザー</item>
+            <item>権限</item>
+        </menu>
+    </item>
+    <item open="false">履歴
+        <menu>
+            <item>操作の記録</item>
+        </menu>
+    </item>
+</menu>
+```
+
+## tabs
+
+タブの見出し。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`
+- 項目は `<item>` で書きます。
+- 描くのは見出しだけです。選択中のタブの中身は、`<tabs>` の下に普通の部品として書きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `selected` | 選択中にする項目の名前 | 文字 | 最初の項目を選択中にする |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<tabs selected="履歴">
+    <item>基本情報</item>
+    <item>履歴</item>
+</tabs>
+<text>履歴の内容</text>
+```

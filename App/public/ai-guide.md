@@ -1,0 +1,1544 @@
+# ワイヤーフレームの書き方
+
+CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを描画するツールです。この説明は、AI がこのツールで開けるコードを書くためのものです。
+
+- ブラウザ版: https://hirosof.github.io/CodeBasedWireframeCreateTool/
+- 部品と属性の説明は、この文書の「共通の話題」から後にあります。**書く前に、使う部品の説明を読んでください。** 説明にない要素と属性は使えません。
+- 説明の例の多くは、`<screen>` の中に書く部分だけを示しています。
+
+## 進め方
+
+1. どの画面を描くか、何を置くかを決める
+   - 画面の種類や目的がわからないときだけ、先に確認する
+   - 項目名、文言、幅などの細かい点は、仮に決めて書く
+2. ファイルの種類を選ぶ
+
+   | 描くもの | 拡張子 | 一番外側の要素 |
+   |---|---|---|
+   | 画面が1つ | `.wfdata` | `<screen>` |
+   | 画面が複数、または共通部品を使う | `.wfproj` | `<project>` |
+
+3. 大きな領域（`header`・`sidebar`・`main`・`footer`）から書き、その中に部品を入れる
+4. 下の「書き終えたら確かめること」を見直す
+5. 渡す
+   - ファイルを作れるときは、上の拡張子で、UTF-8 で保存する
+   - 作れないときは、コード全体を**1つのコードブロック**で返す。途中を「...」で省かない
+   - 仮に決めたことがあれば、最後に短く伝える
+
+書いた結果の見た目は、AI の側では確かめられません。利用者にツールで開いてもらい、下部に出たエラーや警告の文を伝えてもらえば、それを手がかりに直します。
+
+## 基本の形
+
+1画面のファイル：
+
+```xml
+<screen version="1" name="ログイン" device="phone">
+    <main padding="24" gap="16">
+        <heading>ログイン</heading>
+        <input label="メールアドレス" placeholder="name@example.com" />
+        <input label="パスワード" placeholder="8文字以上" />
+        <button variant="primary" width="fill">ログイン</button>
+    </main>
+</screen>
+```
+
+複数の画面と共通部品のファイル：
+
+```xml
+<project version="1" name="サンプルアプリ">
+    <component name="上部">
+        <header padding="16 24">
+            <heading>サンプルアプリ</heading>
+        </header>
+        <divider />
+    </component>
+
+    <screen name="ホーム" device="desktop">
+        <use component="上部" />
+        <main padding="24" gap="16">
+            <text>ようこそ</text>
+        </main>
+    </screen>
+
+    <screen name="設定" device="desktop">
+        <use component="上部" />
+        <main padding="24" gap="16">
+            <switch checked="true">通知を受け取る</switch>
+        </main>
+    </screen>
+</project>
+```
+
+## 決まり
+
+- **位置は、座標ではなく入れ子で決めます。** 横に並べるときは `<row>`、縦に並べるときは `<column>` に入れます。間隔は `gap`、内側の余白は `padding` で決めます
+- **色、書体、文字の大きさは指定できません。** 見た目は白黒とグレーだけです。強調は、見出しの `level` と、ボタンやバッジの `variant="primary"` で表します
+- **HTML の要素や属性は使えません。** `<div>`・`<p>`・`class`・`style` などは書かず、説明にある要素で書きます
+- 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>` や別の `<screen>` として書きます
+- 特に指定がなければ、フォームは入力前の状態（`placeholder`）で描きます。編集画面や確認画面は、入力済みの値（`value`）で描きます
+- 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフなら `<image height="200">売上のグラフ</image>` のように書きます
+- 字下げは半角スペース4つにします
+
+## 間違えやすい点
+
+- 文字の中の `&` は `&amp;`、`<` は `&lt;` と書く
+- 属性の値は、必ず引用符で囲む。`disabled` のように名前だけでは書けない。`disabled="true"` と書く
+- `version="1"` は、一番外側の要素だけに書く。`<project>` の中の `<screen>` には書かない
+- 大きさに `px` や `%` は付けない。`width="200"` や `width="fill"`、比率なら `width="2fr"` と書く
+- `<row>`・`<column>`・`<box>`・`<screen>` などに、文字を直接書かない。`<text>` で囲む
+- `<dialog>` は、`<screen>` か `<dialog>` の直下にだけ書く
+- `<component>` と `<use>` は、`.wfproj` でだけ使う。画面の名前どうし、共通部品の名前どうしは重複できない
+- 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
+- 選んでいる項目は、`<item>` ではなく親の `selected` に、項目の文字か `name` で書く。番号では書けない
+- `<table>` の中は `<tr>`、その中は `<th>` か `<td>`。`<thead>` や `<tbody>`、セルの結合は使えない
+
+## 書き終えたら確かめること
+
+- 開始タグと終了タグが対応し、一番外側の要素が1つだけか
+- 使った要素と属性が、すべて説明にあるか
+- 横に並べた部品の幅の合計が、画面の幅を超えていないか。幅がはみ出しても、画面は横に伸びない
+- `<use>` の `component` と、`<component>` の `name` が一致しているか
+
+## 共通の話題
+
+### サイズ
+
+`width` と `height` の書き方。
+
+| 書き方 | 意味 |
+| --- | --- |
+| 数値（例: `200`） | 固定の大きさ（px） |
+| `auto` | 内容に合わせる。`<main>` 以外では、省略したときと同じ |
+| `fill` | 残りをすべて使う。`1fr` と同じ |
+| 比率（例: `2fr`） | 残りを比率で分ける。`1fr` と `2fr` なら1対2 |
+
+- 縦並びの中の部品は、幅を省略すると横いっぱいに広がります。親の `align` が `stretch` 以外なら、内容に合わせた幅になります。
+- `height="fill"` は、親の高さに余りがあるときに広がります。
+- `height` に数値を書いても、中身が収まらなければ下に伸びます。プレビューには、指定した高さに破線を出します。幅は伸びません。
+- `margin` は、`width` と `height` に含みません。
+
+```xml
+<row gap="8">
+    <box width="80" padding="8"><text>80</text></box>
+    <box width="2fr" padding="8"><text>2fr</text></box>
+    <box width="1fr" padding="8"><text>1fr</text></box>
+</row>
+```
+
+### 余白
+
+`gap`・`padding`・`margin` の使い分け。
+
+| 書き方 | 意味 |
+| --- | --- |
+| 数値を1つ（例: `8`） | 上下左右すべて。例ではすべて8px |
+| 数値を2つ（例: `8 16`） | 上下、左右の順。例では上下8px、左右16px |
+| 数値を4つ（例: `8 16 24 16`） | 上、右、下、左の順。例では上8px、右16px、下24px、左16px |
+
+- 表の書き方は `padding` と `margin` のものです。順番は CSS と同じです。`gap` には数値を1つだけ書きます。
+- 普段の間隔は親の `gap` で揃え、一部の部品だけ離したいときに `margin` を使います。
+- `gap` と `margin` は足し合わせます。負の値と `auto` は使えません。
+
+```xml
+<box padding="8 24" gap="8">
+    <text>1行目</text>
+    <text>gap だけ離れる</text>
+    <text margin="16 0 0 0">gap と margin の分だけ離れる</text>
+</box>
+```
+
+### はみ出し
+
+中身が `width` や `height` に収まらないとき。
+
+| 場合 | 動作 |
+| --- | --- |
+| 画面の `height` を超えた | 画面が下に伸びる。プレビューには、本来の高さに破線と数値が出る。右上のサイズは「指定 300、+40」のように、本来の高さと超えた分を示す |
+| 部品の `height` を超えた | 部品が下に伸び、続く部品は下にずれる。プレビューには、指定した高さに破線が出る |
+| 幅を超えた | 伸びずに、はみ出したまま表示する。破線は出ない |
+
+- 間違いではないため、エラーや警告にはなりません。破線は、書き出した画像には入りません。
+- 破線をなくすには、`height` を大きくするか、`auto` にします。
+- 内側の部品が伸びて外側にも収まらなくなると、外側も伸びます。
+- 下の例では、`height="60"` の `<box>` が中身に合わせて伸びています。破線は、例には出ません。「サンプルを開く」の「中身が収まらない画面」で確かめられます。
+
+```xml
+<column gap="8">
+    <box height="60" padding="8" gap="8">
+        <text>1行目</text>
+        <text>2行目</text>
+        <text>3行目</text>
+    </box>
+    <text>伸びた分だけ下にずれる</text>
+</column>
+```
+
+### 文字の書き方
+
+要素の中と `text` 属性、記号の書き方。
+
+| 書き方 | 意味 |
+| --- | --- |
+| `<button>保存</button>` | 要素の中に書く |
+| `<button text="保存" />` | `text` 属性に書く。表示は同じ |
+| `&lt;` | 「<」を表示する |
+| `&amp;` | 「&」を表示する |
+| `<!-- メモ -->` | 表示しないメモ（コメント） |
+
+- 両方に書いた場合は、要素の中の文字を使い、警告します。
+- 前後の空白は除き、途中の改行と連続する空白は1つにまとめます。
+- `<row>` や `<box>` に直接書いた文字は表示されません。`<text>` で囲みます。
+
+```xml
+<row gap="8">
+    <button>保存</button>
+    <button text="保存" />
+</row>
+<text>A &amp; B &lt; C</text>
+```
+
+## 配置
+
+### row
+
+横並び。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：すべての部品・`<use>`
+- 中の部品を左から順に並べます。右端に寄せるには `justify` か `<spacer>` を使います。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row gap="8" justify="between" align="center">
+    <heading level="2">ユーザー一覧</heading>
+    <button variant="primary">追加</button>
+</row>
+```
+
+### column
+
+縦並び。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：すべての部品・`<use>`
+- `<row>` の中に置くと、左右に分かれた画面を作れます。
+- 枠のない領域としても使えます（HTML の `div` に近いもの）。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row gap="16">
+    <column width="100" gap="8">
+        <link>ホーム</link>
+        <link>設定</link>
+    </column>
+    <column width="fill" gap="8">
+        <heading level="2">ホーム</heading>
+        <text>ようこそ</text>
+    </column>
+</row>
+```
+
+### header
+
+画面や領域の上部。横並び。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：すべての部品・`<use>`
+- 上下中央に揃うほかは、`<row>` と同じです。書いた順に並ぶため、上部に置くには先頭に書きます。
+- 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 上下方向の揃え | `start` / `center` / `end` / `stretch` | `center`（上下中央に揃える） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<header padding="8" justify="between">
+    <heading level="2">サンプルアプリ</heading>
+    <button>ログアウト</button>
+</header>
+<divider />
+```
+
+### footer
+
+画面や領域の下部。横並び。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：すべての部品・`<use>`
+- 上下中央に揃うほかは、`<row>` と同じです。画面の下端に付けるには、前に `<main>` を置きます。
+- 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
+- `<dialog>` のボタン欄にも使えます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 上下方向の揃え | `start` / `center` / `end` / `stretch` | `center`（上下中央に揃える） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<divider />
+<footer padding="8" justify="center">
+    <text>フッター</text>
+</footer>
+```
+
+### main
+
+主な内容の領域。残りを埋める。縦並び。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：すべての部品・`<use>`
+- 大きさを省略すると残りの領域を埋めるほかは、`<column>` と同じです。
+- `<header>` と `<footer>` の間に置くと、`<footer>` が下端に付きます。
+- `<row>` の中でメニューと並べると、残りの幅を埋めます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | `fill`。横並びの中では、残りの幅を埋める |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | `fill`。縦並びの中では、残りの高さを埋める |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<header padding="8" justify="between">
+    <heading level="2">サンプルアプリ</heading>
+    <button>ログアウト</button>
+</header>
+<divider />
+<main padding="16 8">
+    <text>本文</text>
+</main>
+<divider />
+<footer padding="8" justify="center">
+    <text>フッター</text>
+</footer>
+```
+
+```xml
+<row gap="16">
+    <menu width="100" selected="ホーム">
+        <item>ホーム</item>
+        <item>設定</item>
+    </menu>
+    <main gap="8">
+        <heading level="2">ホーム</heading>
+        <text>ようこそ</text>
+    </main>
+</row>
+```
+
+### sidebar
+
+左右に置くメニューなどの領域。縦並び。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：すべての部品・`<use>`
+- 幅を省略すると200pxになるほかは、`<column>` と同じです。
+- `<row>` の中で `<main>` と並べます。右に置くには、`<main>` の後に書きます。
+- 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 200px |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row height="fill">
+    <sidebar padding="8">
+        <menu selected="ユーザー">
+            <item>ホーム</item>
+            <item>ユーザー</item>
+        </menu>
+    </sidebar>
+    <divider />
+    <main padding="16">
+        <heading level="2">ユーザー一覧</heading>
+    </main>
+</row>
+```
+
+### box
+
+枠付きの領域。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：すべての部品・`<use>`
+- 中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。
+- `open="true"` は見出しに「▾」を付け、`open="false"` は「▸」を付けて中身を隠します。閉じている間は `height` を使いません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `title` | 枠の上部に付ける見出し | 文字 | 見出しなし |
+| `titleAlign` | `title` の位置。`title` があるときだけ使える | `start` / `center` | `start`（左） |
+| `open` | 折りたためる形で描き、開いているかを決める。`title` があるときだけ使える | `true` / `false` | 折りたためない普通の枠 |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<box title="詳細" padding="16" gap="8">
+    <text>名前：山田</text>
+    <text>所属：開発部</text>
+</box>
+```
+
+```xml
+<column gap="8">
+    <box title="基本設定" open="true" padding="16">
+        <input label="名前" />
+    </box>
+    <box title="詳細設定" open="false" padding="16">
+        <input label="識別子" />
+    </box>
+</column>
+```
+
+### spacer
+
+余白。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：なし
+- 大きさを1つも書かないと、並び方向の残りをすべて埋めます。残りがなければ広がりません。
+- 部品どうしの間隔を揃えるだけなら、親の `gap` を使います。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 横並びの中では、残りの幅をすべて埋める |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では、残りの高さをすべて埋める |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row gap="8">
+    <button>戻る</button>
+    <spacer />
+    <button>下書き</button>
+    <button variant="primary">送信</button>
+</row>
+```
+
+### divider
+
+区切り線。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：なし
+- 縦並びの中では横線、横並びの中では縦線になります。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `width` | 幅。横並びの中では線の太さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では横いっぱい、横並びの中では太さ1px |
+| `height` | 高さ。縦並びの中では線の太さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では太さ1px、横並びの中では並びの高さいっぱい |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<column gap="8">
+    <text>上</text>
+    <divider />
+    <row gap="8">
+        <text>左</text>
+        <divider />
+        <text>右</text>
+    </row>
+</column>
+```
+
+## 文字
+
+### heading
+
+見出し。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `level` | 見出しの大きさ。`1` が最も大きい | `1` / `2` / `3` | `1` |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<heading>画面の題名</heading>
+<heading level="2">大きな区切り</heading>
+<heading level="3">小さな区切り</heading>
+```
+
+### text
+
+本文。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+- 幅に収まらない文字は折り返します。改行を指定する書き方はないため、行を分けるときは `<text>` を分けます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<text>登録した内容は、あとから変更できます。</text>
+```
+
+### link
+
+リンク。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+- 見た目だけです。押しても移動しません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<link>パスワードを忘れた場合</link>
+```
+
+## 入力
+
+### input
+
+1行の入力欄。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：なし
+- 種類を選ぶ属性はありません。パスワードや日付などは、`value` に見せたい文字を書きます。
+- 入力できない欄は、`disabled="true"` と書きます。`<textarea>`・`<select>`・`<checkbox>`・`<radio>`・`<switch>`・`<slider>`・`<button>` にも使えます。
+- 数値は、`textAlign="end"` で右に寄せられます。単位は、横に `<text>` を並べて書きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `label` | 欄の上に出す文字 | 文字 | 表示しない |
+| `placeholder` | 未入力のときの薄い文字 | 文字 | 表示しない |
+| `value` | 入力済みの文字。`placeholder` より優先 | 文字 | 未入力 |
+| `textAlign` | 欄の中の文字を寄せる向き。`value` と `placeholder` に効く | `start` / `center` / `end` | `start`（左） |
+| `disabled` | 押せない、入力できない状態にするか。薄く表示する | `true` / `false` | `false`（普通の状態） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では横いっぱい。それ以外では200px |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<column gap="12">
+    <input label="入力前" placeholder="例：山田太郎" />
+    <input label="入力済み" value="山田太郎" />
+    <input label="パスワード" value="●●●●●●●●" />
+    <input label="日付" value="2026/04/01" />
+    <input label="電話番号（必須）" />
+    <input label="利用者番号（変更できません）" value="1024" disabled="true" />
+</column>
+```
+
+```xml
+<row gap="8" align="end">
+    <input label="金額" value="12,000" textAlign="end" width="120" />
+    <text margin="0 0 6 0">円</text>
+</row>
+```
+
+```xml
+<column gap="16">
+    <row gap="8">
+        <input placeholder="名前で検索" width="fill" />
+        <button>検索</button>
+    </row>
+    <column gap="4">
+        <input label="メールアドレス" value="yamada@" />
+        <text>※ 正しい形式で入力してください</text>
+    </column>
+</column>
+```
+
+### textarea
+
+複数行の入力欄。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：なし
+- `value` と `placeholder` の中で改行するには、`&#10;` と書きます。コードの中で直接改行しても、空白として扱います。
+- 行が増えて収まらなければ、欄が下に伸びます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `label` | 欄の上に出す文字 | 文字 | 表示しない |
+| `placeholder` | 未入力のときの薄い文字 | 文字 | 表示しない |
+| `value` | 入力済みの文字。`placeholder` より優先 | 文字 | 未入力 |
+| `disabled` | 押せない、入力できない状態にするか。薄く表示する | `true` / `false` | `false`（普通の状態） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では横いっぱい。それ以外では200px |
+| `height` | 高さ。`label` を含む | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 3行分ほど。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<textarea label="備考" placeholder="自由に入力" height="120" />
+```
+
+```xml
+<textarea label="備考" value="1行目&#10;2行目" />
+```
+
+### select
+
+選択欄。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`
+- 項目は `<item>` で書きます。選択中の項目だけを表示し、候補の一覧は開きません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `label` | 欄の上に出す文字 | 文字 | 表示しない |
+| `selected` | 選択中にする項目の名前 | 文字 | 最初の項目を選択中にする |
+| `textAlign` | 欄の中の文字を寄せる向き。「▼」は右端のまま | `start` / `center` / `end` | `start`（左） |
+| `disabled` | 押せない、入力できない状態にするか。薄く表示する | `true` / `false` | `false`（普通の状態） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では横いっぱい。それ以外では200px |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<select label="権限" selected="一般">
+    <item>管理者</item>
+    <item>一般</item>
+</select>
+```
+
+```xml
+<row gap="8">
+    <input label="単価" value="1,200" textAlign="end" width="120" />
+    <select label="数量" selected="10" textAlign="end" width="120">
+        <item>1</item>
+        <item>10</item>
+    </select>
+</row>
+```
+
+### checkbox
+
+チェックボックス。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `checked` | 選択中にするか | `true` / `false` | `false`（選択なし） |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `disabled` | 押せない、入力できない状態にするか。薄く表示する | `true` / `false` | `false`（普通の状態） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<checkbox checked="true">通知を受け取る</checkbox>
+<checkbox>利用規約に同意する</checkbox>
+```
+
+### radio
+
+単一選択のボタン。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+- 1つずつ独立して扱います。複数を選択中にしても警告しません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `checked` | 選択中にするか | `true` / `false` | `false`（選択なし） |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `disabled` | 押せない、入力できない状態にするか。薄く表示する | `true` / `false` | `false`（普通の状態） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row gap="16">
+    <radio checked="true">メール</radio>
+    <radio>電話</radio>
+</row>
+```
+
+### switch
+
+オンとオフの切り替え。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `checked` | オンにするか | `true` / `false` | `false`（オフ） |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `disabled` | 押せない、入力できない状態にするか。薄く表示する | `true` / `false` | `false`（普通の状態） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<switch checked="true">自動で更新する</switch>
+<switch>通知音を鳴らす</switch>
+```
+
+### slider
+
+つまみで値を選ぶ欄。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：なし
+- `min`・`max`・`value` は、つまみの位置を決めるためのものです。画面には表示しないため、見せるときは `<text>` を並べます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `direction` | 置く向き。`row` は横、`column` は縦 | `column` / `row` | `row`（横） |
+| `label` | 欄の上に出す文字 | 文字 | 表示しない |
+| `min` | 左端の値。縦置きでは下端の値。`max` より小さくする | 数値（負の数も使える） | 0 |
+| `max` | 右端の値。縦置きでは上端の値 | 数値（負の数も使える） | 100 |
+| `value` | 選んでいる値。`min` から `max` の間で書く | 数値（負の数も使える） | `min` と `max` の真ん中 |
+| `disabled` | 押せない、入力できない状態にするか。薄く表示する | `true` / `false` | `false`（普通の状態） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では横いっぱい。それ以外では200px。縦置きでは内容に合わせる |
+| `height` | 高さ。`label` を含む | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦置きでは線の部分が120px。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<slider label="音量" value="70" />
+<row gap="8" align="center">
+    <text>16℃</text>
+    <slider min="16" max="30" value="22" width="fill" />
+    <text>30℃</text>
+</row>
+```
+
+```xml
+<row gap="16">
+    <slider direction="column" label="低音" value="70" />
+    <slider direction="column" label="高音" value="40" />
+</row>
+```
+
+### button
+
+ボタン。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+- 横いっぱいに広げるには `width="fill"` と書きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `variant` | `primary` で主要なボタンにする | `primary` | 通常のボタン（枠線のみ） |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `disabled` | 押せない、入力できない状態にするか。薄く表示する | `true` / `false` | `false`（普通の状態） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 文字の幅に合わせる |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 文字の高さに合わせる |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row gap="8">
+    <button variant="primary">保存</button>
+    <button>キャンセル</button>
+</row>
+<button width="fill">横いっぱい</button>
+```
+
+```xml
+<row gap="8">
+    <button variant="primary" disabled="true">登録</button>
+    <button disabled="true">削除</button>
+</row>
+```
+
+## 表示
+
+### image
+
+画像の仮枠。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+- ×印の枠に説明文を重ねます。実際の画像は表示できません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では横いっぱい。それ以外では160px |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 120px。横並びの中では、並びが120pxより高ければその高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<image width="200" height="120">商品写真</image>
+```
+
+### badge
+
+状態や件数を示す小さなラベル。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：文字
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `variant` | `primary` で濃い背景にする | `primary` | 枠線のみ |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 文字の幅に合わせる |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 文字の高さに合わせる |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row gap="8" align="center">
+    <text>お知らせ</text>
+    <badge variant="primary">3</badge>
+    <badge>公開中</badge>
+</row>
+```
+
+### list
+
+箇条書き。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`
+- 項目は `<item>` で書きます。
+- `<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
+- `marker` は段ごとに決めます。番号は、段ごとに1から数えます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `marker` | 項目の前に付ける印。`bullet` は「•」、`number` は番号 | `bullet` / `number` | `bullet`（「•」） |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<list>
+    <item>項目1</item>
+    <item>項目2</item>
+</list>
+```
+
+```xml
+<list marker="number">
+    <item>申し込む
+        <list>
+            <item>名前を入力する</item>
+            <item>送信する</item>
+        </list>
+    </item>
+    <item>確認メールを開く</item>
+</list>
+```
+
+### table
+
+表。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<tr>`
+- 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
+- 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<table>
+    <tr><th>名前</th><th width="80">操作</th></tr>
+    <tr><td>山田</td><td><link>編集</link></td></tr>
+    <tr><td>佐藤</td><td><link>編集</link></td></tr>
+</table>
+```
+
+### menu
+
+メニュー。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`
+- 項目は `<item>` で書きます。
+- `<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
+- 内側を閉じた形で描くには、`<item>` に `open="false"` を付けます。
+- 横に並べる `<menu>` は、入れ子にできません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `direction` | 並べる向き。`column` は縦、`row` は横 | `column` / `row` | `column`（縦） |
+| `selected` | 選択中にする項目の名前。直下の項目だけを指す | 文字 | 選択なし |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<menu selected="ユーザー">
+    <item>ホーム</item>
+    <item>ユーザー</item>
+</menu>
+<menu direction="row" selected="ホーム">
+    <item>ホーム</item>
+    <item>設定</item>
+</menu>
+```
+
+```xml
+<menu>
+    <item>ホーム</item>
+    <item>設定
+        <menu selected="ユーザー">
+            <item>ユーザー</item>
+            <item>権限</item>
+        </menu>
+    </item>
+    <item open="false">履歴
+        <menu>
+            <item>操作の記録</item>
+        </menu>
+    </item>
+</menu>
+```
+
+### tabs
+
+タブの見出し。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`
+- 項目は `<item>` で書きます。
+- 描くのは見出しだけです。選択中のタブの中身は、`<tabs>` の下に普通の部品として書きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `selected` | 選択中にする項目の名前 | 文字 | 最初の項目を選択中にする |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<tabs selected="履歴">
+    <item>基本情報</item>
+    <item>履歴</item>
+</tabs>
+<text>履歴の内容</text>
+```
+
+## 重ね表示
+
+### dialog
+
+画面の中央か端に重ねる領域。
+
+- 書ける場所：`<dialog>`・`<screen>`・`<component>`
+- 中に書けるもの：すべての部品・`<dialog>`・`<use>`
+- `<screen>` か `<dialog>` の直下にだけ書けます。背景の画面は、薄暗く覆います。
+- 並べて書くと、プレビューの見出しの選択欄で、表示するものを切り替えられます。
+- 直下で補完を開くと、「はい／いいえ」などのボタンを選んで挿入できます。
+- `<dialog>` の直下に書くと、外側の `<dialog>` の上に重ねて表示します。
+- `left`・`right` は画面の高さいっぱい、`top`・`bottom` は画面の幅いっぱいに広がります。
+- 中の部品は縦に並びます。場所は `position` で決めるため、`margin` は使えません。場所は、画面が下に伸びていても、本来の高さの範囲で決めます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `name` | プレビューで選ぶときの名前。画面には表示しない | 文字 | `title` を使う。それもなければ「ダイアログ1」のような番号 |
+| `exportName` | 画像のファイル名に、`name` の代わりに使う名前 | 文字 | プレビューで選ぶときの名前を使う |
+| `title` | 上部に付ける見出し | 文字 | 見出しなし |
+| `titleAlign` | `title` の位置。`title` があるときだけ使える | `start` / `center` | `start`（左） |
+| `position` | 置く場所。`left`・`right`・`top`・`bottom` は、画面の端に付ける | `center` / `left` / `right` / `top` / `bottom` | `center`（中央） |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 幅。`top`・`bottom` では使えない | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | `center` は480px、`left`・`right` は320px。画面の幅が足りなければ画面に合わせる |
+| `height` | 高さ。`left`・`right` では使えない | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる |
+
+```xml
+<text>背景の画面</text>
+<dialog title="削除の確認" width="280" padding="16" gap="16">
+    <text>このユーザーを削除しますか？</text>
+    <row gap="8" justify="end">
+        <button>キャンセル</button>
+        <button variant="primary">削除</button>
+    </row>
+</dialog>
+```
+
+```xml
+<dialog name="編集" title="編集" width="320" padding="16">
+    <input label="名前" />
+    <dialog name="破棄の確認" width="240" padding="16">
+        <text>変更を破棄しますか？</text>
+    </dialog>
+</dialog>
+```
+
+```xml
+<text>背景の画面</text>
+<dialog title="絞り込み" position="right" width="180" padding="16" gap="16">
+    <checkbox>在庫あり</checkbox>
+    <button variant="primary">適用</button>
+</dialog>
+```
+
+## 画面と項目
+
+### screen
+
+1つの画面。最上位に書く。
+
+- 書ける場所：最上位・`<project>`
+- 中に書けるもの：すべての部品・`<dialog>`・`<use>`
+- 中の部品は縦に並びます。
+- 中身が高さを超えると、画面を下に伸ばして全体を表示します。プレビューには、本来の高さに破線を出します。
+- 大きさは、枠の内側（クライアント領域）のものです。`frame` の枠はその外側に付くため、付け外ししても中の配置は変わりません。画像には枠も含まれ、その分だけ大きくなります。
+- `exportName` を書くと、書き出すファイル名だけを変えられます。例えば `exportName="user-list"` なら `user-list.png` になり、`<dialog>` を重ねた画像は `user-list_edit.png` のように、それぞれの名前をつなぎます。
+- `height="auto"` では余りの高さがないため、直下の `height="fill"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100pxです。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `version` | ファイル形式の版 | `1` | `1` |
+| `name` | 画面の名前。ファイル名にも使う | 文字 | 名前なし |
+| `exportName` | ファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
+| `device` | 定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800 | `phone` / `tablet` / `desktop` | `desktop` |
+| `frame` | 画面の外側に付ける枠。`window` はウィンドウ、`browser` はブラウザ | `window` / `browser` | 枠なし |
+| `title` | 枠の題名か、タブに出す文字。`frame` があるときだけ使える | 文字 | `name` を使う |
+| `url` | アドレス欄に出す文字。`frame="browser"` でだけ使える | 文字 | 空 |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 画面の幅。`device` より優先。枠は含まない | 数値（px） | `device` の幅 |
+| `height` | 画面の高さ。`device` より優先。`auto` は中身に合わせる。枠は含まない | 数値（px） / `auto` | `device` の高さ |
+
+```xml
+<screen version="1" name="ログイン" width="320" height="200" padding="16" gap="16">
+    <heading>ログイン</heading>
+    <input label="メールアドレス" />
+    <button variant="primary">次へ</button>
+</screen>
+```
+
+```xml
+<screen version="1" name="お知らせ" width="320" height="auto" padding="16">
+    <text>高さは中身に合わせる</text>
+</screen>
+```
+
+```xml
+<screen version="1" name="設定" width="320" height="100" padding="16" frame="window">
+    <switch checked="true">自動で更新する</switch>
+</screen>
+```
+
+```xml
+<screen version="1" name="ユーザー一覧" width="320" height="100" padding="16" frame="browser" url="https://example.com/users">
+    <heading level="2">ユーザー一覧</heading>
+</screen>
+```
+
+### item
+
+項目。
+
+- 書ける場所：`<select>`・`<list>`・`<menu>`・`<tabs>`
+- 中に書けるもの：文字・`<list>`・`<menu>`
+- 表示する文字が長いときや、同じ文字の項目があるときは、`name` を付けると選びやすくなります。
+- `<list>` の項目には `<list>` を、`<menu>` の項目には `<menu>` を1つ書けます。`<tabs>` と `<select>` の項目には、文字だけを書けます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `name` | `selected` で指定するときの名前 | 文字 | 表示する文字が名前になる |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `open` | 内側の `<menu>` を開いた形で描くか。内側に `<menu>` がある項目だけで使える | `true` / `false` | `true`（開いた形） |
+
+```xml
+<tabs selected="history">
+    <item name="basic">基本情報</item>
+    <item name="history" text="変更履歴（過去1年分）" />
+</tabs>
+```
+
+### tr
+
+表の行。
+
+- 書ける場所：`<table>`
+- 中に書けるもの：`<th>`・`<td>`
+
+```xml
+<table>
+    <tr><th>名前</th><th>所属</th></tr>
+    <tr><td>山田</td><td>開発部</td></tr>
+</table>
+```
+
+### th
+
+表の見出しのセル。
+
+- 書ける場所：`<tr>`
+- 中に書けるもの：文字・すべての部品・`<use>`
+- 文字も部品も置けます。複数あれば横に並びます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `textAlign` | 中身を寄せる向き。一番上の行に書くと、その列の下のセルにも効く | `start` / `center` / `end` | `start`（左） |
+| `width` | 列の幅 | 数値（px） | 内容から自動で決まる |
+
+```xml
+<table>
+    <tr><th width="80">番号</th><th>名前</th></tr>
+    <tr><td>1</td><td>山田</td></tr>
+</table>
+```
+
+```xml
+<table>
+    <tr><th>品名</th><th width="100" textAlign="end">金額</th></tr>
+    <tr><td>りんご</td><td>120</td></tr>
+    <tr><td>みかん</td><td>1,200</td></tr>
+</table>
+```
+
+### td
+
+表のセル。
+
+- 書ける場所：`<tr>`
+- 中に書けるもの：文字・すべての部品・`<use>`
+- 文字も部品も置けます。複数あれば横に並びます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `textAlign` | 中身を寄せる向き | `start` / `center` / `end` | 一番上の行の `<th>` と同じ。そこにもなければ `start`（左） |
+| `width` | 列の幅 | 数値（px） | 内容から自動で決まる |
+
+```xml
+<table>
+    <tr><th>名前</th><th>操作</th></tr>
+    <tr><td>山田</td><td><button>編集</button><button>削除</button></td></tr>
+</table>
+```
+
+## プロジェクト
+
+### project
+
+複数の画面をまとめる。.wfproj の最上位に書く。
+
+- 書ける場所：最上位
+- 中に書けるもの：`<screen>`・`<component>`
+- `<screen>` と `<component>` は、どの順番で書いても構いません。
+- 普段はツールが書くため、コード欄には表示しません。コード欄には、一覧で選んだ画面か共通部品だけを表示します。
+- 全体のコードは、一覧のプロジェクト名の「…」から表示できます。
+- 別のエディタで書くときや、誤りのある `.wfproj` を直すときに使います。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `version` | ファイル形式の版 | `1` | `1` |
+| `name` | プロジェクトの名前。ファイル名にも使う | 文字 | 名前なし |
+| `exportName` | ファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
+
+```xml
+<project version="1" name="サンプルアプリ">
+    <screen name="ログイン" width="320" height="120" padding="16" gap="16">
+        <heading>ログイン</heading>
+        <button variant="primary">次へ</button>
+    </screen>
+
+    <screen name="ホーム" width="320" height="120" padding="16">
+        <text>ようこそ</text>
+    </screen>
+</project>
+```
+
+### component
+
+共通部品。複数の画面で使い回す部品をまとめる。
+
+- 書ける場所：`<project>`
+- 中に書けるもの：すべての部品・`<dialog>`・`<use>`
+- `.wfproj` で使えます。一覧の「共通部品」の「＋」で追加できます。
+- 中の部品は縦に並びます。別の共通部品も呼び出せますが、互いに呼び出し合うとエラーになります。
+- `<dialog>` を入れると、同じダイアログを複数の画面で使い回せます。1つの共通部品に、`<dialog>` とほかの部品は混ぜられません。
+- 置いたときの大きさは、`<use>` の `width` と `height` で決めます。`previewWidth` と `previewHeight` は、共通部品を選んでいるときのプレビューと、その画像の書き出しだけに使います。
+- 一覧で名前を変えると、呼び出している `<use>` も書き換わります。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `name` | 共通部品の名前。`<use>` で呼び出すときに使う | 文字 | 名前なし。呼び出せないため警告する |
+| `exportName` | 画像のファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
+| `previewWidth` | 共通部品だけを表示するときの幅。`<use>` で置いたときの幅は変わらない | 数値（px） | 使っている最初の画面の幅。使う画面がなければ1280px |
+| `previewHeight` | 共通部品だけを表示するときの高さ。`<use>` で置いたときの高さは変わらない | 数値（px） / `auto` | `auto`（中身に合わせる） |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+
+共通部品：
+
+```xml
+<component name="上部" previewWidth="320" padding="8" gap="8">
+    <heading level="2">サンプルアプリ</heading>
+    <divider />
+</component>
+```
+
+画面：
+
+```xml
+<screen name="ホーム" width="320" height="120">
+    <use component="上部" />
+    <text margin="8">ようこそ</text>
+</screen>
+```
+
+共通部品：
+
+```xml
+<component name="削除の確認">
+    <dialog title="削除の確認" width="240" padding="16">
+        <text>削除しますか？</text>
+    </dialog>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="ユーザー一覧" width="400" height="200" padding="16">
+    <text>背景の画面</text>
+    <use component="削除の確認" />
+</screen>
+```
+
+### use
+
+共通部品を呼び出して置く。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：なし
+- `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
+- 中身を入れた `<column>` と同じように並びます。
+- `<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `component` | 呼び出す `<component>` の名前 | 文字 | 省略できない。エラーになり、何も表示しない |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+共通部品：
+
+```xml
+<component name="利用者" padding="8" gap="8">
+    <image width="64" height="48">写真</image>
+    <text>名前</text>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="一覧" width="400" height="160" padding="16">
+    <row gap="16">
+        <use component="利用者" width="1fr" />
+        <use component="利用者" width="1fr" />
+    </row>
+</screen>
+```
+
+## 画面全体の例
+
+### 一覧画面
+
+ヘッダー、サイドバー、表のある基本の画面。
+
+```xml
+<screen version="1" name="ユーザー一覧" width="560" height="440">
+    <header padding="12" justify="between" align="center">
+        <heading>ユーザー一覧</heading>
+        <button variant="primary">追加</button>
+    </header>
+    <divider />
+    <row height="fill">
+        <sidebar width="140" padding="12">
+            <menu selected="ユーザー">
+                <item>ホーム</item>
+                <item>ユーザー</item>
+                <item>設定</item>
+            </menu>
+        </sidebar>
+        <divider />
+        <main padding="16" gap="16">
+            <input label="検索" placeholder="名前で検索" width="fill" />
+            <table>
+                <tr><th>名前</th><th>所属</th><th>状態</th></tr>
+                <tr><td>山田</td><td>開発部</td><td><badge variant="primary">有効</badge></td></tr>
+                <tr><td>佐藤</td><td>営業部</td><td><badge>招待中</badge></td></tr>
+            </table>
+        </main>
+    </row>
+</screen>
+```
+
+### スマートフォンの画面
+
+縦に並べた、幅の狭い画面。
+
+```xml
+<screen version="1" name="ホーム" device="phone">
+    <header padding="16" justify="between" align="center">
+        <heading level="2">ホーム</heading>
+        <link>設定</link>
+    </header>
+    <divider />
+    <main padding="16" gap="16">
+        <image width="fill" height="160">お知らせの画像</image>
+        <heading level="2">最近の記録</heading>
+        <box title="今日" padding="16" gap="8">
+            <text>散歩　30分</text>
+            <text>読書　1時間</text>
+        </box>
+        <box title="昨日" padding="16" gap="8">
+            <text>買い物</text>
+        </box>
+        <button variant="primary" width="fill">記録を追加</button>
+    </main>
+    <divider />
+    <footer padding="16" justify="between">
+        <text>ホーム</text>
+        <link>一覧</link>
+        <link>グラフ</link>
+        <link>その他</link>
+    </footer>
+</screen>
+```
+
+### ダイアログのある画面
+
+表示する状態を切り替える書き方。
+
+```xml
+<screen version="1" name="ユーザーの詳細" width="560" height="440">
+    <header padding="16" justify="between" align="center">
+        <heading>ユーザーの詳細</heading>
+        <row gap="8">
+            <button>履歴</button>
+            <button>編集</button>
+            <button>削除</button>
+        </row>
+    </header>
+    <divider />
+    <main padding="16" gap="8">
+        <text>名前：山田</text>
+        <text>所属：開発部</text>
+    </main>
+
+    <!-- どの dialog を表示するかは、プレビューの上の「ダイアログ」で選びます -->
+    <dialog name="編集" title="ユーザーの編集" width="360" padding="16" gap="16">
+        <input label="名前" value="山田" width="fill" />
+        <select label="所属" width="fill">
+            <item>開発部</item>
+            <item>営業部</item>
+        </select>
+        <row justify="end" gap="8">
+            <button>キャンセル</button>
+            <button variant="primary">保存</button>
+        </row>
+        <!-- 中に書いた dialog は、外側の dialog に重なります -->
+        <dialog name="破棄の確認" title="変更の破棄" width="280" padding="16" gap="16">
+            <text>変更を破棄しますか？</text>
+            <row justify="end" gap="8">
+                <button>戻る</button>
+                <button variant="primary">破棄する</button>
+            </row>
+        </dialog>
+    </dialog>
+    <dialog name="削除の確認" title="ユーザーの削除" width="320" padding="16" gap="16">
+        <text>「山田」を削除しますか？</text>
+        <row justify="end" gap="8">
+            <button>キャンセル</button>
+            <button variant="primary">削除する</button>
+        </row>
+    </dialog>
+    <!-- position を書くと、画面の端に付きます -->
+    <dialog name="履歴" title="変更の履歴" position="right" width="240" padding="16" gap="16">
+        <list>
+            <item>所属を変更（4月1日）</item>
+            <item>登録（3月15日）</item>
+        </list>
+        <spacer />
+        <button>閉じる</button>
+    </dialog>
+</screen>
+```
+
+### 設定画面
+
+ウィンドウの枠と、開閉するメニューや項目のある画面。
+
+```xml
+<screen version="1" name="設定" width="640" height="480" frame="window">
+    <row height="fill">
+        <sidebar width="180" padding="12">
+            <!-- 項目の中に menu を書くと入れ子になり、open="false" で閉じた形になります -->
+            <menu>
+                <item>全般</item>
+                <item>通知
+                    <menu selected="音">
+                        <item>音</item>
+                        <item>メール</item>
+                    </menu>
+                </item>
+                <item open="false">アカウント
+                    <menu>
+                        <item>プロフィール</item>
+                        <item>パスワード</item>
+                    </menu>
+                </item>
+            </menu>
+        </sidebar>
+        <divider />
+        <main padding="16" gap="16">
+            <heading level="2">音</heading>
+            <switch checked="true">通知音を鳴らす</switch>
+            <slider label="音量" value="70" />
+            <box title="時間帯" open="true" padding="16" gap="16">
+                <switch>夜間は鳴らさない</switch>
+                <row gap="16">
+                    <input label="開始" value="22:00" width="fill" />
+                    <input label="終了" value="7:00" width="fill" />
+                </row>
+            </box>
+            <box title="詳細設定" open="false" padding="16">
+                <checkbox>画面を開いている間も鳴らす</checkbox>
+            </box>
+        </main>
+    </row>
+</screen>
+```
+
+### 中身が収まらない画面
+
+画面や部品が下に伸びるときの表示。
+
+```xml
+<screen version="1" name="お知らせ" width="480" height="280">
+    <!-- 中身が収まらないと、画面が下に伸びます。破線は本来の高さです -->
+    <!-- 破線をなくすには、height を大きくするか、height="auto" にします -->
+    <header padding="16">
+        <heading>お知らせ</heading>
+    </header>
+    <divider />
+    <main padding="16" gap="16">
+        <!-- 部品も下に伸び、続く部品はその分だけ下がります -->
+        <box title="メンテナンス" height="100" padding="16" gap="8">
+            <text>4月1日の午前2時から5時まで、サービスを停止します。</text>
+            <text>停止中は、保存していない内容が失われることがあります。</text>
+            <text>作業中の方は、早めに保存してください。</text>
+        </box>
+        <box title="新しい機能" padding="16">
+            <text>一覧を名前で検索できるようになりました。</text>
+        </box>
+    </main>
+</screen>
+```
+
+### 複数の画面と共通部品
+
+プロジェクトで、画面をまとめる書き方。
+
+```xml
+<project version="1" name="サンプルアプリ">
+    <component name="ヘッダー">
+        <header padding="12" justify="between" align="center">
+            <heading level="2">サンプルアプリ</heading>
+            <row gap="16">
+                <link>ホーム</link>
+                <link>ユーザー</link>
+            </row>
+        </header>
+        <divider />
+    </component>
+    <component name="削除の確認">
+        <dialog name="削除の確認" title="削除" width="320" padding="16" gap="16">
+            <text>選んだ項目を削除しますか？</text>
+            <row justify="end" gap="8">
+                <button>キャンセル</button>
+                <button variant="primary">削除する</button>
+            </row>
+        </dialog>
+    </component>
+
+    <screen name="ホーム" width="480" height="400">
+        <use component="ヘッダー" />
+        <main padding="16" gap="16">
+            <heading>ホーム</heading>
+            <text>登録しているユーザーは2人です。</text>
+            <button variant="primary">ユーザーを見る</button>
+        </main>
+    </screen>
+    <screen name="ユーザー一覧" width="480" height="400">
+        <use component="ヘッダー" />
+        <main padding="16" gap="16">
+            <row justify="between" align="center">
+                <heading>ユーザー一覧</heading>
+                <button>削除</button>
+            </row>
+            <table>
+                <tr><th>名前</th><th>所属</th></tr>
+                <tr><td>山田</td><td>開発部</td></tr>
+                <tr><td>佐藤</td><td>営業部</td></tr>
+            </table>
+        </main>
+        <use component="削除の確認" />
+    </screen>
+</project>
+```

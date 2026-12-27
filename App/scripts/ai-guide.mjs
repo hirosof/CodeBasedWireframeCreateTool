@@ -1,0 +1,30 @@
+// AI 用の説明ファイル（skills/ と public/ai-guide.md）を作る。
+// リファレンス、サンプル、scripts/ai-guide.md を変えたら、npm run ai-guide で作り直す。
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+
+const app = join(dirname(fileURLToPath(import.meta.url)), "..");
+const server = await createServer({
+  root: app,
+  configFile: false,
+  logLevel: "error",
+  appType: "custom",
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+});
+try {
+  const { createAiGuide } = await server.ssrLoadModule("/src/core/aiGuide.ts");
+  const files = createAiGuide(readFileSync(join(app, "scripts/ai-guide.md"), "utf8"));
+  // 分け方を変えたときに、古いファイルを残さない
+  rmSync(join(app, "../skills/codebased-wireframe/reference"), { recursive: true, force: true });
+  for (const [path, content] of Object.entries(files)) {
+    const output = join(app, "..", path);
+    mkdirSync(dirname(output), { recursive: true });
+    writeFileSync(output, content);
+    console.log(`${path}: ${content.length}文字`);
+  }
+} finally {
+  await server.close();
+}

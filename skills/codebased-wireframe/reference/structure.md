@@ -1,0 +1,139 @@
+# 画面と項目
+
+## screen
+
+1つの画面。最上位に書く。
+
+- 書ける場所：最上位・`<project>`
+- 中に書けるもの：すべての部品・`<dialog>`・`<use>`
+- 中の部品は縦に並びます。
+- 中身が高さを超えると、画面を下に伸ばして全体を表示します。プレビューには、本来の高さに破線を出します。
+- 大きさは、枠の内側（クライアント領域）のものです。`frame` の枠はその外側に付くため、付け外ししても中の配置は変わりません。画像には枠も含まれ、その分だけ大きくなります。
+- `exportName` を書くと、書き出すファイル名だけを変えられます。例えば `exportName="user-list"` なら `user-list.png` になり、`<dialog>` を重ねた画像は `user-list_edit.png` のように、それぞれの名前をつなぎます。
+- `height="auto"` では余りの高さがないため、直下の `height="fill"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100pxです。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `version` | ファイル形式の版 | `1` | `1` |
+| `name` | 画面の名前。ファイル名にも使う | 文字 | 名前なし |
+| `exportName` | ファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
+| `device` | 定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800 | `phone` / `tablet` / `desktop` | `desktop` |
+| `frame` | 画面の外側に付ける枠。`window` はウィンドウ、`browser` はブラウザ | `window` / `browser` | 枠なし |
+| `title` | 枠の題名か、タブに出す文字。`frame` があるときだけ使える | 文字 | `name` を使う |
+| `url` | アドレス欄に出す文字。`frame="browser"` でだけ使える | 文字 | 空 |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+| `width` | 画面の幅。`device` より優先。枠は含まない | 数値（px） | `device` の幅 |
+| `height` | 画面の高さ。`device` より優先。`auto` は中身に合わせる。枠は含まない | 数値（px） / `auto` | `device` の高さ |
+
+```xml
+<screen version="1" name="ログイン" width="320" height="200" padding="16" gap="16">
+    <heading>ログイン</heading>
+    <input label="メールアドレス" />
+    <button variant="primary">次へ</button>
+</screen>
+```
+
+```xml
+<screen version="1" name="お知らせ" width="320" height="auto" padding="16">
+    <text>高さは中身に合わせる</text>
+</screen>
+```
+
+```xml
+<screen version="1" name="設定" width="320" height="100" padding="16" frame="window">
+    <switch checked="true">自動で更新する</switch>
+</screen>
+```
+
+```xml
+<screen version="1" name="ユーザー一覧" width="320" height="100" padding="16" frame="browser" url="https://example.com/users">
+    <heading level="2">ユーザー一覧</heading>
+</screen>
+```
+
+## item
+
+項目。
+
+- 書ける場所：`<select>`・`<list>`・`<menu>`・`<tabs>`
+- 中に書けるもの：文字・`<list>`・`<menu>`
+- 表示する文字が長いときや、同じ文字の項目があるときは、`name` を付けると選びやすくなります。
+- `<list>` の項目には `<list>` を、`<menu>` の項目には `<menu>` を1つ書けます。`<tabs>` と `<select>` の項目には、文字だけを書けます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `name` | `selected` で指定するときの名前 | 文字 | 表示する文字が名前になる |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+| `open` | 内側の `<menu>` を開いた形で描くか。内側に `<menu>` がある項目だけで使える | `true` / `false` | `true`（開いた形） |
+
+```xml
+<tabs selected="history">
+    <item name="basic">基本情報</item>
+    <item name="history" text="変更履歴（過去1年分）" />
+</tabs>
+```
+
+## tr
+
+表の行。
+
+- 書ける場所：`<table>`
+- 中に書けるもの：`<th>`・`<td>`
+
+```xml
+<table>
+    <tr><th>名前</th><th>所属</th></tr>
+    <tr><td>山田</td><td>開発部</td></tr>
+</table>
+```
+
+## th
+
+表の見出しのセル。
+
+- 書ける場所：`<tr>`
+- 中に書けるもの：文字・すべての部品・`<use>`
+- 文字も部品も置けます。複数あれば横に並びます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `textAlign` | 中身を寄せる向き。一番上の行に書くと、その列の下のセルにも効く | `start` / `center` / `end` | `start`（左） |
+| `width` | 列の幅 | 数値（px） | 内容から自動で決まる |
+
+```xml
+<table>
+    <tr><th width="80">番号</th><th>名前</th></tr>
+    <tr><td>1</td><td>山田</td></tr>
+</table>
+```
+
+```xml
+<table>
+    <tr><th>品名</th><th width="100" textAlign="end">金額</th></tr>
+    <tr><td>りんご</td><td>120</td></tr>
+    <tr><td>みかん</td><td>1,200</td></tr>
+</table>
+```
+
+## td
+
+表のセル。
+
+- 書ける場所：`<tr>`
+- 中に書けるもの：文字・すべての部品・`<use>`
+- 文字も部品も置けます。複数あれば横に並びます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `textAlign` | 中身を寄せる向き | `start` / `center` / `end` | 一番上の行の `<th>` と同じ。そこにもなければ `start`（左） |
+| `width` | 列の幅 | 数値（px） | 内容から自動で決まる |
+
+```xml
+<table>
+    <tr><th>名前</th><th>操作</th></tr>
+    <tr><td>山田</td><td><button>編集</button><button>削除</button></td></tr>
+</table>
+```

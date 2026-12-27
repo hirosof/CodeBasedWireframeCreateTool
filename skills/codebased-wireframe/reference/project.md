@@ -1,0 +1,128 @@
+# プロジェクト
+
+## project
+
+複数の画面をまとめる。.wfproj の最上位に書く。
+
+- 書ける場所：最上位
+- 中に書けるもの：`<screen>`・`<component>`
+- `<screen>` と `<component>` は、どの順番で書いても構いません。
+- 普段はツールが書くため、コード欄には表示しません。コード欄には、一覧で選んだ画面か共通部品だけを表示します。
+- 全体のコードは、一覧のプロジェクト名の「…」から表示できます。
+- 別のエディタで書くときや、誤りのある `.wfproj` を直すときに使います。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `version` | ファイル形式の版 | `1` | `1` |
+| `name` | プロジェクトの名前。ファイル名にも使う | 文字 | 名前なし |
+| `exportName` | ファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
+
+```xml
+<project version="1" name="サンプルアプリ">
+    <screen name="ログイン" width="320" height="120" padding="16" gap="16">
+        <heading>ログイン</heading>
+        <button variant="primary">次へ</button>
+    </screen>
+
+    <screen name="ホーム" width="320" height="120" padding="16">
+        <text>ようこそ</text>
+    </screen>
+</project>
+```
+
+## component
+
+共通部品。複数の画面で使い回す部品をまとめる。
+
+- 書ける場所：`<project>`
+- 中に書けるもの：すべての部品・`<dialog>`・`<use>`
+- `.wfproj` で使えます。一覧の「共通部品」の「＋」で追加できます。
+- 中の部品は縦に並びます。別の共通部品も呼び出せますが、互いに呼び出し合うとエラーになります。
+- `<dialog>` を入れると、同じダイアログを複数の画面で使い回せます。1つの共通部品に、`<dialog>` とほかの部品は混ぜられません。
+- 置いたときの大きさは、`<use>` の `width` と `height` で決めます。`previewWidth` と `previewHeight` は、共通部品を選んでいるときのプレビューと、その画像の書き出しだけに使います。
+- 一覧で名前を変えると、呼び出している `<use>` も書き換わります。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `name` | 共通部品の名前。`<use>` で呼び出すときに使う | 文字 | 名前なし。呼び出せないため警告する |
+| `exportName` | 画像のファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
+| `previewWidth` | 共通部品だけを表示するときの幅。`<use>` で置いたときの幅は変わらない | 数値（px） | 使っている最初の画面の幅。使う画面がなければ1280px |
+| `previewHeight` | 共通部品だけを表示するときの高さ。`<use>` で置いたときの高さは変わらない | 数値（px） / `auto` | `auto`（中身に合わせる） |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+
+共通部品：
+
+```xml
+<component name="上部" previewWidth="320" padding="8" gap="8">
+    <heading level="2">サンプルアプリ</heading>
+    <divider />
+</component>
+```
+
+画面：
+
+```xml
+<screen name="ホーム" width="320" height="120">
+    <use component="上部" />
+    <text margin="8">ようこそ</text>
+</screen>
+```
+
+共通部品：
+
+```xml
+<component name="削除の確認">
+    <dialog title="削除の確認" width="240" padding="16">
+        <text>削除しますか？</text>
+    </dialog>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="ユーザー一覧" width="400" height="200" padding="16">
+    <text>背景の画面</text>
+    <use component="削除の確認" />
+</screen>
+```
+
+## use
+
+共通部品を呼び出して置く。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：なし
+- `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
+- 中身を入れた `<column>` と同じように並びます。
+- `<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `component` | 呼び出す `<component>` の名前 | 文字 | 省略できない。エラーになり、何も表示しない |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+共通部品：
+
+```xml
+<component name="利用者" padding="8" gap="8">
+    <image width="64" height="48">写真</image>
+    <text>名前</text>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="一覧" width="400" height="160" padding="16">
+    <row gap="16">
+        <use component="利用者" width="1fr" />
+        <use component="利用者" width="1fr" />
+    </row>
+</screen>
+```

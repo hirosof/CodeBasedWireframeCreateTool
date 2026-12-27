@@ -1,0 +1,248 @@
+# 画面全体の例
+
+## 一覧画面
+
+ヘッダー、サイドバー、表のある基本の画面。
+
+```xml
+<screen version="1" name="ユーザー一覧" width="560" height="440">
+    <header padding="12" justify="between" align="center">
+        <heading>ユーザー一覧</heading>
+        <button variant="primary">追加</button>
+    </header>
+    <divider />
+    <row height="fill">
+        <sidebar width="140" padding="12">
+            <menu selected="ユーザー">
+                <item>ホーム</item>
+                <item>ユーザー</item>
+                <item>設定</item>
+            </menu>
+        </sidebar>
+        <divider />
+        <main padding="16" gap="16">
+            <input label="検索" placeholder="名前で検索" width="fill" />
+            <table>
+                <tr><th>名前</th><th>所属</th><th>状態</th></tr>
+                <tr><td>山田</td><td>開発部</td><td><badge variant="primary">有効</badge></td></tr>
+                <tr><td>佐藤</td><td>営業部</td><td><badge>招待中</badge></td></tr>
+            </table>
+        </main>
+    </row>
+</screen>
+```
+
+## スマートフォンの画面
+
+縦に並べた、幅の狭い画面。
+
+```xml
+<screen version="1" name="ホーム" device="phone">
+    <header padding="16" justify="between" align="center">
+        <heading level="2">ホーム</heading>
+        <link>設定</link>
+    </header>
+    <divider />
+    <main padding="16" gap="16">
+        <image width="fill" height="160">お知らせの画像</image>
+        <heading level="2">最近の記録</heading>
+        <box title="今日" padding="16" gap="8">
+            <text>散歩　30分</text>
+            <text>読書　1時間</text>
+        </box>
+        <box title="昨日" padding="16" gap="8">
+            <text>買い物</text>
+        </box>
+        <button variant="primary" width="fill">記録を追加</button>
+    </main>
+    <divider />
+    <footer padding="16" justify="between">
+        <text>ホーム</text>
+        <link>一覧</link>
+        <link>グラフ</link>
+        <link>その他</link>
+    </footer>
+</screen>
+```
+
+## ダイアログのある画面
+
+表示する状態を切り替える書き方。
+
+```xml
+<screen version="1" name="ユーザーの詳細" width="560" height="440">
+    <header padding="16" justify="between" align="center">
+        <heading>ユーザーの詳細</heading>
+        <row gap="8">
+            <button>履歴</button>
+            <button>編集</button>
+            <button>削除</button>
+        </row>
+    </header>
+    <divider />
+    <main padding="16" gap="8">
+        <text>名前：山田</text>
+        <text>所属：開発部</text>
+    </main>
+
+    <!-- どの dialog を表示するかは、プレビューの上の「ダイアログ」で選びます -->
+    <dialog name="編集" title="ユーザーの編集" width="360" padding="16" gap="16">
+        <input label="名前" value="山田" width="fill" />
+        <select label="所属" width="fill">
+            <item>開発部</item>
+            <item>営業部</item>
+        </select>
+        <row justify="end" gap="8">
+            <button>キャンセル</button>
+            <button variant="primary">保存</button>
+        </row>
+        <!-- 中に書いた dialog は、外側の dialog に重なります -->
+        <dialog name="破棄の確認" title="変更の破棄" width="280" padding="16" gap="16">
+            <text>変更を破棄しますか？</text>
+            <row justify="end" gap="8">
+                <button>戻る</button>
+                <button variant="primary">破棄する</button>
+            </row>
+        </dialog>
+    </dialog>
+    <dialog name="削除の確認" title="ユーザーの削除" width="320" padding="16" gap="16">
+        <text>「山田」を削除しますか？</text>
+        <row justify="end" gap="8">
+            <button>キャンセル</button>
+            <button variant="primary">削除する</button>
+        </row>
+    </dialog>
+    <!-- position を書くと、画面の端に付きます -->
+    <dialog name="履歴" title="変更の履歴" position="right" width="240" padding="16" gap="16">
+        <list>
+            <item>所属を変更（4月1日）</item>
+            <item>登録（3月15日）</item>
+        </list>
+        <spacer />
+        <button>閉じる</button>
+    </dialog>
+</screen>
+```
+
+## 設定画面
+
+ウィンドウの枠と、開閉するメニューや項目のある画面。
+
+```xml
+<screen version="1" name="設定" width="640" height="480" frame="window">
+    <row height="fill">
+        <sidebar width="180" padding="12">
+            <!-- 項目の中に menu を書くと入れ子になり、open="false" で閉じた形になります -->
+            <menu>
+                <item>全般</item>
+                <item>通知
+                    <menu selected="音">
+                        <item>音</item>
+                        <item>メール</item>
+                    </menu>
+                </item>
+                <item open="false">アカウント
+                    <menu>
+                        <item>プロフィール</item>
+                        <item>パスワード</item>
+                    </menu>
+                </item>
+            </menu>
+        </sidebar>
+        <divider />
+        <main padding="16" gap="16">
+            <heading level="2">音</heading>
+            <switch checked="true">通知音を鳴らす</switch>
+            <slider label="音量" value="70" />
+            <box title="時間帯" open="true" padding="16" gap="16">
+                <switch>夜間は鳴らさない</switch>
+                <row gap="16">
+                    <input label="開始" value="22:00" width="fill" />
+                    <input label="終了" value="7:00" width="fill" />
+                </row>
+            </box>
+            <box title="詳細設定" open="false" padding="16">
+                <checkbox>画面を開いている間も鳴らす</checkbox>
+            </box>
+        </main>
+    </row>
+</screen>
+```
+
+## 中身が収まらない画面
+
+画面や部品が下に伸びるときの表示。
+
+```xml
+<screen version="1" name="お知らせ" width="480" height="280">
+    <!-- 中身が収まらないと、画面が下に伸びます。破線は本来の高さです -->
+    <!-- 破線をなくすには、height を大きくするか、height="auto" にします -->
+    <header padding="16">
+        <heading>お知らせ</heading>
+    </header>
+    <divider />
+    <main padding="16" gap="16">
+        <!-- 部品も下に伸び、続く部品はその分だけ下がります -->
+        <box title="メンテナンス" height="100" padding="16" gap="8">
+            <text>4月1日の午前2時から5時まで、サービスを停止します。</text>
+            <text>停止中は、保存していない内容が失われることがあります。</text>
+            <text>作業中の方は、早めに保存してください。</text>
+        </box>
+        <box title="新しい機能" padding="16">
+            <text>一覧を名前で検索できるようになりました。</text>
+        </box>
+    </main>
+</screen>
+```
+
+## 複数の画面と共通部品
+
+プロジェクトで、画面をまとめる書き方。
+
+```xml
+<project version="1" name="サンプルアプリ">
+    <component name="ヘッダー">
+        <header padding="12" justify="between" align="center">
+            <heading level="2">サンプルアプリ</heading>
+            <row gap="16">
+                <link>ホーム</link>
+                <link>ユーザー</link>
+            </row>
+        </header>
+        <divider />
+    </component>
+    <component name="削除の確認">
+        <dialog name="削除の確認" title="削除" width="320" padding="16" gap="16">
+            <text>選んだ項目を削除しますか？</text>
+            <row justify="end" gap="8">
+                <button>キャンセル</button>
+                <button variant="primary">削除する</button>
+            </row>
+        </dialog>
+    </component>
+
+    <screen name="ホーム" width="480" height="400">
+        <use component="ヘッダー" />
+        <main padding="16" gap="16">
+            <heading>ホーム</heading>
+            <text>登録しているユーザーは2人です。</text>
+            <button variant="primary">ユーザーを見る</button>
+        </main>
+    </screen>
+    <screen name="ユーザー一覧" width="480" height="400">
+        <use component="ヘッダー" />
+        <main padding="16" gap="16">
+            <row justify="between" align="center">
+                <heading>ユーザー一覧</heading>
+                <button>削除</button>
+            </row>
+            <table>
+                <tr><th>名前</th><th>所属</th></tr>
+                <tr><td>山田</td><td>開発部</td></tr>
+                <tr><td>佐藤</td><td>営業部</td></tr>
+            </table>
+        </main>
+        <use component="削除の確認" />
+    </screen>
+</project>
+```

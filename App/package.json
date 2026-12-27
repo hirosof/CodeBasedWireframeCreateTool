@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "licenses": "node scripts/licenses.mjs",
+    "ai-guide": "node scripts/ai-guide.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -1,0 +1,181 @@
+---
+name: codebased-wireframe
+description: CodeBasedWireframeCreateTool で開けるワイヤーフレーム（.wfdata、.wfproj）を XML で書く。画面のワイヤーフレームや画面設計の下書きを頼まれたとき、.wfdata か .wfproj を作る、直すときに使う。
+---
+
+# ワイヤーフレームの書き方
+
+CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを描画するツールです。この説明は、AI がこのツールで開けるコードを書くためのものです。
+
+- ブラウザ版: https://hirosof.github.io/CodeBasedWireframeCreateTool/
+- 部品と属性の説明は、最後の「部品の目次」に並べたファイルにあります。**書く前に、使う部品の説明を読んでください。** 説明にない要素と属性は使えません。
+- 説明の例の多くは、`<screen>` の中に書く部分だけを示しています。
+
+## 進め方
+
+1. どの画面を描くか、何を置くかを決める
+   - 画面の種類や目的がわからないときだけ、先に確認する
+   - 項目名、文言、幅などの細かい点は、仮に決めて書く
+2. ファイルの種類を選ぶ
+
+   | 描くもの | 拡張子 | 一番外側の要素 |
+   |---|---|---|
+   | 画面が1つ | `.wfdata` | `<screen>` |
+   | 画面が複数、または共通部品を使う | `.wfproj` | `<project>` |
+
+3. 大きな領域（`header`・`sidebar`・`main`・`footer`）から書き、その中に部品を入れる
+4. 下の「書き終えたら確かめること」を見直す
+5. 渡す
+   - ファイルを作れるときは、上の拡張子で、UTF-8 で保存する
+   - 作れないときは、コード全体を**1つのコードブロック**で返す。途中を「...」で省かない
+   - 仮に決めたことがあれば、最後に短く伝える
+
+書いた結果の見た目は、AI の側では確かめられません。利用者にツールで開いてもらい、下部に出たエラーや警告の文を伝えてもらえば、それを手がかりに直します。
+
+## 基本の形
+
+1画面のファイル：
+
+```xml
+<screen version="1" name="ログイン" device="phone">
+    <main padding="24" gap="16">
+        <heading>ログイン</heading>
+        <input label="メールアドレス" placeholder="name@example.com" />
+        <input label="パスワード" placeholder="8文字以上" />
+        <button variant="primary" width="fill">ログイン</button>
+    </main>
+</screen>
+```
+
+複数の画面と共通部品のファイル：
+
+```xml
+<project version="1" name="サンプルアプリ">
+    <component name="上部">
+        <header padding="16 24">
+            <heading>サンプルアプリ</heading>
+        </header>
+        <divider />
+    </component>
+
+    <screen name="ホーム" device="desktop">
+        <use component="上部" />
+        <main padding="24" gap="16">
+            <text>ようこそ</text>
+        </main>
+    </screen>
+
+    <screen name="設定" device="desktop">
+        <use component="上部" />
+        <main padding="24" gap="16">
+            <switch checked="true">通知を受け取る</switch>
+        </main>
+    </screen>
+</project>
+```
+
+## 決まり
+
+- **位置は、座標ではなく入れ子で決めます。** 横に並べるときは `<row>`、縦に並べるときは `<column>` に入れます。間隔は `gap`、内側の余白は `padding` で決めます
+- **色、書体、文字の大きさは指定できません。** 見た目は白黒とグレーだけです。強調は、見出しの `level` と、ボタンやバッジの `variant="primary"` で表します
+- **HTML の要素や属性は使えません。** `<div>`・`<p>`・`class`・`style` などは書かず、説明にある要素で書きます
+- 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>` や別の `<screen>` として書きます
+- 特に指定がなければ、フォームは入力前の状態（`placeholder`）で描きます。編集画面や確認画面は、入力済みの値（`value`）で描きます
+- 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフなら `<image height="200">売上のグラフ</image>` のように書きます
+- 字下げは半角スペース4つにします
+
+## 間違えやすい点
+
+- 文字の中の `&` は `&amp;`、`<` は `&lt;` と書く
+- 属性の値は、必ず引用符で囲む。`disabled` のように名前だけでは書けない。`disabled="true"` と書く
+- `version="1"` は、一番外側の要素だけに書く。`<project>` の中の `<screen>` には書かない
+- 大きさに `px` や `%` は付けない。`width="200"` や `width="fill"`、比率なら `width="2fr"` と書く
+- `<row>`・`<column>`・`<box>`・`<screen>` などに、文字を直接書かない。`<text>` で囲む
+- `<dialog>` は、`<screen>` か `<dialog>` の直下にだけ書く
+- `<component>` と `<use>` は、`.wfproj` でだけ使う。画面の名前どうし、共通部品の名前どうしは重複できない
+- 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
+- 選んでいる項目は、`<item>` ではなく親の `selected` に、項目の文字か `name` で書く。番号では書けない
+- `<table>` の中は `<tr>`、その中は `<th>` か `<td>`。`<thead>` や `<tbody>`、セルの結合は使えない
+
+## 書き終えたら確かめること
+
+- 開始タグと終了タグが対応し、一番外側の要素が1つだけか
+- 使った要素と属性が、すべて説明にあるか
+- 横に並べた部品の幅の合計が、画面の幅を超えていないか。幅がはみ出しても、画面は横に伸びない
+- `<use>` の `component` と、`<component>` の `name` が一致しているか
+
+## 部品の目次
+
+使う部品があるファイルだけを読みます。全部を読む必要はありません。
+
+### 共通の話題：[reference/topics.md](reference/topics.md)
+
+- サイズ：`width` と `height` の書き方
+- 余白：`gap`・`padding`・`margin` の使い分け
+- はみ出し：中身が `width` や `height` に収まらないとき
+- 文字の書き方：要素の中と `text` 属性、記号の書き方
+
+### 配置：[reference/layout.md](reference/layout.md)
+
+- `<row>`：横並び
+- `<column>`：縦並び
+- `<header>`：画面や領域の上部。横並び
+- `<footer>`：画面や領域の下部。横並び
+- `<main>`：主な内容の領域。残りを埋める。縦並び
+- `<sidebar>`：左右に置くメニューなどの領域。縦並び
+- `<box>`：枠付きの領域
+- `<spacer>`：余白
+- `<divider>`：区切り線
+
+### 文字：[reference/text.md](reference/text.md)
+
+- `<heading>`：見出し
+- `<text>`：本文
+- `<link>`：リンク
+
+### 入力：[reference/input.md](reference/input.md)
+
+- `<input>`：1行の入力欄
+- `<textarea>`：複数行の入力欄
+- `<select>`：選択欄
+- `<checkbox>`：チェックボックス
+- `<radio>`：単一選択のボタン
+- `<switch>`：オンとオフの切り替え
+- `<slider>`：つまみで値を選ぶ欄
+- `<button>`：ボタン
+
+### 表示：[reference/display.md](reference/display.md)
+
+- `<image>`：画像の仮枠
+- `<badge>`：状態や件数を示す小さなラベル
+- `<list>`：箇条書き
+- `<table>`：表
+- `<menu>`：メニュー
+- `<tabs>`：タブの見出し
+
+### 重ね表示：[reference/dialog.md](reference/dialog.md)
+
+- `<dialog>`：画面の中央か端に重ねる領域
+
+### 画面と項目：[reference/structure.md](reference/structure.md)
+
+- `<screen>`：1つの画面。最上位に書く
+- `<item>`：項目
+- `<tr>`：表の行
+- `<th>`：表の見出しのセル
+- `<td>`：表のセル
+
+### プロジェクト：[reference/project.md](reference/project.md)
+
+- `<project>`：複数の画面をまとめる。.wfproj の最上位に書く
+- `<component>`：共通部品。複数の画面で使い回す部品をまとめる
+- `<use>`：共通部品を呼び出して置く
+
+### 画面全体の例：[reference/samples.md](reference/samples.md)
+
+- 一覧画面：ヘッダー、サイドバー、表のある基本の画面
+- スマートフォンの画面：縦に並べた、幅の狭い画面
+- ダイアログのある画面：表示する状態を切り替える書き方
+- 設定画面：ウィンドウの枠と、開閉するメニューや項目のある画面
+- 中身が収まらない画面：画面や部品が下に伸びるときの表示
+- 複数の画面と共通部品：プロジェクトで、画面をまとめる書き方
