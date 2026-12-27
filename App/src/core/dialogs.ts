@@ -5,6 +5,8 @@ export interface DialogView {
   label: string;
   /** 外側から順に並べた dialog の名前 */
   names: string[];
+  /** names を、書き出すファイル名に使うものに置き換えたもの */
+  exportNames: string[];
   /** 重ねる順に並べた dialog。最後が選んだもの */
   layers: Dialog[];
 }
@@ -19,6 +21,7 @@ export function listDialogs(screen: Screen): DialogView[] {
       const view = {
         label: names.join(" › "),
         names,
+        exportNames: [...(outer?.exportNames ?? []), dialog.exportName || own],
         layers: [...(outer?.layers ?? []), dialog],
       };
       views.push(view);
@@ -30,8 +33,8 @@ export function listDialogs(screen: Screen): DialogView[] {
 }
 
 /** 画像のファイル名に使う名前。「ユーザー一覧_編集_破棄の確認」のように、画面から順につなぐ */
-export const imageTitle = (screenName: string, view: DialogView | undefined): string =>
-  [screenName || "無題", ...(view?.names ?? [])].join("_");
+export const imageTitle = (screenTitle: string, view: DialogView | undefined): string =>
+  [screenTitle || "無題", ...(view?.exportNames ?? [])].join("_");
 
 /**
  * 編集で dialog が変わった後に、選択していたものの番号を求める。

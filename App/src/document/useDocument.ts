@@ -3,7 +3,7 @@ import { DEFAULT_FORMAT, decodeText, encodeText, suggestFileName } from "../core
 import type { TextFormat } from "../core/textFile";
 import { newFileCode } from "../core/newFile";
 import type { NewFile } from "../core/newFile";
-import { joinProject, projectName, splitProject } from "../core/project";
+import { joinProject, projectFileTitle, splitProject } from "../core/project";
 import type { Project } from "../core/project";
 import { parseXml } from "../core/xml";
 import { exportScreen, readScreenFile } from "../core/exchange";
@@ -55,7 +55,7 @@ export function useDocument(options: {
   dialogs: DocumentDialogs;
   initial: DocumentState;
   /** ファイル名の案に使う、画面の名前 */
-  screenName: () => string;
+  screenFileTitle: () => string;
 }) {
   const { platform, dialogs } = options;
   /** プロジェクトに分けていないときの、ファイル全体の内容 */
@@ -158,8 +158,8 @@ export function useDocument(options: {
     const content = text.value;
     const { format, name } = file.value;
     const suggestion = project.value
-      ? suggestFileName(projectName(project.value), "wfproj")
-      : suggestFileName(options.screenName(), "wfdata");
+      ? suggestFileName(projectFileTitle(project.value), "wfproj")
+      : suggestFileName(options.screenFileTitle(), "wfdata");
     const target = await platform.saveAs(name ?? suggestion, encodeText(content, format));
     if (!target) return false;
     file.value = { savedCode: content, name: target.name, fileRef: target.ref, format };

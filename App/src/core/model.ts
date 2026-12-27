@@ -184,6 +184,8 @@ export interface Dialog extends Layout {
   span: Span;
   /** プレビューで選ぶときの名前。省略時は空文字 */
   name: string;
+  /** 書き出すファイル名に、名前の代わりに使う文字。省略時は空文字 */
+  exportName: string;
   title: string;
   width: Size;
   height: Size;

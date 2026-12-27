@@ -29,7 +29,7 @@ function setup(canOverwrite = true) {
       return { name: target, ref: canOverwrite ? target : null };
     },
   };
-  return useDocument({ platform, dialogs, initial: createState("初期"), screenName: () => "画面" });
+  return useDocument({ platform, dialogs, initial: createState("初期"), screenFileTitle: () => "画面" });
 }
 
 beforeEach(() => {

@@ -588,6 +588,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         summary: "プレビューで選ぶときの名前。画面には表示しない",
         omitted: "`title` を使う。それもなければ「ダイアログ1」のような番号",
       },
+      exportName: { summary: "画像のファイル名に、`name` の代わりに使う名前", omitted: "プレビューで選ぶときの名前を使う" },
       title: { summary: "上部に付ける見出し", omitted: "見出しなし" },
       position: {
         summary: "置く場所。`left`・`right`・`top`・`bottom` は、画面の端に付ける",
@@ -647,7 +648,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     keywords: ["画面", "ページ", "スクリーン", "サイズ", "スマートフォン", "ウィンドウ", "ブラウザ", "枠", "タイトルバー", "クライアント領域"],
     attrs: {
       version: { summary: "ファイル形式の版", omitted: "`1`" },
-      name: { summary: "画面の名前。初回保存のファイル名にも使う", omitted: "名前なし" },
+      name: { summary: "画面の名前。ファイル名にも使う", omitted: "名前なし" },
+      exportName: { summary: "ファイル名に、`name` の代わりに使う名前", omitted: "`name` を使う" },
       device: {
         summary: "定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800",
         omitted: "`desktop`",
@@ -668,6 +670,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "中の部品は縦に並びます。",
       "中身が高さを超えると、画面を下に伸ばして全体を表示します。プレビューには、本来の高さに破線を出します。",
       "大きさは、枠の内側（クライアント領域）のものです。`frame` の枠はその外側に付くため、付け外ししても中の配置は変わりません。画像には枠も含まれ、その分だけ大きくなります。",
+      "`exportName` を書くと、書き出すファイル名だけを変えられます。例えば `exportName=\"user-list\"` なら `user-list.png` になり、`<dialog>` を重ねた画像は `user-list_edit.png` のように、それぞれの名前をつなぎます。",
       "`height=\"auto\"` では余りの高さがないため、直下の `height=\"fill\"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100pxです。",
     ],
     examples: [
@@ -763,7 +766,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     keywords: ["プロジェクト", "複数画面", "まとめる"],
     attrs: {
       version: { summary: "ファイル形式の版", omitted: "`1`" },
-      name: { summary: "プロジェクトの名前。初回保存のファイル名にも使う", omitted: "名前なし" },
+      name: { summary: "プロジェクトの名前。ファイル名にも使う", omitted: "名前なし" },
+      exportName: { summary: "ファイル名に、`name` の代わりに使う名前", omitted: "`name` を使う" },
     },
     notes: [
       "`<screen>` と `<component>` は、どの順番で書いても構いません。",
@@ -794,6 +798,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         summary: "共通部品の名前。`<use>` で呼び出すときに使う",
         omitted: "名前なし。呼び出せないため警告する",
       },
+      exportName: { summary: "画像のファイル名に、`name` の代わりに使う名前", omitted: "`name` を使う" },
       previewWidth: {
         summary: "共通部品だけを表示するときの幅。`<use>` で置いたときの幅は変わらない",
         omitted: "使っている最初の画面の幅。使う画面がなければ1280px",

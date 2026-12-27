@@ -7,7 +7,7 @@ import { imageTitle } from "../core/dialogs";
 import { planImages } from "../core/images";
 import type { ImagePlan } from "../core/images";
 import type { Diagnostic, Span } from "../core/model";
-import { projectName } from "../core/project";
+import { projectFileTitle, projectName } from "../core/project";
 import { suggestFileName } from "../core/textFile";
 import { createZip } from "../core/zip";
 import type { ZipFile } from "../core/zip";
@@ -64,13 +64,13 @@ const projectCodeOpen = ref(false);
 const pngOpen = ref(false);
 const exportOpen = ref(false);
 /** 書き出す前に確かめている画面 */
-const exporting = ref({ name: "", source: "" });
+const exporting = ref({ name: "", fileTitle: "", source: "" });
 const editor = useTemplateRef("editor");
 
 const doc = useDocument({
   platform: props.platform,
   initial: props.initial,
-  screenName: () => entries.current.value?.name ?? "",
+  screenFileTitle: () => entries.current.value?.fileTitle ?? "",
   dialogs: {
     confirmUnsaved: async (name) =>
       (await ask("未保存の変更があります", `「${name}」の変更を保存しますか？`, [
@@ -137,17 +137,17 @@ const completionScope = computed((): CompletionScope => {
   return { root: entries.current.value?.kind ?? "screen", components: [...new Set(names)] };
 });
 
-function confirmExport({ id, name }: EntryView) {
+function confirmExport({ id, name, fileTitle }: EntryView) {
   const source = doc.buildScreen(id, name);
   if (source === null) return;
-  exporting.value = { name, source };
+  exporting.value = { name, fileTitle, source };
   exportOpen.value = true;
 }
 
 async function saveExport() {
-  const { name, source } = exporting.value;
+  const { fileTitle, source } = exporting.value;
   // 保存先の選択を取り消したときは、開いたままにする
-  if (await doc.saveScreen(name, source)) exportOpen.value = false;
+  if (await doc.saveScreen(fileTitle, source)) exportOpen.value = false;
 }
 
 async function openProblem(id: number | null, span: Span) {
@@ -172,7 +172,10 @@ function listPngScopes(): PngScope[] {
   const current = entries.current.value;
   if (!current) return [];
   /** 壊れている間に残している、直前の内容は使わない */
-  const source = (item: EntryView) => ({ name: item.name, screen: item.broken ? null : item.screen });
+  const source = (item: EntryView) => ({
+    fileTitle: item.fileTitle,
+    screen: item.broken ? null : item.screen,
+  });
   const skippedIn = (items: EntryView[]) =>
     items.filter((item) => item.broken).map((item) => label(item.name));
 
@@ -184,7 +187,7 @@ function listPngScopes(): PngScope[] {
       images: shown
         ? [
             {
-              fileName: suggestFileName(imageTitle(current.name, dialogView.value), "png"),
+              fileName: suggestFileName(imageTitle(current.fileTitle, dialogView.value), "png"),
               screen: shown,
               dialogs: dialogLayers.value,
             },
@@ -202,7 +205,7 @@ function listPngScopes(): PngScope[] {
       note: `${images.length}枚`,
       images,
       skipped: [],
-      zipName: current.name,
+      zipName: current.fileTitle,
     });
   }
   if (project.value) {
@@ -213,7 +216,7 @@ function listPngScopes(): PngScope[] {
       note: `${images.length}枚`,
       images,
       skipped: skippedIn(screens),
-      zipName: projectName(project.value),
+      zipName: projectFileTitle(project.value),
     });
   }
   return scopes;
@@ -233,7 +236,7 @@ const createPng = ({ screen, dialogs }: ImagePlan, style: PngStyle) =>
 
 async function savePng({ images, zipName }: PngScope, style: PngStyle) {
   if (zipName === null) {
-    const title = imageTitle(entries.current.value?.name ?? "", dialogView.value);
+    const title = imageTitle(entries.current.value?.fileTitle ?? "", dialogView.value);
     return (await doc.saveImage(title, () => createPng(images[0], style))) === true;
   }
   const saved = await doc.saveImages(zipName, async () => {

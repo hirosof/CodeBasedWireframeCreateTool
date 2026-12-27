@@ -115,6 +115,7 @@ export const STRUCTURE_SPECS = {
     attrs: {
       version: { kind: "enum", values: ["1"] },
       name: STRING,
+      exportName: STRING,
       device: { kind: "enum", values: Object.keys(DEVICES) },
       width: NUMBER,
       height: { kind: "screenHeight" },
@@ -128,6 +129,7 @@ export const STRUCTURE_SPECS = {
   dialog: {
     attrs: {
       name: STRING,
+      exportName: STRING,
       title: STRING,
       position: { kind: "enum", values: ["center", "left", "right", "top", "bottom"] },
       ...SIZE,
@@ -147,12 +149,13 @@ export const ELEMENTS: Record<string, ElementSpec> = { ...STRUCTURE_SPECS, ...PA
 /** .wfproj だけで使える要素 */
 export const PROJECT_SPECS = {
   project: {
-    attrs: { version: { kind: "enum", values: ["1"] }, name: STRING },
+    attrs: { version: { kind: "enum", values: ["1"] }, name: STRING, exportName: STRING },
     children: ["screen", "component"],
   },
   component: {
     attrs: {
       name: STRING,
+      exportName: STRING,
       previewWidth: NUMBER,
       previewHeight: { kind: "screenHeight" },
       ...LAYOUT,

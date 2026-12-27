@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { listDialogs } from "./dialogs";
-import { createProjectParser, joinProject, splitProject } from "./project";
+import { createProjectParser, joinProject, projectFileTitle, splitProject } from "./project";
 import type { Project } from "./project";
 
 function split(source: string): Project {
@@ -264,5 +264,30 @@ describe("編集中", () => {
   it("最初から壊れていれば、壊れていることを伝える", () => {
     const [error] = createProjectParser()(edit('<component name="a"><text>')).get(1)!.diagnostics;
     expect(error).toMatchObject({ severity: "error", message: expect.stringContaining("誤りがある") });
+  });
+});
+
+describe("ファイル名に使う名前", () => {
+  it("exportName があれば name の代わりに使い、一覧の名前は変えない", () => {
+    const results = parse(
+      '<screen name="一覧" exportName=" user  list "/><screen name="設定"/><screen name="空" exportName=""/><component name="部品" exportName="part"/>',
+    );
+    expect(results.map(({ name, fileTitle }) => [name, fileTitle])).toEqual([
+      ["一覧", "user list"],
+      ["設定", "設定"],
+      ["空", "空"],
+      ["部品", "part"],
+    ]);
+    expect(results.flatMap(({ problems }) => problems)).toEqual([]);
+  });
+
+  it("書きかけの間も、読み取れれば使う", () => {
+    const entry = { id: 0, kind: "screen" as const, code: '<screen name="一覧" exportName="list"><text></screen>' };
+    expect(createProjectParser()([entry]).get(0)).toMatchObject({ name: "一覧", fileTitle: "list", screen: null });
+  });
+
+  it("プロジェクト", () => {
+    expect(projectFileTitle(split('<project name="アプリ" exportName="app"><screen/></project>'))).toBe("app");
+    expect(projectFileTitle(split('<project name="アプリ"/>'))).toBe("アプリ");
   });
 });

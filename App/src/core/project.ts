@@ -114,29 +114,40 @@ export function joinProject({ head, entries, tail }: Omit<Project, "nextId">): s
 }
 
 export const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
-export const nameOf = (element: XmlElement | null) =>
-  normalize(element?.attrs.find((attr) => attr.name === "name")?.value ?? "");
+const readAttr = (element: XmlElement | null, name: string) =>
+  normalize(element?.attrs.find((attr) => attr.name === name)?.value ?? "");
+export const nameOf = (element: XmlElement | null) => readAttr(element, "name");
+
+const projectRoot = ({ head, tail }: Project) =>
+  parseXml(head === "" ? tail : `${head}</project>`).root;
 
 /** プロジェクトの名前。書かれていなければ空文字 */
-export const projectName = ({ head, tail }: Project): string =>
-  nameOf(parseXml(head === "" ? tail : `${head}</project>`).root);
+export const projectName = (project: Project): string => nameOf(projectRoot(project));
+
+/** ファイル名に使うプロジェクトの名前。exportName がなければ name */
+export function projectFileTitle(project: Project): string {
+  const root = projectRoot(project);
+  return readAttr(root, "exportName") || nameOf(root);
+}
 
 export interface EntryResult {
   /** 一覧に出す名前。書かれていなければ空文字 */
   name: string;
+  /** ファイル名に使う名前。exportName がなければ name */
+  fileTitle: string;
   /** XML として壊れている場合は null。共通部品は、単独で表示するための画面にする */
   screen: Screen | null;
   diagnostics: Diagnostic[];
 }
 
-/** 書きかけの XML から、最上位の要素の名前を読む */
-function guessName(code: string): string | null {
+/** 書きかけの XML から、最上位の要素の属性を読む */
+function guessAttr(code: string, name: string): string | null {
   const element = parser.parse(code).topNode.getChild("Element");
   const tag = element?.getChild("OpenTag") ?? element?.getChild("SelfClosingTag");
   const slice = (node: SyntaxNode | null) => (node ? code.slice(node.from, node.to) : "");
   for (const attr of tag?.getChildren("Attribute") ?? []) {
     const value = attr.getChild("AttributeValue");
-    if (slice(attr.getChild("AttributeName")) === "name" && value) {
+    if (slice(attr.getChild("AttributeName")) === name && value) {
       return normalize(slice(value).slice(1, -1));
     }
   }
@@ -176,7 +187,7 @@ export function createProjectParser() {
       }
       const name = root
         ? nameOf(root)
-        : (guessName(code) ?? lastNames.get(id) ?? "");
+        : (guessAttr(code, "name") ?? lastNames.get(id) ?? "");
       names.set(id, name);
       lastNames.set(id, name);
     }
@@ -235,7 +246,7 @@ export function createProjectParser() {
       entries.map(({ id, kind, code }) => {
         const name = names.get(id)!;
         const root = roots.get(id);
-        let result: Omit<EntryResult, "name">;
+        let result: Omit<EntryResult, "name" | "fileTitle">;
         if (kind === "screen") {
           result = parseScreen(code, findFrom(null));
         } else {
@@ -266,7 +277,8 @@ export function createProjectParser() {
           add("warning", "共通部品には「name」を付けてください。名前がないと呼び出せません");
         }
         seen.add(key);
-        return [id, { name, ...result }];
+        const exportName = root ? readAttr(root, "exportName") : guessAttr(code, "exportName");
+        return [id, { name, fileTitle: exportName || name, ...result }];
       }),
     );
   };

@@ -10,6 +10,8 @@ export interface EntryView {
   id: number;
   kind: EntryKind;
   name: string;
+  /** ファイル名に使う名前 */
+  fileTitle: string;
   /** 検査した時点のコード */
   code: string;
   /** XML として壊れている間は、直前の正常な内容。なければ null */
@@ -40,11 +42,12 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
     const sources = listSources();
     const results = parse(sources);
     items.value = sources.map(({ id, kind, code: source }) => {
-      const { name, screen, diagnostics } = results.get(id)!;
+      const { name, fileTitle, screen, diagnostics } = results.get(id)!;
       return {
         id,
         kind,
         name,
+        fileTitle,
         code: source,
         screen: screen ?? previous.get(id) ?? null,
         broken: screen === null,

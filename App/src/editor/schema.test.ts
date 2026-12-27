@@ -73,5 +73,5 @@ it("値が空なら絞り込まずに出し、書き始めたら絞り込む", (
 
 it("project の中では、画面と共通部品だけを出す", () => {
   expect(complete("<project><|</project>", PROJECT)).toEqual(["screen", "component"]);
-  expect(complete("<project |></project>", PROJECT)).toEqual(["version", "name"]);
+  expect(complete("<project |></project>", PROJECT)).toEqual(["version", "name", "exportName"]);
 });

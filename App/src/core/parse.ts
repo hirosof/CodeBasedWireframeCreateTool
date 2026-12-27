@@ -677,6 +677,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
       span: element.span,
       position,
       name: normalize(attrs.get("name") ?? ""),
+      exportName: normalize(attrs.get("exportName") ?? ""),
       title: attrs.get("title") ?? "",
       ...readSize(attrs),
       ...readLayout(attrs),

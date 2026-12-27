@@ -12,7 +12,8 @@ export interface ImagePlan {
 
 /** 画像にする画面。XML が壊れていれば screen は null */
 export interface ImageSource {
-  name: string;
+  /** ファイル名に使う名前 */
+  fileTitle: string;
   screen: Screen | null;
 }
 
@@ -28,11 +29,11 @@ export function planImages(sources: readonly ImageSource[]): ImagePlan[] {
     used.add(fileName.toLowerCase());
     return fileName;
   }
-  return sources.flatMap(({ name, screen }) =>
+  return sources.flatMap(({ fileTitle, screen }) =>
     screen === null
       ? []
       : [undefined, ...listDialogs(screen)].map((view) => ({
-          fileName: claim(imageTitle(name, view)),
+          fileName: claim(imageTitle(fileTitle, view)),
           screen,
           dialogs: view?.layers ?? [],
         })),
