@@ -35,6 +35,9 @@ interface Item {
 const readsText = (name: string) =>
   Object.hasOwn(ELEMENTS, name) && Object.hasOwn(ELEMENTS[name].attrs, "text");
 
+/** 項目の中に入れ子で書ける部品 */
+const NESTED_ELEMENTS = ELEMENTS.item.children;
+
 const countLines = (space: string) => space.split("\n").length - 1;
 
 function render(source: string): string {
@@ -122,6 +125,20 @@ function render(source: string): string {
     return `${renderTag(open)}${inner.join("")}</${name}>`;
   }
 
+  const elementName = (node: SyntaxNode) => {
+    const tag = node.getChild("OpenTag") ?? node.getChild("SelfClosingTag");
+    return tag ? slice(tag.getChild("TagName")!) : "";
+  };
+
+  /**
+   * 入れ子の list か menu を持つ item か。
+   * 文字が後ろにもあると、改行を足したときに文字の間の空白が増えるため、先頭だけにある場合に限る
+   */
+  const isNestedItem = (name: string, items: readonly Item[]) =>
+    name === "item" &&
+    items.every((child, i) => child.kind !== "text" || i === 0) &&
+    items.every((child) => child.kind !== "element" || NESTED_ELEMENTS.includes(elementName(child.node)));
+
   function renderItem(item: Item, depth: number): string {
     const open = item.node.getChild("OpenTag");
     if (item.kind !== "element" || !open) return renderFlat(item);
@@ -129,6 +146,13 @@ function render(source: string): string {
     const { items, after } = readItems(item.node);
     const hasElement = items.some((child) => child.kind === "element");
     const hasText = items.some((child) => child.kind === "text");
+    const closing = (space: string) =>
+      `\n${countLines(space) > 1 ? "\n" : ""}${INDENT.repeat(depth)}</${name}>`;
+    if (hasElement && isNestedItem(name, items)) {
+      const label = hasText ? items[0].text : "";
+      const rest = hasText ? items.slice(1) : items;
+      return `${renderTag(open)}${label}${renderBlock(rest, after, depth + 1)}${closing(after)}`;
+    }
     if (items.length === 0 || (hasText && !hasElement) || (hasElement && readsText(name))) {
       return renderFlat(item);
     }
@@ -136,9 +160,7 @@ function render(source: string): string {
       const flat = renderFlat(item);
       if (!flat.includes("\n") && depth * INDENT.length + flat.length <= MAX_LINE) return flat;
     }
-    const body = renderBlock(items, after, depth + 1);
-    const blank = countLines(after) > 1 ? "\n" : "";
-    return `${renderTag(open)}${body}\n${blank}${INDENT.repeat(depth)}</${name}>`;
+    return `${renderTag(open)}${renderBlock(items, after, depth + 1)}${closing(after)}`;
   }
 
   /** 1行に1つずつ書く。それぞれの前に改行を付ける */

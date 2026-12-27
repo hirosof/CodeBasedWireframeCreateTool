@@ -262,9 +262,28 @@
   gap: 8px;
 }
 
+/* 桁数が違っても、文字の左端をそろえる */
+.wf-list-number {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.wf-list-number > .wf-list-item {
+  display: contents;
+}
+
+.wf-list-number > .wf-list-item > .wf-list-marker {
+  text-align: right;
+}
+
 .wf-menu-column {
   display: flex;
   flex-direction: column;
+}
+
+.wf-menu-nested {
+  padding-left: 16px;
 }
 
 .wf-menu-row,
@@ -283,6 +302,13 @@
 
 .wf-choice-on {
   font-weight: bold;
+}
+
+/* 内側の menu を持つ項目。開閉の印を右端に置く */
+.wf-choice-parent {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
 }
 
 .wf-menu-column .wf-choice-on {

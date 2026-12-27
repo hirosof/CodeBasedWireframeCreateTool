@@ -49,6 +49,39 @@ it("字下げ、改行、属性、空要素を整える", () => {
   );
 });
 
+describe("入れ子の list と menu", () => {
+  it("文字を開始タグと同じ行に残し、内側を次の行から字下げする", () => {
+    check(
+      `<screen><list><item>
+  申し込む <list><item>名前</item>
+<item text="送信"><list><item>a</item></list></item></list></item></list></screen>`,
+      `<screen>
+    <list>
+        <item>申し込む
+            <list>
+                <item>名前</item>
+                <item text="送信">
+                    <list>
+                        <item>a</item>
+                    </list>
+                </item>
+            </list>
+        </item>
+    </list>
+</screen>`,
+    );
+  });
+
+  it.each([
+    "<screen><menu><item>a<menu><item>b</item></menu>c</item></menu></screen>",
+    "<screen><menu><item>a<!-- メモ --><menu><item>b</item></menu><!-- メモ --></item></menu></screen>",
+    "<screen><menu><item><!-- メモ -->a<menu><item>b</item></menu></item></menu></screen>",
+    "<screen><list><item>a<text>b</text></item></list></screen>",
+    "<screen><table><tr><td><list><item>a<list><item>b</item></list></item></list></td></tr></table></screen>",
+    "<screen><list><item>a &amp; b<![CDATA[ <c> ]]><list><item>d</item></list></item></list></screen>",
+  ])("表示が変わらない: %s", (source) => check(source));
+});
+
 describe("プレビューが変わらず、2回目は何も変わらない", () => {
   const examples = [
     ...[...Object.values(ELEMENT_DOCS), ...Object.values(TOPIC_DOCS)].flatMap((doc) =>

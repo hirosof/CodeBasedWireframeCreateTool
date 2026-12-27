@@ -39,7 +39,7 @@ const COMMON = {
   margin: { kind: "edges" },
 } satisfies Record<string, AttrSpec>;
 
-const CHECKED = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
+const BOOLEAN = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
 
 /** 部品ごとの属性。共通の属性は PART_SPECS で足す */
 const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
@@ -57,11 +57,11 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   input: { label: STRING, placeholder: STRING, value: STRING },
   textarea: { label: STRING, placeholder: STRING, value: STRING },
   select: { label: STRING, selected: STRING },
-  checkbox: { checked: CHECKED, text: STRING },
-  radio: { checked: CHECKED, text: STRING },
+  checkbox: { checked: BOOLEAN, text: STRING },
+  radio: { checked: BOOLEAN, text: STRING },
   button: { variant: { kind: "enum", values: ["primary"] }, text: STRING },
   image: { text: STRING },
-  list: {},
+  list: { marker: { kind: "enum", values: ["bullet", "number"] } },
   table: {},
   menu: { direction: { kind: "enum", values: ["column", "row"] }, selected: STRING },
   tabs: { selected: STRING },
@@ -115,7 +115,8 @@ export const STRUCTURE_SPECS = {
     attrs: { name: STRING, title: STRING, ...SIZE, ...LAYOUT },
     children: [...PART_NAMES, "dialog"],
   },
-  item: { attrs: { name: STRING, text: STRING }, children: [] },
+  // 内側に書けるのは、項目を持つ部品と同じものだけ。解析で確かめる
+  item: { attrs: { name: STRING, text: STRING, open: BOOLEAN }, children: ["list", "menu"] },
   tr: { attrs: {}, children: ["th", "td"] },
   th: CELL,
   td: CELL,

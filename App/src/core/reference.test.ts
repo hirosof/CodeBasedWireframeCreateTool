@@ -104,6 +104,7 @@ it("書ける場所と、中に書けるものを定義から作る", () => {
   expect(describeChildren("td")).toBe("文字・すべての部品・`<use>`");
   expect(describeChildren("tr")).toBe("`<th>`・`<td>`");
   expect(describeChildren("button")).toBe("文字");
+  expect(describeChildren("item")).toBe("文字・`<list>`・`<menu>`");
   expect(describeChildren("input")).toBe("なし");
 });
 

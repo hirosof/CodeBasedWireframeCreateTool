@@ -142,7 +142,7 @@ describe("入力と表示の部品", () => {
     ["menu", 'selected="なし"', null],
   ])("%s %s の選択中の項目", (name, attr, selected) => {
     expect(first(`<${name} ${attr}>${items}</${name}>`)).toMatchObject({
-      items: ["基本", "履歴"], selected,
+      items: name === "menu" ? [{ text: "基本" }, { text: "履歴" }] : ["基本", "履歴"], selected,
     });
   });
 
@@ -153,7 +153,47 @@ describe("入力と表示の部品", () => {
   it("menu の向きと list を読む", () => {
     expect(first("<menu/>")).toMatchObject({ direction: "column" });
     expect(first('<menu direction="row"/>')).toMatchObject({ direction: "row" });
-    expect(first("<list><item>a</item><item>b</item></list>")).toMatchObject({ items: ["a", "b"] });
+    expect(first("<list><item>a</item><item>b</item></list>")).toMatchObject({
+      marker: "bullet", items: [{ text: "a", nested: null }, { text: "b", nested: null }],
+    });
+  });
+
+  it("list を入れ子にし、段ごとに印を決める", () => {
+    const source = '<list marker="number"><item>a<list><item>b<list marker="number"><item>c</item></list></item></list></item><item text="d"><list/></item></list>';
+    expect(first(source)).toMatchObject({
+      marker: "number",
+      items: [
+        {
+          text: "a",
+          nested: { marker: "bullet", items: [{ text: "b", nested: { marker: "number", items: [{ text: "c" }] } }] },
+        },
+        { text: "d", nested: { marker: "bullet", items: [] } },
+      ],
+    });
+  });
+
+  it("menu を入れ子にし、選択と開閉を読む", () => {
+    const inner = '<menu selected="b"><item>a</item><item>b</item></menu>';
+    expect(first(`<menu selected="x"><item>x${inner}</item><item open="false">y${inner}</item></menu>`)).toMatchObject({
+      selected: 0,
+      items: [
+        { text: "x", open: true, nested: { selected: 1, direction: "column" } },
+        { text: "y", open: false, nested: { selected: 1 } },
+      ],
+    });
+  });
+
+  it("使えない書き方の入れ子は、警告したうえで描ける形にする", () => {
+    const items = (source: string) => (parseScreen(`<screen>${source}</screen>`).screen!.children[0] as { items: unknown }).items;
+    expect(items('<menu direction="row"><item>a<menu><item>b</item></menu></item></menu>')).toMatchObject([
+      { text: "a", nested: null },
+    ]);
+    expect(items('<menu><item>a<menu direction="row"/></item></menu>')).toMatchObject([
+      { nested: { direction: "column" } },
+    ]);
+    expect(items("<list><item>a<list><item>1</item></list><list><item>2</item></list></item></list>")).toMatchObject([
+      { nested: { items: [{ text: "1" }] } },
+    ]);
   });
 
   it("表のセルに文字と部品を混ぜられる", () => {
@@ -211,6 +251,20 @@ describe("警告", () => {
     ['<screen><tabs><item selected="true">a</item></tabs></screen>', 'selected="true"', "という属性はありません"],
     ['<screen><tabs selected="x"><item>a</item></tabs></screen>', 'selected="x"', "項目はありません"],
     ['<screen><tabs selected="a"><item>a</item><item name="a">b</item></tabs></screen>', 'selected="a"', "複数あります"],
+    ["<screen><list><item>a<menu/></item></list></screen>", "menu", "<list> だけです"],
+    ["<screen><menu><item>a<text>b</text></item></menu></screen>", "text", "<menu> だけです"],
+    ["<screen><menu><item>a<mennu/></item></menu></screen>", "mennu", "という要素はありません"],
+    ["<screen><tabs><item>a<tabs/></item></tabs></screen>", "tabs", "中に要素は書けません"],
+    ["<screen><select><item>a<list/></item></select></screen>", "list", "中に要素は書けません"],
+    ["<screen><list><item>a<list/><!-- --><list ></list></item></list></screen>", "list", "1つだけです"],
+    ['<screen><list><item>a<list width="80"/></item></list></screen>', 'width="80"', "使えません"],
+    ['<screen><menu><item>a<menu margin="8"/></item></menu></screen>', 'margin="8"', "使えません"],
+    ['<screen><menu direction="row"><item>a<menu/></item></menu></screen>', "menu", "入れ子にできない"],
+    ['<screen><menu><item>a<menu direction="row"/></item></menu></screen>', 'direction="row"', "縦に並べます"],
+    ['<screen><menu><item open="false">a</item></menu></screen>', 'open="false"', "項目でだけ使えます"],
+    ['<screen><list><item open="true">a<list/></item></list></screen>', 'open="true"', "項目でだけ使えます"],
+    ['<screen><menu><item open="false">a<menu selected="x"/></item></menu></screen>', 'selected="x"', "項目はありません"],
+    ['<screen><list marker="abc"/></screen>', 'marker="abc"', "bullet、number"],
     ['<screen><text margin="-8">a</text></screen>', 'margin="-8"', "0以上の数値"],
     ['<screen><text margin="auto">a</text></screen>', 'margin="auto"', "0以上の数値"],
     ['<screen><row padding="1 2 3"/></screen>', 'padding="1 2 3"', "1つ、2つ、4つ"],

@@ -364,13 +364,31 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   list: {
     summary: "箇条書き",
-    keywords: ["リスト", "一覧", "項目"],
-    notes: ["項目は `<item>` で書きます。"],
+    keywords: ["リスト", "一覧", "項目", "番号", "番号付き", "手順", "入れ子", "ネスト"],
+    attrs: {
+      marker: { summary: "項目の前に付ける印。`bullet` は「•」、`number` は番号", omitted: "`bullet`（「•」）" },
+    },
+    notes: [
+      "項目は `<item>` で書きます。",
+      "`<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。",
+      "`marker` は段ごとに決めます。番号は、段ごとに1から数えます。",
+    ],
     examples: [
       {
         xml: `<list>
     <item>項目1</item>
     <item>項目2</item>
+</list>`,
+      },
+      {
+        xml: `<list marker="number">
+    <item>申し込む
+        <list>
+            <item>名前を入力する</item>
+            <item>送信する</item>
+        </list>
+    </item>
+    <item>確認メールを開く</item>
 </list>`,
       },
     ],
@@ -391,12 +409,17 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   menu: {
     summary: "メニュー",
-    keywords: ["ナビゲーション", "ナビ", "サイドバー", "項目"],
+    keywords: ["ナビゲーション", "ナビ", "サイドバー", "項目", "入れ子", "ネスト", "開閉"],
     attrs: {
       direction: { summary: "並べる向き。`column` は縦、`row` は横", omitted: "`column`（縦）" },
-      selected: { summary: "選択中にする項目の名前", omitted: "選択なし" },
+      selected: { summary: "選択中にする項目の名前。直下の項目だけを指す", omitted: "選択なし" },
     },
-    notes: ["項目は `<item>` で書きます。"],
+    notes: [
+      "項目は `<item>` で書きます。",
+      "`<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。",
+      "内側を閉じた形で描くには、`<item>` に `open=\"false\"` を付けます。",
+      "横に並べる `<menu>` は、入れ子にできません。",
+    ],
     examples: [
       {
         xml: `<menu selected="ユーザー">
@@ -406,6 +429,22 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
 <menu direction="row" selected="ホーム">
     <item>ホーム</item>
     <item>設定</item>
+</menu>`,
+      },
+      {
+        xml: `<menu>
+    <item>ホーム</item>
+    <item>設定
+        <menu selected="ユーザー">
+            <item>ユーザー</item>
+            <item>権限</item>
+        </menu>
+    </item>
+    <item open="false">履歴
+        <menu>
+            <item>操作の記録</item>
+        </menu>
+    </item>
 </menu>`,
       },
     ],
@@ -511,8 +550,15 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     keywords: ["選択肢", "リスト", "メニュー", "タブ"],
     attrs: {
       name: { summary: "`selected` で指定するときの名前", omitted: "表示する文字が名前になる" },
+      open: {
+        summary: "内側の `<menu>` を開いた形で描くか。内側に `<menu>` がある項目だけで使える",
+        omitted: "`true`（開いた形）",
+      },
     },
-    notes: ["表示する文字が長いときや、同じ文字の項目があるときは、`name` を付けると選びやすくなります。"],
+    notes: [
+      "表示する文字が長いときや、同じ文字の項目があるときは、`name` を付けると選びやすくなります。",
+      "`<list>` の項目には `<list>` を、`<menu>` の項目には `<menu>` を1つ書けます。`<tabs>` と `<select>` の項目には、文字だけを書けます。",
+    ],
     examples: [
       {
         xml: `<tabs selected="history">
@@ -806,11 +852,12 @@ export function describeParents(element: ElementName): string {
 /** 中に書けるもの */
 export function describeChildren(element: ElementName): string {
   const { attrs, children } = ALL_ELEMENTS[element];
-  if (children.length === 0) return Object.hasOwn(attrs, "text") ? "文字" : "なし";
+  const hasText = Object.hasOwn(attrs, "text") || element === "th" || element === "td";
+  const text = hasText ? ["文字"] : [];
+  if (children.length === 0) return text[0] ?? "なし";
   const anyPart = PART_NAMES.every((name) => children.includes(name));
-  if (!anyPart) return children.map(link).join("・");
+  if (!anyPart) return [...text, ...children.map(link)].join("・");
   const rest = children.filter((name) => !(PART_NAMES as string[]).includes(name)).map(link);
-  const text = element === "th" || element === "td" ? ["文字"] : [];
   return [...text, "すべての部品", ...rest].join("・");
 }
 

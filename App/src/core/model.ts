@@ -87,9 +87,20 @@ export interface ImageNode extends NodeBase {
   text: string;
 }
 
-export interface ListNode extends NodeBase {
+export interface ListItem {
+  text: string;
+  /** 内側の list */
+  nested: ListContent | null;
+}
+
+/** list の内容。内側の list も同じ形で持つ */
+export interface ListContent {
+  marker: "bullet" | "number";
+  items: ListItem[];
+}
+
+export interface ListNode extends NodeBase, ListContent {
   type: "list";
-  items: string[];
 }
 
 /** 選択中の項目を持つ部品に共通の内容 */
@@ -108,9 +119,24 @@ export interface TabsNode extends NodeBase, Choices {
   type: "tabs";
 }
 
-export interface MenuNode extends NodeBase, Choices {
-  type: "menu";
+export interface MenuItem {
+  text: string;
+  /** 内側の menu */
+  nested: MenuContent | null;
+  /** 内側の menu を描くか */
+  open: boolean;
+}
+
+/** menu の内容。内側の menu も同じ形で持つ */
+export interface MenuContent {
   direction: "column" | "row";
+  items: MenuItem[];
+  /** 選択中の項目の位置。選択なしは null */
+  selected: number | null;
+}
+
+export interface MenuNode extends NodeBase, MenuContent {
+  type: "menu";
 }
 
 export interface TableCell {

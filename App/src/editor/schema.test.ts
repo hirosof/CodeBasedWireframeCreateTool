@@ -51,6 +51,21 @@ describe("use", () => {
   });
 });
 
+describe("item", () => {
+  it("中には、外側と同じ種類の部品だけを出す", () => {
+    expect(complete("<list><item>a<|</item></list>", FILE)).toEqual(["list"]);
+    expect(complete("<menu><item>a<|</item></menu>", FILE)).toEqual(["menu"]);
+    expect(complete("<tabs><item>a<|</item></tabs>", FILE)).toEqual([]);
+    expect(complete("<list><item>a<list><item><li|</item></list></item></list>", FILE)).toEqual(["list"]);
+  });
+
+  it("open は menu の項目だけに出す", () => {
+    expect(complete("<menu><item |></item></menu>", FILE)).toContain("open");
+    expect(complete("<list><item |></item></list>", FILE)).toEqual(["name", "text"]);
+    expect(complete('<menu><item open="|"', FILE)).toEqual(['"true"', '"false"']);
+  });
+});
+
 it("値が空なら絞り込まずに出し、書き始めたら絞り込む", () => {
   expect(open('<screen><row align="|"', FILE)).toMatchObject({ filter: false, validFor: undefined });
   expect(open('<screen><row align="c|"', FILE)?.filter).toBeUndefined();

@@ -7,6 +7,8 @@ import type {
   Edges,
   Justify,
   Layout,
+  ListContent,
+  MenuContent,
   ParseResult,
   Screen,
   Size,
@@ -123,6 +125,15 @@ export function parseComponent(
 ): { content: ComponentContent | null; diagnostics: Diagnostic[] } {
   const { root, content, diagnostics } = parseRoot(source, "component", find);
   return { content: root && content, diagnostics };
+}
+
+/** 読み取った <item> */
+interface ItemSource {
+  name: string;
+  text: string;
+  /** 内側の list か menu */
+  nested: XmlElement | null;
+  open: boolean;
 }
 
 type RootResult = { diagnostics: Diagnostic[] } & (
@@ -243,11 +254,16 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
   }
 
   /** 要素の中の文字か text 属性を読む。両方あれば中の文字を優先する */
-  function readText(element: XmlElement, attrs: Attrs): string {
+  function readText(
+    element: XmlElement,
+    attrs: Attrs,
+    onElement = (child: XmlElement) =>
+      warn(child.nameSpan, `<${element.name}> の中に要素は書けません`),
+  ): string {
     let inner = "";
     for (const child of element.children) {
       if (child.kind === "text") inner += child.text;
-      else warn(child.nameSpan, `<${element.name}> の中に要素は書けません`);
+      else onElement(child);
     }
     inner = normalize(inner);
     const attr = attrs.get("text");
@@ -277,33 +293,110 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     });
   }
 
-  function readItems(element: XmlElement): { name: string; text: string }[] {
+  function readItems(element: XmlElement): ItemSource[] {
+    const nestable = element.name === "list" || element.name === "menu";
     return pickChildren(element, ["item"]).map((item) => {
       const attrs = readAttrs(item, STRUCTURE_SPECS.item);
-      const text = readText(item, attrs);
-      return { name: normalize(attrs.get("name") ?? text), text };
+      let nested: XmlElement | null = null;
+      const text = readText(
+        item,
+        attrs,
+        nestable
+          ? (child) => {
+              if (child.name !== element.name) {
+                const known = Object.hasOwn(ELEMENTS, child.name);
+                warn(
+                  child.nameSpan,
+                  known
+                    ? `<${element.name}> の <item> の中に書ける要素は <${element.name}> だけです`
+                    : describeMisplaced(child.name),
+                );
+              } else if (nested) {
+                warn(child.nameSpan, `1つの <item> の中に書ける <${child.name}> は1つだけです`);
+              } else {
+                nested = child;
+              }
+            }
+          : undefined,
+      );
+      if (attrs.has("open") && !(element.name === "menu" && nested)) {
+        warn(attrSpan(item, "open"), "「open」は、中に <menu> を書いた <menu> の項目でだけ使えます");
+      }
+      return { name: normalize(attrs.get("name") ?? text), text, nested, open: attrs.get("open") !== "false" };
     });
   }
 
-  /** 項目と、親の selected で名前を指定された項目を読む */
-  function readChoices(element: XmlElement, attrs: Attrs, fallback: "first" | "none"): Choices {
+  /** 内側の list と menu の属性を読む。大きさと余白は、外側に合わせるため使えない */
+  function readNestedAttrs(element: XmlElement, type: "list" | "menu"): Attrs {
+    const attrs = readAttrs(element, PART_SPECS[type]);
+    for (const name of ["width", "height", "margin"]) {
+      if (attrs.has(name)) warn(attrSpan(element, name), `内側の <${type}> では「${name}」を使えません`);
+    }
+    return attrs;
+  }
+
+  function readList(element: XmlElement, attrs: Attrs): ListContent {
+    return {
+      marker: (attrs.get("marker") ?? "bullet") as ListContent["marker"],
+      items: readItems(element).map(({ text, nested }) => ({
+        text,
+        nested: nested && readList(nested, readNestedAttrs(nested, "list")),
+      })),
+    };
+  }
+
+  function readMenu(element: XmlElement, attrs: Attrs): MenuContent {
     const items = readItems(element);
-    const texts = items.map((item) => item.text);
-    const initial = fallback === "first" && items.length > 0 ? 0 : null;
+    const direction = (attrs.get("direction") ?? "column") as MenuContent["direction"];
+    const readNested = (nested: XmlElement): MenuContent | null => {
+      if (direction === "row") {
+        warn(nested.nameSpan, "横に並べる <menu> は入れ子にできないため、内側は表示されません");
+        return null;
+      }
+      const inner = readNestedAttrs(nested, "menu");
+      if (inner.get("direction") === "row") {
+        warn(attrSpan(nested, "direction"), "内側の <menu> は横に並べられません。縦に並べます");
+        inner.delete("direction");
+      }
+      return readMenu(nested, inner);
+    };
+    return {
+      direction,
+      items: items.map(({ text, nested, open }) => ({ text, nested: nested && readNested(nested), open })),
+      selected: findSelected(element, attrs, items, null),
+    };
+  }
+
+  /** 最初の項目を既定とする部品の、項目と選択中の項目を読む */
+  function readChoices(element: XmlElement, attrs: Attrs): Choices {
+    const items = readItems(element);
+    return {
+      items: items.map((item) => item.text),
+      selected: findSelected(element, attrs, items, items.length > 0 ? 0 : null),
+    };
+  }
+
+  /** 親の selected で名前を指定された項目の位置。指定がないか、見つからなければ initial を返す */
+  function findSelected(
+    element: XmlElement,
+    attrs: Attrs,
+    items: readonly ItemSource[],
+    initial: number | null,
+  ): number | null {
     const selected = attrs.get("selected");
-    if (selected === undefined) return { items: texts, selected: initial };
+    if (selected === undefined) return initial;
 
     const name = normalize(selected);
     const matches = items.filter((item) => item.name === name);
     const span = attrSpan(element, "selected");
     if (matches.length === 0) {
       warn(span, `「${name}」という名前の項目はありません`);
-      return { items: texts, selected: initial };
+      return initial;
     }
     if (matches.length > 1) {
       warn(span, `「${name}」という名前の項目が複数あります。最初の項目を選択中にします`);
     }
-    return { items: texts, selected: items.indexOf(matches[0]) };
+    return items.indexOf(matches[0]);
   }
 
   function readCell(element: XmlElement): TableCell {
@@ -433,18 +526,13 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           text: readText(element, attrs),
         };
       case "list":
-        return { ...base, type, items: readItems(element).map((item) => item.text) };
+        return { ...base, type, ...readList(element, attrs) };
       case "select":
-        return { ...base, type, label, ...readChoices(element, attrs, "first") };
+        return { ...base, type, label, ...readChoices(element, attrs) };
       case "tabs":
-        return { ...base, type, ...readChoices(element, attrs, "first") };
+        return { ...base, type, ...readChoices(element, attrs) };
       case "menu":
-        return {
-          ...base,
-          type,
-          direction: (attrs.get("direction") ?? "column") as "column" | "row",
-          ...readChoices(element, attrs, "none"),
-        };
+        return { ...base, type, ...readMenu(element, attrs) };
       case "table":
         return {
           ...base,

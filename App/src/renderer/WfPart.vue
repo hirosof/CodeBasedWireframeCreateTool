@@ -5,6 +5,8 @@ import { layoutStyle, sizeStyle } from "./style";
 import type { Placement } from "./style";
 import WfChildren from "./WfChildren.vue";
 import WfField from "./WfField.vue";
+import WfList from "./WfList.vue";
+import WfMenu from "./WfMenu.vue";
 import WfTable from "./WfTable.vue";
 
 const props = defineProps<{ node: WfNode; placement: Placement }>();
@@ -57,17 +59,11 @@ const size = computed(() => sizeStyle(props.node, props.placement));
       <div v-if="node.text" class="wf-image-text">{{ node.text }}</div>
     </div>
 
-    <div v-else-if="node.type === 'list'">
-      <div v-for="(item, i) in node.items" :key="i" class="wf-list-item">
-        <div>•</div>
-        <div>{{ item }}</div>
-      </div>
-    </div>
+    <WfList v-else-if="node.type === 'list'" :list="node" />
 
-    <div
-      v-else-if="node.type === 'menu' || node.type === 'tabs'"
-      :class="node.type === 'menu' ? `wf-menu-${node.direction}` : 'wf-tabs'"
-    >
+    <WfMenu v-else-if="node.type === 'menu'" :menu="node" />
+
+    <div v-else-if="node.type === 'tabs'" class="wf-tabs">
       <div
         v-for="(item, i) in node.items"
         :key="i"
