@@ -16,7 +16,9 @@ XML を書くと、その場でワイヤーフレームが描かれるツール�
 
 **<https://hirosof.github.io/CodeBasedWireframeCreateTool/>**
 
-Chrome か Edge がおすすめです。Firefox と Safari では、開いたファイルに上書きできないため、保存のたびにダウンロードします。Safari での動作は確認していません。
+Chrome か Edge がおすすめです。Firefox と Safari では、開いたファイルに上書きできないため、保存のたびにダウンロードします。
+
+PC での利用を前提にしていますが、スマートフォンでも、コードとプレビューを切り替えて使えます。Safari は、iPhone で表示と基本的な操作を確かめています。
 
 ### Windows 版
 
