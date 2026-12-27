@@ -271,6 +271,18 @@ describe("入力と表示の部品", () => {
     ]);
   });
 
+  it("dialog の場所を読み、端では使えない大きさを無視する", () => {
+    const dialog = (attrs: string) => parseScreen(`<screen><dialog ${attrs}/></screen>`).screen!.dialogs[0];
+    const px = (value: number) => ({ kind: "px", value });
+    const auto = { kind: "auto" };
+    const size = 'width="200" height="100"';
+    expect(dialog(size)).toMatchObject({ position: "center", width: px(200), height: px(100) });
+    expect(dialog(`position="right" ${size}`)).toMatchObject({ position: "right", width: px(200), height: auto });
+    expect(dialog(`position="left" ${size}`)).toMatchObject({ width: px(200), height: auto });
+    expect(dialog(`position="top" ${size}`)).toMatchObject({ width: auto, height: px(100) });
+    expect(dialog(`position="bottom" ${size}`)).toMatchObject({ width: auto, height: px(100) });
+  });
+
   it("dialog の中の dialog を、重ねるものとして分けて読む", () => {
     const { screen, diagnostics } = parseScreen(
       '<screen><dialog name=" 編集 "><text>a</text><dialog name="確認"/></dialog><dialog/></screen>',
@@ -329,6 +341,9 @@ describe("警告", () => {
     ['<screen><box open="false"/></screen>', 'open="false"', "「title」のある"],
     ['<screen><box title="" open="true"/></screen>', 'open="true"', "「title」のある"],
     ['<screen><box title="a" open="false"><row gap="x"/></box></screen>', 'gap="x"', "0以上の数値"],
+    ['<screen><dialog position="right" height="80"/></screen>', 'height="80"', "高さいっぱい"],
+    ['<screen><dialog position="top" width="80"/></screen>', 'width="80"', "幅いっぱい"],
+    ['<screen><dialog position="middle"/></screen>', 'position="middle"', "center、left、right、top、bottom"],
     ['<screen><list marker="abc"/></screen>', 'marker="abc"', "bullet、number"],
     ['<screen><text margin="-8">a</text></screen>', 'margin="-8"', "0以上の数値"],
     ['<screen><text margin="auto">a</text></screen>', 'margin="auto"', "0以上の数値"],

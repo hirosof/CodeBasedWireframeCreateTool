@@ -122,7 +122,13 @@ export const STRUCTURE_SPECS = {
     children: [...PART_NAMES, "dialog"],
   },
   dialog: {
-    attrs: { name: STRING, title: STRING, ...SIZE, ...LAYOUT },
+    attrs: {
+      name: STRING,
+      title: STRING,
+      position: { kind: "enum", values: ["center", "left", "right", "top", "bottom"] },
+      ...SIZE,
+      ...LAYOUT,
+    },
     children: [...PART_NAMES, "dialog"],
   },
   // 内側に書けるのは、項目を持つ部品と同じものだけ。解析で確かめる

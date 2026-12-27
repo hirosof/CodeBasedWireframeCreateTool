@@ -109,10 +109,19 @@ function dialogSize(size: Size, auto: string): string {
   return size.kind === "fr" ? "100%" : auto;
 }
 
-/** 画面の中央に重ねる dialog のサイズ */
-export function dialogStyle({ width, height }: Dialog): CSSProperties {
+/** 重ねる dialog の場所とサイズ */
+export function dialogStyle({ position, width, height }: Dialog): CSSProperties {
+  if (position === "left" || position === "right") {
+    return {
+      alignSelf: "stretch",
+      justifySelf: position === "left" ? "start" : "end",
+      width: dialogSize(width, "min(320px, 100%)"),
+    };
+  }
+  const edge = position !== "center";
   return {
-    width: dialogSize(width, "min(480px, 100%)"),
+    ...(edge && { alignSelf: position === "top" ? "start" : "end" }),
+    width: edge ? "100%" : dialogSize(width, "min(480px, 100%)"),
     ...(height.kind === "px" ? fixedHeight(height.value) : { height: dialogSize(height, "auto") }),
   };
 }

@@ -24,7 +24,7 @@ const MIN_AUTO_HEIGHT = 100;
       />
     </div>
     <div v-for="(dialog, i) in dialogs" :key="i" class="wf-overlay">
-      <!-- 画面が伸びていても、本来の高さの範囲で中央に置く -->
+      <!-- 画面が伸びていても、本来の高さの範囲で場所を決める -->
       <div
         class="wf-overlay-area"
         :style="screen.height === null ? {} : { alignSelf: 'start', minHeight: `${screen.height}px` }"

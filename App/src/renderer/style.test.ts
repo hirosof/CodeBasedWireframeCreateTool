@@ -30,6 +30,15 @@ describe("数値で指定した高さは、中身に合わせて伸ばせる", (
   });
 });
 
+it("端に置く dialog は、その辺の長さいっぱいに広げる", () => {
+  const style = (attrs: string) => dialogStyle(screenOf(`<dialog ${attrs} />`).dialogs[0]);
+  expect(style("")).toEqual({ width: "min(480px, 100%)", height: "auto" });
+  expect(style('position="left"')).toEqual({ alignSelf: "stretch", justifySelf: "start", width: "min(320px, 100%)" });
+  expect(style('position="right" width="200"')).toMatchObject({ justifySelf: "end", width: "200px" });
+  expect(style('position="top"')).toEqual({ alignSelf: "start", width: "100%", height: "auto" });
+  expect(style('position="bottom" height="90"')).toMatchObject({ alignSelf: "end", width: "100%", minHeight: "90px" });
+});
+
 it("閉じた box は、横並びの高さまで広げない", () => {
   const inRow = (attrs: string) => sizeStyle(boxOf(attrs), { direction: "row", align: "stretch" }).alignSelf;
   expect(inRow('title="a" open="false"')).toBe("flex-start");

@@ -629,9 +629,21 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
 
   function readDialog(element: XmlElement): Dialog {
     const attrs = readAttrs(element, STRUCTURE_SPECS.dialog);
+    const position = (attrs.get("position") ?? "center") as Dialog["position"];
+    // 端に置くときは、その辺の長さいっぱいに広げる
+    if (position !== "center") {
+      const [filled, label] =
+        position === "left" || position === "right" ? ["height", "高さ"] : ["width", "幅"];
+      if (attrs.has(filled)) {
+        const message = `「position」が「${position}」の <dialog> では「${filled}」を使えません。画面の${label}いっぱいに表示します`;
+        warn(attrSpan(element, filled), message);
+        attrs.delete(filled);
+      }
+    }
     const { children, dialogs } = readLayers(element);
     return {
       span: element.span,
+      position,
       name: normalize(attrs.get("name") ?? ""),
       title: attrs.get("title") ?? "",
       ...readSize(attrs),

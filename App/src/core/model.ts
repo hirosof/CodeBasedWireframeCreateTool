@@ -178,8 +178,9 @@ export type WfNode =
   | MenuNode
   | TableNode;
 
-/** 画面の中央に重ねる部品 */
+/** 画面の中央か端に重ねる部品 */
 export interface Dialog extends Layout {
+  position: "center" | "left" | "right" | "top" | "bottom";
   span: Span;
   /** プレビューで選ぶときの名前。省略時は空文字 */
   name: string;
