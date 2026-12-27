@@ -99,10 +99,13 @@
 - `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
 - 中身を入れた `<column>` と同じように並びます。
 - `<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。
+- 共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。
+- `<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
 | `component` | 呼び出す `<component>` の名前 | 文字 | 省略できない。エラーになり、何も表示しない |
+| `selected` | 共通部品の中の `<menu>` か `<tabs>` で、選択中にする項目の名前 | 文字 | 共通部品に書いたとおり |
 | `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
 | `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
 | `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
@@ -123,6 +126,31 @@
     <row gap="16">
         <use component="利用者" width="1fr" />
         <use component="利用者" width="1fr" />
+    </row>
+</screen>
+```
+
+共通部品：
+
+```xml
+<component name="メニュー" padding="8">
+    <menu>
+        <item>商品一覧</item>
+        <item>設定</item>
+    </menu>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="設定" width="400" height="160">
+    <row height="fill">
+        <use component="メニュー" selected="設定" width="120" />
+        <divider />
+        <main padding="16">
+            <heading>設定</heading>
+        </main>
     </row>
 </screen>
 ```

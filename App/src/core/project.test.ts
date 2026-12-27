@@ -200,6 +200,86 @@ describe("共通部品", () => {
   });
 });
 
+describe("use の selected", () => {
+  /** 共通部品 m と、それを呼び出す画面。画面の結果を返す */
+  const use = (inner: string, selected: string, more = "") =>
+    parse(`<component name="m">${inner}</component>${more}<screen><use component="m" ${selected}/></screen>`).at(-1)!;
+  const partOf = ({ screen }: ReturnType<typeof use>) => (screen!.children[0] as { children: unknown[] }).children;
+  const MENU = "<menu><item>a</item><item name='b'>い</item></menu>";
+
+  it("画面ごとに変えられ、共通部品と、ほかの呼び出しには影響しない", () => {
+    const [component, one, two, none] = parse(
+      `<component name="m">${MENU}</component><screen><use component="m" selected="a"/></screen><screen><use component="m" selected=" b "/></screen><screen><use component="m"/></screen>`,
+    );
+    expect(component.screen!.children[0]).toMatchObject({ selected: null });
+    expect([one, two, none].map((result) => partOf(result)[0])).toMatchObject([
+      { selected: 0 },
+      { selected: 1 },
+      { selected: null },
+    ]);
+    for (const { problems } of [component, one, two, none]) expect(problems).toEqual([]);
+  });
+
+  it("名前の一致する最初の menu か tabs にだけ効く。select は対象にしない", () => {
+    const result = use(
+      `<select><item>x</item><item>b</item></select><row><tabs><item>c</item><item>d</item></tabs></row>${MENU}<tabs><item>e</item><item>b</item></tabs>`,
+      'selected="b"',
+    );
+    expect(partOf(result)).toMatchObject([
+      { selected: 0 },
+      { children: [{ selected: 0 }] },
+      { selected: 1 },
+      { selected: 0 },
+    ]);
+    expect(result.problems).toEqual([
+      'warning|selected="b"|「m」に「b」という名前の項目が複数あります。最初の項目を選択中にします',
+    ]);
+  });
+
+  it("内側の項目を選ぶと、閉じた親を開き、元の選択を消す", () => {
+    const inner = (name: string) => `<menu selected="${name}"><item>${name}</item></menu>`;
+    const result = use(
+      `<menu selected="p"><item>p${inner("x")}</item><item open="false">q${inner("y")}</item><item open="false">r${inner("z")}</item></menu>`,
+      'selected="y"',
+    );
+    expect(result.problems).toEqual([]);
+    expect(partOf(result)[0]).toMatchObject({
+      selected: null,
+      items: [
+        { open: true, nested: { selected: null } },
+        { open: true, nested: { selected: 0 } },
+        { open: false, nested: { selected: null } },
+      ],
+    });
+  });
+
+  it("使えないときは警告し、共通部品に書いたとおりに表示する", () => {
+    const missing = use('<menu selected="a"><item>a</item></menu>', 'selected="z"');
+    expect(partOf(missing)[0]).toMatchObject({ selected: 0 });
+    expect(missing.problems).toEqual(['warning|selected="z"|「m」に「z」という名前の項目はありません']);
+    expect(use("<text>a</text>", 'selected="a"').problems).toEqual([
+      'warning|selected="a"|「m」には <menu> も <tabs> もないため、「selected」は使えません',
+    ]);
+  });
+
+  it("中で呼び出した共通部品にも効き、外側を優先する", () => {
+    const [, , screen] = parse(
+      `<component name="m">${MENU}</component><component name="n"><use component="m" selected="b"/></component><screen><use component="n" selected="a"/><use component="n"/></screen>`,
+    );
+    const nested = (selected: number) => ({ children: [{ children: [{ selected }] }] });
+    expect(screen.screen!.children).toMatchObject([nested(0), nested(1)]);
+  });
+
+  it("表のセルと、dialog の中でも効く", () => {
+    expect(use(`<table><tr><td>${MENU}</td></tr></table>`, 'selected="a"').screen).toMatchObject({
+      children: [{ children: [{ rows: [[{ children: [{ selected: 0 }] }]] }] }],
+    });
+    const result = use(`<dialog><tabs><item>a</item><item>b</item></tabs></dialog>`, 'selected="b"');
+    expect(result.screen).toMatchObject({ dialogs: [{ children: [{ selected: 1 }] }] });
+    expect(result.problems).toEqual([]);
+  });
+});
+
 describe("dialog の共通部品", () => {
   const CONFIRM = '<component name="確認"><dialog title="削除"/><dialog title="完了"/></component>';
 

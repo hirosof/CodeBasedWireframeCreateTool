@@ -20,6 +20,7 @@ import type {
   TitleAlign,
   WfNode,
 } from "./model";
+import { findItems, hasSelectable, selectItem } from "./selectItem";
 import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 import type { AttrSpec, ElementSpec } from "./spec";
 import { parseXml } from "./xml";
@@ -270,7 +271,35 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
       fail(attrSpan(element, "component"), `「${name}」${COMPONENT_PROBLEMS[content]}`);
       return null;
     }
-    return { name, attrs, content };
+    return { name, attrs, content: applySelected(element, attrs, name, content) };
+  }
+
+  /** use の selected で名前を指定された項目を、共通部品の menu か tabs で選択中にする */
+  function applySelected(
+    element: XmlElement,
+    attrs: Attrs,
+    component: string,
+    content: ComponentContent,
+  ): ComponentContent {
+    const selected = attrs.get("selected");
+    if (selected === undefined) return content;
+
+    const name = normalize(selected);
+    const [place, ...others] = findItems(content, name);
+    const span = attrSpan(element, "selected");
+    if (!place) {
+      warn(
+        span,
+        hasSelectable(content)
+          ? `「${component}」に「${name}」という名前の項目はありません`
+          : `「${component}」には <menu> も <tabs> もないため、「selected」は使えません`,
+      );
+      return content;
+    }
+    if (others.length > 0) {
+      warn(span, `「${component}」に「${name}」という名前の項目が複数あります。最初の項目を選択中にします`);
+    }
+    return selectItem(content, place);
   }
 
   /** 普通の部品として置く。中身を入れた column と同じ扱いにする */
@@ -406,7 +435,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     };
     return {
       direction,
-      items: items.map(({ text, nested, open }) => ({ text, nested: nested && readNested(nested), open })),
+      items: items.map(({ name, text, nested, open }) => ({ name, text, nested: nested && readNested(nested), open })),
       selected: findSelected(element, attrs, items, null),
     };
   }
@@ -416,6 +445,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     const items = readItems(element);
     return {
       items: items.map((item) => item.text),
+      names: items.map((item) => item.name),
       selected: findSelected(element, attrs, items, items.length > 0 ? 0 : null),
     };
   }

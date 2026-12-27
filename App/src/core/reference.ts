@@ -927,11 +927,17 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         summary: "呼び出す `<component>` の名前",
         omitted: "省略できない。エラーになり、何も表示しない",
       },
+      selected: {
+        summary: "共通部品の中の `<menu>` か `<tabs>` で、選択中にする項目の名前",
+        omitted: "共通部品に書いたとおり",
+      },
     },
     notes: [
       "`.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。",
       "中身を入れた `<column>` と同じように並びます。",
       "`<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。",
+      "共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。",
+      "`<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。",
     ],
     examples: [
       {
@@ -943,6 +949,23 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     <row gap="16">
         <use component="利用者" width="1fr" />
         <use component="利用者" width="1fr" />
+    </row>
+</screen>`,
+      },
+      {
+        component: `<component name="メニュー" padding="8">
+    <menu>
+        <item>商品一覧</item>
+        <item>設定</item>
+    </menu>
+</component>`,
+        xml: `<screen name="設定" width="400" height="160">
+    <row height="fill">
+        <use component="メニュー" selected="設定" width="120" />
+        <divider />
+        <main padding="16">
+            <heading>設定</heading>
+        </main>
     </row>
 </screen>`,
       },

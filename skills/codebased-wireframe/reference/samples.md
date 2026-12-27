@@ -204,10 +204,10 @@
     <component name="ヘッダー">
         <header padding="12" justify="between" align="center">
             <heading level="2">サンプルアプリ</heading>
-            <row gap="16">
-                <link>ホーム</link>
-                <link>ユーザー</link>
-            </row>
+            <menu direction="row">
+                <item>ホーム</item>
+                <item>ユーザー</item>
+            </menu>
         </header>
         <divider />
     </component>
@@ -222,7 +222,7 @@
     </component>
 
     <screen name="ホーム" width="480" height="400">
-        <use component="ヘッダー" />
+        <use component="ヘッダー" selected="ホーム" />
         <main padding="16" gap="16">
             <heading>ホーム</heading>
             <text>登録しているユーザーは2人です。</text>
@@ -230,7 +230,7 @@
         </main>
     </screen>
     <screen name="ユーザー一覧" width="480" height="400">
-        <use component="ヘッダー" />
+        <use component="ヘッダー" selected="ユーザー" />
         <main padding="16" gap="16">
             <row justify="between" align="center">
                 <heading>ユーザー一覧</heading>

@@ -88,6 +88,8 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - `<row>`・`<column>`・`<box>`・`<screen>` などに、文字を直接書かない。`<text>` で囲む
 - `<dialog>` は、`<screen>` か `<dialog>` の直下にだけ書く
 - `<component>` と `<use>` は、`.wfproj` でだけ使う。画面の名前どうし、共通部品の名前どうしは重複できない
+- 共通メニューの選択中の項目は、画面ごとに `<use component="メニュー" selected="設定" />` のように書く。`<component>` の中の `<menu>` には、`selected` を書かない
+- 詳細や編集など、メニューに項目がない画面では、その画面の元になる項目（商品詳細なら「商品一覧」）を選択中にする
 - 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
 - 選んでいる項目は、`<item>` ではなく親の `selected` に、項目の文字か `name` で書く。番号では書けない
 - `<table>` の中は `<tr>`、その中は `<th>` か `<td>`。`<thead>` や `<tbody>`、セルの結合は使えない
@@ -98,6 +100,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 使った要素と属性が、すべて説明にあるか
 - 横に並べた部品の幅の合計が、画面の幅を超えていないか。幅がはみ出しても、画面は横に伸びない
 - `<use>` の `component` と、`<component>` の `name` が一致しているか
+- `<use>` の `selected` と、共通部品の `<item>` の文字か `name` が一致しているか
 
 ## 共通の話題
 
@@ -1266,10 +1269,13 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
 - 中身を入れた `<column>` と同じように並びます。
 - `<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。
+- 共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。
+- `<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
 | `component` | 呼び出す `<component>` の名前 | 文字 | 省略できない。エラーになり、何も表示しない |
+| `selected` | 共通部品の中の `<menu>` か `<tabs>` で、選択中にする項目の名前 | 文字 | 共通部品に書いたとおり |
 | `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
 | `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
 | `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
@@ -1290,6 +1296,31 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
     <row gap="16">
         <use component="利用者" width="1fr" />
         <use component="利用者" width="1fr" />
+    </row>
+</screen>
+```
+
+共通部品：
+
+```xml
+<component name="メニュー" padding="8">
+    <menu>
+        <item>商品一覧</item>
+        <item>設定</item>
+    </menu>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="設定" width="400" height="160">
+    <row height="fill">
+        <use component="メニュー" selected="設定" width="120" />
+        <divider />
+        <main padding="16">
+            <heading>設定</heading>
+        </main>
     </row>
 </screen>
 ```
@@ -1500,10 +1531,10 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
     <component name="ヘッダー">
         <header padding="12" justify="between" align="center">
             <heading level="2">サンプルアプリ</heading>
-            <row gap="16">
-                <link>ホーム</link>
-                <link>ユーザー</link>
-            </row>
+            <menu direction="row">
+                <item>ホーム</item>
+                <item>ユーザー</item>
+            </menu>
         </header>
         <divider />
     </component>
@@ -1518,7 +1549,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
     </component>
 
     <screen name="ホーム" width="480" height="400">
-        <use component="ヘッダー" />
+        <use component="ヘッダー" selected="ホーム" />
         <main padding="16" gap="16">
             <heading>ホーム</heading>
             <text>登録しているユーザーは2人です。</text>
@@ -1526,7 +1557,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
         </main>
     </screen>
     <screen name="ユーザー一覧" width="480" height="400">
-        <use component="ヘッダー" />
+        <use component="ヘッダー" selected="ユーザー" />
         <main padding="16" gap="16">
             <row justify="between" align="center">
                 <heading>ユーザー一覧</heading>

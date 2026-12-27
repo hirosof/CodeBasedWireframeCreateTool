@@ -1,8 +1,10 @@
-import type { ComponentContent } from "./model";
+import type { ComponentContent, Span } from "./model";
 import { COMPONENT_PROBLEMS, parseComponent, parseScreen } from "./parse";
 import type { EntrySource } from "./project";
 import { normalize, nameOf } from "./project";
 import { takeScreen } from "./projectEdit";
+import { findItems } from "./selectItem";
+import type { ItemPlace } from "./selectItem";
 import { LAYOUT, PROJECT_SPECS } from "./spec";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
@@ -58,7 +60,49 @@ const pickAttrs = (source: string, element: XmlElement, names: readonly string[]
     .join("");
 
 const LAYOUT_ATTRS = Object.keys(LAYOUT);
-const SIZE_ATTRS = Object.keys(PROJECT_SPECS.use.attrs).filter((name) => name !== "component");
+const SIZE_ATTRS = Object.keys(PROJECT_SPECS.use.attrs).filter(
+  (name) => name !== "component" && name !== "selected",
+);
+
+const childrenOf = (element: XmlElement, name: string) =>
+  element.children.filter((child): child is XmlElement => child.kind === "element" && child.name === name);
+
+function findBySpan(element: XmlElement, { from, to }: Span): XmlElement | null {
+  if (element.span.from === from && element.span.to === to) return element;
+  for (const child of element.children) {
+    const found = child.kind === "element" && findBySpan(child, { from, to });
+    if (found) return found;
+  }
+  return null;
+}
+
+/** 項目を選択中にするよう、menu か tabs のコードを書き換える。attr は、書き加える selected 属性 */
+function writeSelected(source: string, { part, path }: ItemPlace, attr: string): string {
+  const edits: { from: number; to: number; text: string }[] = [];
+  const removeAttr = (element: XmlElement, name: string) => {
+    const span = element.attrs.find((item) => item.name === name)?.span;
+    if (!span) return;
+    const from = source.slice(0, span.from).trimEnd().length;
+    edits.push({ from, to: span.to, text: "" });
+  };
+  const clear = (element: XmlElement) => {
+    removeAttr(element, "selected");
+    for (const item of childrenOf(element, "item")) childrenOf(item, "menu").forEach(clear);
+  };
+
+  let target = findBySpan(parseXml(source, "component").root!, part.span)!;
+  clear(target);
+  for (const index of path.slice(0, -1)) {
+    const item = childrenOf(target, "item")[index];
+    removeAttr(item, "open");
+    target = childrenOf(item, "menu")[0];
+  }
+  edits.push({ from: target.nameSpan.to, to: target.nameSpan.to, text: attr });
+
+  // 後ろから書き換え、前の位置をずらさない。同じ位置では、書き加えるほうを後にする
+  edits.sort((a, b) => b.from - a.from || b.to - a.to);
+  return edits.reduce((text, edit) => text.slice(0, edit.from) + edit.text + text.slice(edit.to), source);
+}
 
 /**
  * プロジェクトの1画面を、単独で表示できる .wfdata の内容にする。共通部品は中身を展開する。
@@ -104,7 +148,14 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
   function replaceUse(source: string, use: XmlElement, callers: readonly string[]): string {
     const name = normalize(use.attrs.find((attr) => attr.name === "component")?.value ?? "");
     if (name === "") throw new ExpandError("「component」のない <use> があります");
-    const { code, root, content } = resolve(name, callers);
+    const { content, ...component } = resolve(name, callers);
+    let { code, root } = component;
+    const selected = use.attrs.find((attr) => attr.name === "selected");
+    const place = selected && findItems(content, normalize(selected.value))[0];
+    if (place) {
+      code = writeSelected(code, place, pickAttrs(source, use, ["selected"]));
+      root = parseXml(code, "component").root!;
+    }
     const inner = innerOf(code, root);
     if (content.dialogs.length > 0) return indentLike(trimLines(inner), source, use.span.from);
     const tag = `<column${pickAttrs(source, use, SIZE_ATTRS)}${pickAttrs(code, root, LAYOUT_ATTRS)}`;

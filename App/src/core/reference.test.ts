@@ -162,7 +162,7 @@ describe("検索", () => {
   });
 
   it("空白で区切ると、すべての語を含むものに絞る", () => {
-    expect(names("selected 縦")).toEqual(["select", "menu", "tabs"]);
+    expect(names("selected 縦")).toEqual(["select", "menu", "tabs", "use"]);
     expect(names("tabs 存在しない語")).toEqual([]);
   });
 

@@ -131,6 +131,8 @@ export interface ListNode extends NodeBase, ListContent {
 /** 選択中の項目を持つ部品に共通の内容 */
 export interface Choices {
   items: string[];
+  /** `selected` で指定するときの、項目の名前 */
+  names: string[];
   /** 選択中の項目の位置。選択なしは null */
   selected: number | null;
 }
@@ -147,6 +149,8 @@ export interface TabsNode extends NodeBase, Choices {
 }
 
 export interface MenuItem {
+  /** `selected` で指定するときの名前 */
+  name: string;
   text: string;
   /** 内側の menu */
   nested: MenuContent | null;

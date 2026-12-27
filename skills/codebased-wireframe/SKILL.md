@@ -93,6 +93,8 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - `<row>`・`<column>`・`<box>`・`<screen>` などに、文字を直接書かない。`<text>` で囲む
 - `<dialog>` は、`<screen>` か `<dialog>` の直下にだけ書く
 - `<component>` と `<use>` は、`.wfproj` でだけ使う。画面の名前どうし、共通部品の名前どうしは重複できない
+- 共通メニューの選択中の項目は、画面ごとに `<use component="メニュー" selected="設定" />` のように書く。`<component>` の中の `<menu>` には、`selected` を書かない
+- 詳細や編集など、メニューに項目がない画面では、その画面の元になる項目（商品詳細なら「商品一覧」）を選択中にする
 - 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
 - 選んでいる項目は、`<item>` ではなく親の `selected` に、項目の文字か `name` で書く。番号では書けない
 - `<table>` の中は `<tr>`、その中は `<th>` か `<td>`。`<thead>` や `<tbody>`、セルの結合は使えない
@@ -103,6 +105,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 使った要素と属性が、すべて説明にあるか
 - 横に並べた部品の幅の合計が、画面の幅を超えていないか。幅がはみ出しても、画面は横に伸びない
 - `<use>` の `component` と、`<component>` の `name` が一致しているか
+- `<use>` の `selected` と、共通部品の `<item>` の文字か `name` が一致しているか
 
 ## 部品の目次
 

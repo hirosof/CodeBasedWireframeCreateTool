@@ -102,8 +102,52 @@ describe("書き出し", () => {
     expect(parseScreen(result.source).diagnostics).toEqual([]);
   });
 
+  it("use の selected を、展開した中身に書く", () => {
+    const result = exportLast(`<project>
+  <component name="m">
+    <menu selected="p" padding="0">
+      <item>p</item>
+      <item open="false">q
+        <menu
+          selected='x'><item>x</item><item name="a&amp;b">y</item></menu>
+      </item>
+    </menu>
+  </component>
+  <screen>
+    <use component="m" selected='a&amp;b' width="200" />
+    <use component="m" />
+  </screen>
+</project>`);
+    expect(result).toEqual({
+      source: `<screen version="1">
+  <column width="200">
+    <menu padding="0">
+      <item>p</item>
+      <item>q
+        <menu selected='a&amp;b'><item>x</item><item name="a&amp;b">y</item></menu>
+      </item>
+    </menu>
+  </column>
+  <column>
+    <menu selected="p" padding="0">
+      <item>p</item>
+      <item open="false">q
+        <menu
+          selected='x'><item>x</item><item name="a&amp;b">y</item></menu>
+      </item>
+    </menu>
+  </column>
+</screen>
+`,
+    });
+  });
+
   it.each([
     ["さまざまな呼び出し", SOURCE],
+    [
+      "use の selected",
+      '<project><component name="m"><tabs selected="c"><item>c</item><item>d</item></tabs><menu selected="a"><item>a</item><item open="false">b<menu><item>e</item></menu></item></menu></component><component name="n"><use component="m" selected="e"/></component><component name="d"><dialog><tabs><item>a</item><item>b</item></tabs></dialog></component><screen><use component="m" selected="d"/><use component="m" selected="e"/><use component="n"/><use component="n" selected="a"/><use component="n" selected="なし"/><use component="d" selected="b"/></screen></project>',
+    ],
     [
       "属性の中の >",
       '<project><component name="a>b" gap="8"><box title="x>y"/></component><screen><use component="a>b"/></screen></project>',

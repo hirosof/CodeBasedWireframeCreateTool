@@ -165,7 +165,7 @@ export const PROJECT_SPECS = {
     },
     children: [...PART_NAMES, "dialog", "use"],
   },
-  use: { attrs: { component: STRING, ...COMMON }, children: [] },
+  use: { attrs: { component: STRING, selected: STRING, ...COMMON }, children: [] },
 } satisfies Record<string, ElementSpec>;
 
 /** 普通の部品を置ける場所には、use も書ける */
