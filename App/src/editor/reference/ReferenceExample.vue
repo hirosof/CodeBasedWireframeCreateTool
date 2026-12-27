@@ -87,4 +87,11 @@ pre {
 .screen {
   width: max-content;
 }
+
+/* 大きくした「コピー」が、1行目に重ならないようにする */
+@media (pointer: coarse) {
+  pre {
+    padding-top: 56px;
+  }
+}
 </style>
