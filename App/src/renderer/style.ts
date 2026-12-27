@@ -20,6 +20,7 @@ const DEFAULT_WIDTH: Partial<Record<WfNode["type"], number>> = {
   input: 200,
   textarea: 200,
   select: 200,
+  slider: 200,
   image: 160,
 };
 
@@ -46,7 +47,8 @@ export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSPro
   const horizontal = direction === "row";
   const main = horizontal ? node.width : node.height;
   const cross = horizontal ? node.height : node.width;
-  const defaultWidth = DEFAULT_WIDTH[node.type];
+  const verticalSlider = node.type === "slider" && node.direction === "column";
+  const defaultWidth = verticalSlider ? undefined : DEFAULT_WIDTH[node.type];
   const style: CSSProperties = { margin: edges(node.margin) };
 
   if (main.kind === "px") {
@@ -79,8 +81,11 @@ export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSPro
     }
   } else if (cross.kind === "fr") {
     style.alignSelf = "stretch";
-  } else if (node.type === "button" && align === "stretch") {
-    // ボタンは、広げる指定がない限り文字の大きさに合わせる
+  } else if ((node.type === "button" || node.type === "badge") && align === "stretch") {
+    // 広げる指定がない限り、文字の大きさに合わせる
+    style.alignSelf = "flex-start";
+  } else if (verticalSlider && !horizontal && align === "stretch") {
+    // 縦置きの slider は、横には広げない
     style.alignSelf = "flex-start";
   } else if (!horizontal && align !== "stretch" && defaultWidth !== undefined) {
     style.width = `${defaultWidth}px`;

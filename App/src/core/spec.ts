@@ -6,6 +6,8 @@ import type { WfNode } from "./model";
 export type AttrSpec =
   | { kind: "string" }
   | { kind: "number" }
+  /** 負の数も使える数値 */
+  | { kind: "signed" }
   | { kind: "size" }
   /** 画面の高さ。数値か auto */
   | { kind: "screenHeight" }
@@ -20,6 +22,7 @@ export interface ElementSpec {
 
 const STRING: AttrSpec = { kind: "string" };
 const NUMBER: AttrSpec = { kind: "number" };
+const SIGNED: AttrSpec = { kind: "signed" };
 
 const SIZE = {
   width: { kind: "size" },
@@ -39,6 +42,8 @@ const COMMON = {
   margin: { kind: "edges" },
 } satisfies Record<string, AttrSpec>;
 
+const DIRECTION = { kind: "enum", values: ["column", "row"] } satisfies AttrSpec;
+const VARIANT = { kind: "enum", values: ["primary"] } satisfies AttrSpec;
 const BOOLEAN = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
 
 /** 部品ごとの属性。共通の属性は PART_SPECS で足す */
@@ -59,11 +64,14 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   select: { label: STRING, selected: STRING },
   checkbox: { checked: BOOLEAN, text: STRING },
   radio: { checked: BOOLEAN, text: STRING },
-  button: { variant: { kind: "enum", values: ["primary"] }, text: STRING },
+  switch: { checked: BOOLEAN, text: STRING },
+  slider: { direction: DIRECTION, label: STRING, min: SIGNED, max: SIGNED, value: SIGNED },
+  button: { variant: VARIANT, text: STRING },
   image: { text: STRING },
+  badge: { variant: VARIANT, text: STRING },
   list: { marker: { kind: "enum", values: ["bullet", "number"] } },
   table: {},
-  menu: { direction: { kind: "enum", values: ["column", "row"] }, selected: STRING },
+  menu: { direction: DIRECTION, selected: STRING },
   tabs: { selected: STRING },
 };
 

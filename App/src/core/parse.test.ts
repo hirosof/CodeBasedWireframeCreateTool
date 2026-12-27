@@ -112,7 +112,7 @@ describe("余白", () => {
 });
 
 describe("入力と表示の部品", () => {
-  it.each(["heading", "text", "link", "button", "checkbox", "radio", "image"])(
+  it.each(["heading", "text", "link", "button", "checkbox", "radio", "switch", "badge", "image"])(
     "%s の文字は中でも text 属性でも同じ",
     (name) => {
       expect(first(`<${name}> a  b </${name}>`)).toMatchObject({ type: name, text: "a b" });
@@ -127,7 +127,36 @@ describe("入力と表示の部品", () => {
     expect(first("<textarea/>")).toMatchObject({ label: "", placeholder: "", value: "" });
     expect(first('<checkbox checked="true">a</checkbox>')).toMatchObject({ checked: true });
     expect(first('<radio checked="false">a</radio>')).toMatchObject({ checked: false });
+    expect(first('<switch checked="true">a</switch>')).toMatchObject({ checked: true });
+    expect(first("<switch>a</switch>")).toMatchObject({ checked: false });
     expect(first('<button variant="primary">a</button>')).toMatchObject({ primary: true });
+    expect(first('<badge variant="primary">a</badge>')).toMatchObject({ primary: true });
+    expect(first("<badge>a</badge>")).toMatchObject({ primary: false });
+  });
+
+  it.each([
+    ["", 50],
+    ['value="0"', 0],
+    ['value="12.5"', 12.5],
+    ['value="100"', 100],
+    ['min="16" max="26" value="21"', 50],
+    ['min="16" max="26"', 50],
+    ['min="-10" max="10" value="-5"', 25],
+    ['min="-0.5" max="0.5" value="0.5"', 100],
+    ['max="200" value="50"', 25],
+  ])("slider %s のつまみの位置", (attr, position) => {
+    expect(first(`<slider label="音量" ${attr}/>`)).toMatchObject({ label: "音量", position });
+  });
+
+  it("slider の向きを読む", () => {
+    expect(first("<slider/>")).toMatchObject({ direction: "row" });
+    expect(first('<slider direction="column"/>')).toMatchObject({ direction: "column" });
+  });
+
+  it("slider の使えない範囲や値は、省略したときと同じ扱いにする", () => {
+    const position = (attrs: string) => parseScreen(`<screen><slider ${attrs}/></screen>`).screen!.children[0];
+    expect(position('min="30" max="16" value="22"')).toMatchObject({ position: 22 });
+    expect(position('min="16" max="30" value="40"')).toMatchObject({ position: 50 });
   });
 
   const items = '<item>基本</item><item name="history" text="履歴"/>';
@@ -264,6 +293,17 @@ describe("警告", () => {
     ['<screen><menu><item open="false">a</item></menu></screen>', 'open="false"', "項目でだけ使えます"],
     ['<screen><list><item open="true">a<list/></item></list></screen>', 'open="true"', "項目でだけ使えます"],
     ['<screen><menu><item open="false">a<menu selected="x"/></item></menu></screen>', 'selected="x"', "項目はありません"],
+    ['<screen><slider value="101"/></screen>', 'value="101"', "0〜100の数値"],
+    ['<screen><slider value="-1"/></screen>', 'value="-1"', "0〜100の数値"],
+    ['<screen><slider value="50%"/></screen>', 'value="50%"', "数値で指定"],
+    ['<screen><slider min="16" max="30" value="15"/></screen>', 'value="15"', "16〜30の数値"],
+    ['<screen><slider min="30" max="16"/></screen>', 'min="30"', "より小さく"],
+    ['<screen><slider min="5" max="5"/></screen>', 'min="5"', "より小さく"],
+    ['<screen><slider max="-1"/></screen>', 'max="-1"', "より小さく"],
+    ['<screen><text margin="-1">a</text></screen>', 'margin="-1"', "0以上の数値"],
+    ["<screen><slider>a</slider></screen>", "slider", "何も書けません"],
+    ['<screen><switch checked="on">a</switch></screen>', 'checked="on"', "true、false"],
+    ['<screen><badge variant="danger">a</badge></screen>', 'variant="danger"', "primary"],
     ['<screen><list marker="abc"/></screen>', 'marker="abc"', "bullet、number"],
     ['<screen><text margin="-8">a</text></screen>', 'margin="-8"', "0以上の数値"],
     ['<screen><text margin="auto">a</text></screen>', 'margin="auto"', "0以上の数値"],

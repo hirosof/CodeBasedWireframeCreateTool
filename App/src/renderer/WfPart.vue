@@ -48,7 +48,29 @@ const size = computed(() => sizeStyle(props.node, props.placement));
       <div>{{ node.text }}</div>
     </div>
 
-    <div v-else-if="node.type === 'button'" :class="['wf-button', { 'wf-button-primary': node.primary }]">
+    <div v-else-if="node.type === 'switch'" class="wf-check">
+      <div :class="['wf-switch', { 'wf-switch-on': node.checked }]"></div>
+      <div>{{ node.text }}</div>
+    </div>
+
+    <div v-else-if="node.type === 'slider'" :class="['wf-field', `wf-field-${node.direction}`]">
+      <div v-if="node.label" class="wf-label">{{ node.label }}</div>
+      <div
+        :class="[
+          `wf-slider wf-slider-${node.direction}`,
+          { 'wf-slider-fixed': node.height.kind === 'px' },
+        ]"
+      >
+        <div class="wf-slider-on" :style="{ flex: `${node.position} 0 0px` }"></div>
+        <div class="wf-slider-thumb"></div>
+        <div class="wf-slider-off" :style="{ flex: `${100 - node.position} 0 0px` }"></div>
+      </div>
+    </div>
+
+    <div
+      v-else-if="node.type === 'button' || node.type === 'badge'"
+      :class="[`wf-${node.type}`, { 'wf-primary': node.primary }]"
+    >
       {{ node.text }}
     </div>
 

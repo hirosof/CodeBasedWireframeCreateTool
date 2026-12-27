@@ -30,6 +30,36 @@ describe("数値で指定した高さは、中身に合わせて伸ばせる", (
   });
 });
 
+it("badge は、広げる指定がなければ文字の大きさに合わせる", () => {
+  const badge = (attrs: string) => screenOf(`<badge ${attrs}>a</badge>`).children[0];
+  for (const direction of ["row", "column"] as const) {
+    expect(sizeStyle(badge(""), { direction, align: "stretch" }).alignSelf).toBe("flex-start");
+  }
+  expect(sizeStyle(badge('width="fill"'), { direction: "column", align: "stretch" }).alignSelf).toBe("stretch");
+});
+
+it("slider は、横いっぱいに広がらない場所では入力欄と同じ幅にする", () => {
+  const [slider, input] = screenOf("<slider /><input />").children;
+  for (const placement of [
+    { direction: "row", align: "stretch" },
+    { direction: "column", align: "start" },
+    { direction: "column", align: "stretch" },
+  ] as const) {
+    expect(sizeStyle(slider, placement)).toEqual(sizeStyle(input, placement));
+  }
+});
+
+it("縦置きの slider は、横に広げず、横並びの中では並びの高さに揃える", () => {
+  const slider = screenOf('<slider direction="column" />').children[0];
+  const inColumn = sizeStyle(slider, { direction: "column", align: "stretch" });
+  expect(inColumn).toMatchObject({ alignSelf: "flex-start" });
+  expect(inColumn.width).toBeUndefined();
+  expect(sizeStyle(slider, { direction: "column", align: "center" }).width).toBeUndefined();
+  const inRow = sizeStyle(slider, { direction: "row", align: "stretch" });
+  expect(inRow.flex).toBe("0 1 auto");
+  expect(inRow.alignSelf).toBeUndefined();
+});
+
 it("数値で指定した幅は固定する", () => {
   const node = boxOf('width="80"');
   expect(sizeStyle(node, { direction: "row", align: "stretch" }).flex).toBe("0 0 80px");

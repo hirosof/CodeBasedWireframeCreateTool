@@ -25,6 +25,7 @@ type PartName = WfNode["type"];
 type Attrs = Map<string, string>;
 
 const NUMBER = /^\d+(?:\.\d+)?$/;
+const SIGNED_NUMBER = /^-?\d+(?:\.\d+)?$/;
 const AUTO: Size = { kind: "auto" };
 const NO_EDGES: Edges = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -50,6 +51,8 @@ function describeProblem(spec: AttrSpec, value: string): string | null {
       return null;
     case "number":
       return NUMBER.test(value) ? null : "0以上の数値で指定してください";
+    case "signed":
+      return SIGNED_NUMBER.test(value) ? null : "数値で指定してください";
     case "screenHeight":
       return value === "auto" || NUMBER.test(value) ? null : "0以上の数値か auto で指定してください";
     case "size":
@@ -441,6 +444,28 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     }
   }
 
+  /** slider のつまみの位置を、左端か下端を0、右端か上端を100として求める */
+  function readSliderPosition(element: XmlElement, attrs: Attrs): number {
+    let min = Number(attrs.get("min") ?? 0);
+    let max = Number(attrs.get("max") ?? 100);
+    if (min >= max) {
+      const span = attrSpan(element, attrs.has("min") ? "min" : "max");
+      warn(span, `「min」（${min}）は「max」（${max}）より小さくしてください。0〜100として扱います`);
+      min = 0;
+      max = 100;
+    }
+    const value = attrs.get("value");
+    if (value === undefined) return 50;
+    if (Number(value) < min || Number(value) > max) {
+      warn(
+        attrSpan(element, "value"),
+        `「value」に「${value}」は指定できません。${min}〜${max}の数値で指定してください`,
+      );
+      return 50;
+    }
+    return ((Number(value) - min) / (max - min)) * 100;
+  }
+
   function readPart(element: XmlElement, type: PartName): WfNode {
     const attrs = readAttrs(element, PART_SPECS[type]);
     const label = attrs.get("label") ?? "";
@@ -512,13 +537,24 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
         };
       case "checkbox":
       case "radio":
+      case "switch":
         return {
           ...base,
           type,
           checked: attrs.get("checked") === "true",
           text: readText(element, attrs),
         };
+      case "slider":
+        warnContent(element);
+        return {
+          ...base,
+          type,
+          direction: attrs.get("direction") === "column" ? "column" : "row",
+          label,
+          position: readSliderPosition(element, attrs),
+        };
       case "button":
+      case "badge":
         return {
           ...base,
           type,

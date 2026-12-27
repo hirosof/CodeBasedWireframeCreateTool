@@ -221,6 +221,36 @@
   background: var(--wf-fg);
 }
 
+.wf-switch {
+  position: relative;
+  flex: 0 0 28px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1px solid var(--wf-control-line);
+  border-radius: 8px;
+}
+
+.wf-switch::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--wf-control-line);
+  content: "";
+}
+
+.wf-switch-on {
+  border-color: var(--wf-strong);
+  background: var(--wf-strong);
+}
+
+.wf-switch-on::after {
+  left: 14px;
+  background: var(--wf-on-strong);
+}
+
 .wf-button {
   display: flex;
   align-items: center;
@@ -232,7 +262,68 @@
   white-space: nowrap;
 }
 
-.wf-button-primary {
+/* 高さは、入力欄と並べたときにそろう大きさ */
+.wf-slider {
+  display: flex;
+  align-items: center;
+}
+
+.wf-slider-row {
+  height: 34px;
+}
+
+/* 縦置き。下端が min になるよう、下から並べる */
+.wf-field-column {
+  align-items: center;
+}
+
+.wf-slider-column {
+  flex: 1 0 auto;
+  flex-direction: column-reverse;
+  width: 34px;
+  min-height: 120px;
+}
+
+/* 高さを数値で指定したときは、短くもできる */
+.wf-slider-column.wf-slider-fixed {
+  min-height: 0;
+}
+
+.wf-slider-on,
+.wf-slider-off {
+  align-self: center;
+  width: 4px;
+  height: 4px;
+}
+
+.wf-slider-on {
+  background: var(--wf-strong);
+}
+
+.wf-slider-off {
+  background: var(--wf-line-light);
+}
+
+.wf-slider-thumb {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--wf-strong);
+  border-radius: 50%;
+  background: var(--wf-bg);
+}
+
+.wf-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 8px;
+  border: 1px solid var(--wf-control-line);
+  border-radius: 11px;
+  font-size: 12px;
+}
+
+.wf-primary {
   border-color: var(--wf-strong);
   background: var(--wf-strong);
   color: var(--wf-on-strong);

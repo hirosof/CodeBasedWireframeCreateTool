@@ -71,13 +71,22 @@ export interface InputNode extends NodeBase {
 }
 
 export interface CheckNode extends NodeBase {
-  type: "checkbox" | "radio";
+  type: "checkbox" | "radio" | "switch";
   checked: boolean;
   text: string;
 }
 
+export interface SliderNode extends NodeBase {
+  type: "slider";
+  label: string;
+  direction: "row" | "column";
+  /** つまみの位置。左端か下端が0、右端か上端が100 */
+  position: number;
+}
+
+/** 目立たせるかを選べる、文字だけの部品 */
 export interface ButtonNode extends NodeBase {
-  type: "button";
+  type: "button" | "badge";
   primary: boolean;
   text: string;
 }
@@ -158,6 +167,7 @@ export type WfNode =
   | BlankNode
   | InputNode
   | CheckNode
+  | SliderNode
   | ButtonNode
   | ImageNode
   | ListNode

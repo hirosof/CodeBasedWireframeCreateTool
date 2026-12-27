@@ -333,6 +333,52 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
     ],
   },
+  switch: {
+    summary: "オンとオフの切り替え",
+    keywords: ["スイッチ", "トグル", "設定", "フォーム"],
+    attrs: { checked: { summary: "オンにするか", omitted: "`false`（オフ）" } },
+    examples: [
+      {
+        xml: `<switch checked="true">自動で更新する</switch>
+<switch>通知音を鳴らす</switch>`,
+      },
+    ],
+  },
+  slider: {
+    summary: "つまみで値を選ぶ欄",
+    keywords: ["スライダー", "つまみ", "縦置き", "音量", "範囲", "フォーム"],
+    attrs: {
+      direction: { summary: "置く向き。`row` は横、`column` は縦", omitted: "`row`（横）" },
+      min: { summary: "左端の値。縦置きでは下端の値。`max` より小さくする", omitted: "0" },
+      max: { summary: "右端の値。縦置きでは上端の値", omitted: "100" },
+      value: { summary: "選んでいる値。`min` から `max` の間で書く", omitted: "`min` と `max` の真ん中" },
+      width: {
+        summary: "幅",
+        omitted: "縦並びの中では横いっぱい。それ以外では200px。縦置きでは内容に合わせる",
+      },
+      height: {
+        summary: "高さ。`label` を含む",
+        omitted: "内容に合わせる。縦置きでは線の部分が120px。横並びの中では並びの高さに揃える",
+      },
+    },
+    notes: ["`min`・`max`・`value` は、つまみの位置を決めるためのものです。画面には表示しないため、見せるときは `<text>` を並べます。"],
+    examples: [
+      {
+        xml: `<slider label="音量" value="70" />
+<row gap="8" align="center">
+    <text>16℃</text>
+    <slider min="16" max="30" value="22" width="fill" />
+    <text>30℃</text>
+</row>`,
+      },
+      {
+        xml: `<row gap="16">
+    <slider direction="column" label="低音" value="70" />
+    <slider direction="column" label="高音" value="40" />
+</row>`,
+      },
+    ],
+  },
   button: {
     summary: "ボタン",
     keywords: ["押す", "操作", "送信"],
@@ -349,6 +395,24 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     <button>キャンセル</button>
 </row>
 <button width="fill">横いっぱい</button>`,
+      },
+    ],
+  },
+  badge: {
+    summary: "状態や件数を示す小さなラベル",
+    keywords: ["バッジ", "ラベル", "タグ", "状態", "ステータス", "件数"],
+    attrs: {
+      variant: { summary: "`primary` で濃い背景にする", omitted: "枠線のみ" },
+      width: { summary: "幅", omitted: "文字の幅に合わせる" },
+      height: { summary: "高さ", omitted: "文字の高さに合わせる" },
+    },
+    examples: [
+      {
+        xml: `<row gap="8" align="center">
+    <text>お知らせ</text>
+    <badge variant="primary">3</badge>
+    <badge>公開中</badge>
+</row>`,
       },
     ],
   },
@@ -792,8 +856,8 @@ export const TOPIC_IDS = Object.keys(TOPIC_DOCS) as TopicId[];
 export const GROUPS: readonly { title: string; names: readonly ElementName[] }[] = [
   { title: "配置", names: ["row", "column", "header", "footer", "main", "box", "spacer", "divider"] },
   { title: "文字", names: ["heading", "text", "link"] },
-  { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "button"] },
-  { title: "表示", names: ["image", "list", "table", "menu", "tabs"] },
+  { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "switch", "slider", "button"] },
+  { title: "表示", names: ["image", "badge", "list", "table", "menu", "tabs"] },
   { title: "重ね表示", names: ["dialog"] },
   { title: "画面と項目", names: ["screen", "item", "tr", "th", "td"] },
   { title: "プロジェクト", names: ["project", "component", "use"] },
@@ -815,6 +879,8 @@ function describeValues(spec: AttrSpec): string {
       return "文字";
     case "number":
       return "数値（px）";
+    case "signed":
+      return "数値（負の数も使える）";
     case "screenHeight":
       return "数値（px） / `auto`";
     case "size":
