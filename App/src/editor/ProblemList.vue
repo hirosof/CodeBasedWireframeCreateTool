@@ -52,7 +52,7 @@ const items = computed(() =>
 <style scoped>
 .problems {
   border-top: 1px solid var(--ui-border-accented);
-  font-size: 13px;
+  font-size: var(--small-text);
 }
 
 .summary {
@@ -108,6 +108,13 @@ const items = computed(() =>
 
 .line {
   flex: 0 0 4em;
+}
+
+@media (pointer: coarse) {
+  .item {
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 /* 狭いときは、説明を次の行に回す */

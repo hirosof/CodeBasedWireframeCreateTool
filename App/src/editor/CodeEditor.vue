@@ -212,8 +212,8 @@ watch([() => props.entry, code], ([entry, value], [previous]) => {
   font-size: 14px;
 }
 
-/* iPhone は、16px より小さい入力欄を押すと画面を拡大する */
-@media (width < 768px) {
+/* iPhone と iPad は、16px より小さい入力欄を押すと画面を拡大する */
+@media (width < 768px), (pointer: coarse) {
   .code-editor :deep(.cm-editor) {
     font-size: 16px;
   }
@@ -221,6 +221,13 @@ watch([() => props.entry, code], ([entry, value], [previous]) => {
 
 .code-editor :deep(.cm-scroller) {
   font-family: Consolas, Menlo, "BIZ UDGothic", monospace;
+}
+
+/* 候補を指で選べるようにする */
+@media (pointer: coarse) {
+  .code-editor :deep(.cm-tooltip-autocomplete li) {
+    padding-block: 9px;
+  }
 }
 
 .code-editor :deep(.cm-completionDetail) {

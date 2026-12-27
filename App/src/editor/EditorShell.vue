@@ -468,7 +468,7 @@ watch(
       @png="openPng"
       @settings="settingsOpen = true"
     />
-    <nav v-if="narrow" class="pane-header pane-tabs" aria-label="表示の切り替え">
+    <nav v-if="narrow" class="pane-header pane-tabs switcher" aria-label="表示の切り替え">
       <button
         v-for="{ value, label: text } in PANES"
         :key="value"
@@ -736,7 +736,7 @@ watch(
   padding: 6px 12px;
   border-bottom: 1px solid var(--ui-border);
   background: var(--ui-bg-muted);
-  font-size: 13px;
+  font-size: var(--small-text);
 }
 
 /* 右側の見出しと高さを揃える */
@@ -744,7 +744,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 33.5px;
+  height: var(--pane-header-height);
   padding-block: 0;
 }
 
@@ -769,6 +769,25 @@ watch(
 .pane-tab[aria-pressed="true"] {
   border-bottom-color: var(--ui-primary);
   font-weight: bold;
+}
+
+@media (pointer: coarse) {
+  .pane-tabs {
+    min-height: var(--pane-header-height);
+  }
+
+  .pane-tab {
+    min-height: var(--pane-header-height);
+  }
+
+  .switcher {
+    padding-inline: 0;
+  }
+
+  .switcher .pane-tab {
+    flex: 1;
+    margin-left: 0;
+  }
 }
 
 /* 同じ誤りは下部にも出るため、狭いときは先に縮める */
@@ -818,7 +837,7 @@ watch(
   padding: 4px 12px;
   border-bottom: 1px solid var(--ui-border);
   color: var(--ui-warning);
-  font-size: 13px;
+  font-size: var(--small-text);
 }
 
 .empty {

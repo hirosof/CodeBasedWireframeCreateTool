@@ -73,6 +73,19 @@ const summaryOf = (entry: Entry) =>
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .entry {
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .attr {
+    min-width: 40px;
+    min-height: 40px;
+    text-align: left;
+  }
+}
+
 .attr:hover,
 .attr:focus-visible {
   text-decoration: underline;

@@ -56,7 +56,7 @@ pre {
   padding: 40px 12px 12px;
   background: var(--ui-bg-muted);
   font-family: Consolas, Menlo, "BIZ UDGothic", monospace;
-  font-size: 13px;
+  font-size: var(--small-text);
 }
 
 .source + .source {

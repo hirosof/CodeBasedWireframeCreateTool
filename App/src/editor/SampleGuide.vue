@@ -19,6 +19,6 @@ const emit = defineEmits<{ open: [] }>();
   gap: 12px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--ui-border);
-  font-size: 13px;
+  font-size: var(--small-text);
 }
 </style>

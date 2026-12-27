@@ -116,7 +116,7 @@ watch(
   display: flex;
   flex-direction: column;
   height: 100%;
-  font-size: 13px;
+  font-size: var(--small-text);
 }
 
 .tools {

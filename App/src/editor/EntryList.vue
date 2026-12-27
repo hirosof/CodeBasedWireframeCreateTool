@@ -130,14 +130,14 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
   flex: 0 0 200px;
   overflow-y: auto;
   border-right: 1px solid var(--ui-border-accented);
-  font-size: 13px;
+  font-size: var(--small-text);
 }
 
 /* 右側の見出しと高さを揃える */
 .title {
   display: flex;
   align-items: center;
-  height: 33.5px;
+  height: var(--pane-header-height);
   padding: 0 4px 0 12px;
   border-bottom: 1px solid var(--ui-border);
   background: var(--ui-bg-muted);
@@ -186,6 +186,18 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
 
 .unnamed {
   color: var(--ui-text-muted);
+}
+
+@media (pointer: coarse) {
+  .entry {
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .entries :deep(button[data-slot="base"]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .count.error {

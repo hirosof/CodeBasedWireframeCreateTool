@@ -27,7 +27,7 @@ const named = (label: string, title?: string) =>
 </script>
 
 <template>
-  <header class="flex items-center gap-1 border-b border-default px-2 py-1">
+  <header class="toolbar flex items-center gap-1 border-b border-default px-2 py-1">
     <UButton
       v-bind="button"
       icon="i-lucide-menu"

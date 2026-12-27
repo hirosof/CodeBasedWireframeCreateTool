@@ -1,0 +1,71 @@
+/*
+ * 指で操作する端末向けの大きさ。画面の幅ではなく、操作のしかたで決める。
+ * ここでは全体で使う値と Nuxt UI の部品を扱い、自前の部品は各ファイルで扱う。
+ */
+:root {
+  --small-text: 13px;
+  /* コード欄、プレビュー、一覧の見出しの高さを揃える */
+  --pane-header-height: 33.5px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --small-text: 15px;
+    --pane-header-height: 44px;
+  }
+
+  button[data-slot="base"]:not([role="radio"], [role="checkbox"]) {
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    font-size: var(--small-text);
+  }
+
+  /* 選択欄の文字は、左に寄せたままにする */
+  button[data-slot="base"][role="combobox"] {
+    justify-content: flex-start;
+  }
+
+  .toolbar button[data-slot="base"],
+  [role="dialog"] button[data-slot="base"]:not([role="radio"], [role="checkbox"]),
+  [role="dialog"] button[data-slot="close"] {
+    min-height: 44px;
+  }
+
+  /* 幅の狭い画面でも、ボタンが横に並ぶ大きさにとどめる */
+  [role="dialog"] button[data-slot="base"] {
+    font-size: 14px;
+  }
+
+  [role="dialog"] button[data-slot="close"] {
+    justify-content: center;
+    min-width: 44px;
+  }
+
+  button [data-slot="leadingIcon"] {
+    width: 20px;
+    height: 20px;
+  }
+
+  [role="menuitem"],
+  [role="option"] {
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--small-text);
+  }
+
+  /* 選択肢。文字を押しても選べるため、文字の上下を広げる */
+  [data-slot="container"]:has(> :is([role="radio"], [role="checkbox"])) {
+    height: 40px;
+  }
+
+  [data-slot="container"]:has(> :is([role="radio"], [role="checkbox"])) + [data-slot="wrapper"] > label {
+    padding-block: 10px;
+  }
+
+  /* iPhone と iPad は、16px より小さい入力欄を押すと画面を拡大する */
+  input[data-slot="base"] {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

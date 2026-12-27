@@ -66,6 +66,12 @@ function follow(event: PointerEvent) {
   content: "";
 }
 
+@media (pointer: coarse) {
+  .splitter::before {
+    inset: 0 -16px;
+  }
+}
+
 .splitter:focus-visible {
   outline: 2px solid var(--ui-primary);
 }
