@@ -5,7 +5,7 @@ import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
-import { computed, reactive, watch } from "vue";
+import { computed, nextTick, reactive, useTemplateRef, watch } from "vue";
 import { parseLength } from "../core/newFile";
 import type { NewScreenSize } from "../core/newFile";
 import { DEVICES } from "../core/spec";
@@ -35,6 +35,17 @@ const createForm = (name: string) => ({
 });
 const form = reactive(createForm(""));
 watch(newRequest, (request) => request && Object.assign(form, createForm(request.initialName)));
+
+// 小さい画面では、増えた欄がスクロールしないと見えない位置に出る
+const customFields = useTemplateRef("customFields");
+watch(
+  () => form.size,
+  async (size) => {
+    if (size !== "custom") return;
+    await nextTick();
+    customFields.value?.scrollIntoView({ block: "nearest" });
+  },
+);
 
 const isFile = computed(() => newRequest.value?.target === "file");
 const isProject = computed(() => isFile.value && form.kind === "project");
@@ -121,7 +132,11 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
           />
         </UFormField>
         <URadioGroup v-model="form.size" legend="サイズ" :items="SIZE_ITEMS" />
-        <div v-if="form.size === 'custom'" class="flex flex-col gap-3 pl-6">
+        <div
+          v-if="form.size === 'custom'"
+          ref="customFields"
+          class="flex flex-col gap-3 pl-6"
+        >
           <div class="flex gap-4">
             <UFormField label="幅" class="flex-1" :error="lengthProblem(form.width, width)">
               <UInput

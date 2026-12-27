@@ -65,7 +65,7 @@ const WIREFRAME_ITEMS = [
           :ui="{ fieldset: 'gap-x-6' }"
           :items="WIREFRAME_ITEMS"
         />
-        <p class="text-sm text-muted select-text">CodeBasedWireframeCreateTool {{ version }}</p>
+        <p class="text-sm text-muted select-text">CodeBasedWireframeCreateTool<br />{{ version }}</p>
       </div>
     </template>
   </UModal>

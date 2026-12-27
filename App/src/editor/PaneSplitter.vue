@@ -31,6 +31,7 @@ function follow(event: PointerEvent) {
 </script>
 
 <template>
+  <!-- touchmove を止めないと、Chrome では指を離した後も惰性の動きが続き、次のタップが効かない -->
   <div
     class="splitter"
     role="separator"
@@ -43,6 +44,7 @@ function follow(event: PointerEvent) {
     @pointerdown="start"
     @pointermove="follow"
     @lostpointercapture="drag = null"
+    @touchmove.prevent
     @mousedown.prevent
     @dblclick="move(EVEN)"
     @keydown.left.exact.prevent="move(ratio - KEY_STEP)"
