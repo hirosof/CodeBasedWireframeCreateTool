@@ -10,6 +10,7 @@ import type {
   ListContent,
   MenuContent,
   ParseResult,
+  PreviewSize,
   Screen,
   ScreenFrame,
   Size,
@@ -157,9 +158,15 @@ function readFrame(
 export function parseComponent(
   source: string,
   find: FindComponent,
-): { content: ComponentContent | null; diagnostics: Diagnostic[] } {
-  const { root, content, diagnostics } = parseRoot(source, "component", find);
-  return { content: root && content, diagnostics };
+): { content: ComponentContent | null; preview: PreviewSize; diagnostics: Diagnostic[] } {
+  const { root, attrs, content, diagnostics } = parseRoot(source, "component", find);
+  const width = attrs?.get("previewWidth");
+  const height = attrs?.get("previewHeight") ?? "auto";
+  const preview = {
+    width: width === undefined ? null : Number(width),
+    height: height === "auto" ? null : Number(height),
+  };
+  return { content: root && content, preview, diagnostics };
 }
 
 /** 読み取った <item> */

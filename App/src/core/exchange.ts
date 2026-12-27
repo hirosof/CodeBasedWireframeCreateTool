@@ -3,7 +3,7 @@ import { COMPONENT_PROBLEMS, parseComponent, parseScreen } from "./parse";
 import type { EntrySource } from "./project";
 import { normalize, nameOf } from "./project";
 import { takeScreen } from "./projectEdit";
-import { PROJECT_SPECS } from "./spec";
+import { LAYOUT, PROJECT_SPECS } from "./spec";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -57,7 +57,7 @@ const pickAttrs = (source: string, element: XmlElement, names: readonly string[]
     .map(({ span }) => ` ${source.slice(span.from, span.to)}`)
     .join("");
 
-const LAYOUT_ATTRS = Object.keys(PROJECT_SPECS.component.attrs).filter((name) => name !== "name");
+const LAYOUT_ATTRS = Object.keys(LAYOUT);
 const SIZE_ATTRS = Object.keys(PROJECT_SPECS.use.attrs).filter((name) => name !== "component");
 
 /**

@@ -224,7 +224,7 @@ export function createProjectParser() {
       .map(({ id }) => lastGood.get(id))
       .filter((screen) => screen !== undefined)
       .map(({ code, root }) => ({ uses: reach(listUses(root)), code }));
-    /** 共通部品を単独で表示する幅。使っている最初の画面に合わせる */
+    /** 幅の指定がない共通部品を、単独で表示する幅。使っている最初の画面に合わせる */
     function componentWidth(name: string): number {
       const user = screens.find(({ uses }) => uses.has(name));
       return (user && parseScreen(user.code).screen?.width) ?? DEVICES.desktop.width;
@@ -239,9 +239,16 @@ export function createProjectParser() {
         if (kind === "screen") {
           result = parseScreen(code, findFrom(null));
         } else {
-          const { content, diagnostics } = parseComponent(code, findFrom(name));
+          const { content, preview, diagnostics } = parseComponent(code, findFrom(name));
           const screen = root &&
-            content && { ...content, span: root.span, name, frame: null, width: componentWidth(name), height: null };
+            content && {
+              ...content,
+              span: root.span,
+              name,
+              frame: null,
+              width: preview.width ?? componentWidth(name),
+              height: preview.height,
+            };
           result = { screen: screen ?? null, diagnostics };
         }
 

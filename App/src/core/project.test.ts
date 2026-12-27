@@ -181,6 +181,23 @@ describe("共通部品", () => {
       [1280, null],
     ]);
   });
+
+  it("previewWidth と previewHeight は、単独の表示にだけ使う", () => {
+    const results = parse(
+      `<component name="a" previewWidth="240" previewHeight="160"><text>1</text></component>
+       <component name="b" previewHeight="auto"/><component name="c" previewWidth="fill" previewHeight="80"/>
+       <screen width="500"><use component="a"/><use component="b"/><use component="c"/></screen>`,
+    );
+    expect(results.map(({ screen }) => [screen!.width, screen!.height])).toEqual([
+      [240, 160],
+      [500, null],
+      [500, 80],
+      [500, 800],
+    ]);
+    expect(results[3].screen!.children[0]).toMatchObject({ width: { kind: "auto" }, height: { kind: "auto" } });
+    expect(results.map(({ problems }) => problems.length)).toEqual([0, 0, 1, 0]);
+    expect(results[2].problems[0]).toContain('previewWidth="fill"');
+  });
 });
 
 describe("dialog の共通部品", () => {

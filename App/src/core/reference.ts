@@ -792,16 +792,25 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         summary: "共通部品の名前。`<use>` で呼び出すときに使う",
         omitted: "名前なし。呼び出せないため警告する",
       },
+      previewWidth: {
+        summary: "共通部品だけを表示するときの幅。`<use>` で置いたときの幅は変わらない",
+        omitted: "使っている最初の画面の幅。使う画面がなければ1280px",
+      },
+      previewHeight: {
+        summary: "共通部品だけを表示するときの高さ。`<use>` で置いたときの高さは変わらない",
+        omitted: "`auto`（中身に合わせる）",
+      },
     },
     notes: [
       "`.wfproj` で使えます。一覧の「共通部品」の「＋」で追加できます。",
       "中の部品は縦に並びます。別の共通部品も呼び出せますが、互いに呼び出し合うとエラーになります。",
       "`<dialog>` を入れると、同じダイアログを複数の画面で使い回せます。1つの共通部品に、`<dialog>` とほかの部品は混ぜられません。",
+      "置いたときの大きさは、`<use>` の `width` と `height` で決めます。`previewWidth` と `previewHeight` は、共通部品を選んでいるときのプレビューと、その画像の書き出しだけに使います。",
       "一覧で名前を変えると、呼び出している `<use>` も書き換わります。",
     ],
     examples: [
       {
-        component: `<component name="上部" padding="8" gap="8">
+        component: `<component name="上部" previewWidth="320" padding="8" gap="8">
     <heading level="2">サンプルアプリ</heading>
     <divider />
 </component>`,
@@ -1099,12 +1108,12 @@ export function searchReference(query: string): SearchHit[] {
     const ranks = terms.map((term) => {
       if (names[0] === term) return 0;
       if (names.some((name) => name.includes(term))) return 1;
-      if (attrs.some((attr) => attr.includes(term))) return 2;
+      if (attrs.some((attr) => fold(attr).includes(term))) return 2;
       return body.includes(term) ? 3 : Infinity;
     });
     const rank = Math.max(...ranks);
     if (rank === Infinity) continue;
-    hits.push({ entry, attrs: attrs.filter((a) => terms.some((t) => a.includes(t))), rank });
+    hits.push({ entry, attrs: attrs.filter((a) => terms.some((t) => fold(a).includes(t))), rank });
   }
   return hits.sort((a, b) => a.rank - b.rank).map(({ entry, attrs }) => ({ entry, attrs }));
 }

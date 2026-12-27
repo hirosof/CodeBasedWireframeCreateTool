@@ -29,7 +29,8 @@ const SIZE = {
   height: { kind: "size" },
 } satisfies Record<string, AttrSpec>;
 
-const LAYOUT = {
+/** 中の部品の並べ方 */
+export const LAYOUT = {
   gap: NUMBER,
   padding: { kind: "edges" },
   align: { kind: "enum", values: ["start", "center", "end", "stretch"] },
@@ -149,7 +150,15 @@ export const PROJECT_SPECS = {
     attrs: { version: { kind: "enum", values: ["1"] }, name: STRING },
     children: ["screen", "component"],
   },
-  component: { attrs: { name: STRING, ...LAYOUT }, children: [...PART_NAMES, "dialog", "use"] },
+  component: {
+    attrs: {
+      name: STRING,
+      previewWidth: NUMBER,
+      previewHeight: { kind: "screenHeight" },
+      ...LAYOUT,
+    },
+    children: [...PART_NAMES, "dialog", "use"],
+  },
   use: { attrs: { component: STRING, ...COMMON }, children: [] },
 } satisfies Record<string, ElementSpec>;
 

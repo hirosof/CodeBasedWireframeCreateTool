@@ -213,6 +213,14 @@ export interface Screen extends Layout {
   dialogs: Dialog[];
 }
 
+/** 共通部品だけを表示するときの大きさ（px） */
+export interface PreviewSize {
+  /** 省略すると null */
+  width: number | null;
+  /** null は `auto`（中身に合わせる） */
+  height: number | null;
+}
+
 /** 共通部品の中身。普通の部品か dialog の、どちらか一方だけを持つ */
 export interface ComponentContent extends Layout {
   children: WfNode[];

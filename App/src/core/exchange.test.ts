@@ -91,6 +91,17 @@ describe("書き出し", () => {
     });
   });
 
+  it("共通部品だけを表示するときの大きさは、書き出しに残さない", () => {
+    const entries = entriesOf(
+      '<project><component name="a" previewWidth="240" gap="8" previewHeight="80"><text>1</text></component><screen><use component="a" width="fill"/></screen></project>',
+    );
+    const result = exportScreen(entries, entries.at(-1)!.id);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.source).toContain('<column width="fill" gap="8">');
+    expect(result.source).not.toContain("preview");
+    expect(parseScreen(result.source).diagnostics).toEqual([]);
+  });
+
   it.each([
     ["さまざまな呼び出し", SOURCE],
     [

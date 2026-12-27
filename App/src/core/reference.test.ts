@@ -155,6 +155,12 @@ describe("検索", () => {
     expect(names("placeholder")).toEqual(["input", "textarea"]);
   });
 
+  it("大文字を含む属性名でも探せる", () => {
+    for (const query of ["previewWidth", "previewwidth"]) {
+      expect(searchReference(query)[0]).toEqual({ entry: { kind: "element", name: "component" }, attrs: ["previewWidth"] });
+    }
+  });
+
   it("空白で区切ると、すべての語を含むものに絞る", () => {
     expect(names("selected 縦")).toEqual(["select", "menu", "tabs"]);
     expect(names("tabs 存在しない語")).toEqual([]);
