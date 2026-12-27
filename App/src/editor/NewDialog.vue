@@ -137,7 +137,7 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
     :open="newRequest !== null"
     :title="isFile ? '新規作成' : '画面の追加'"
     description="名前、サイズ、枠は、後からコードで変えられます"
-    :ui="{ footer: 'justify-end' }"
+    :ui="{ footer: 'flex-wrap justify-end' }"
     @update:open="(open: boolean) => !open && newRequest?.resolve(null)"
   >
     <template #body>
@@ -237,21 +237,30 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
       </form>
     </template>
     <template #footer>
-      <UButton
-        v-if="isFile"
-        class="mr-auto"
-        label="サンプルを開く"
-        color="neutral"
-        variant="outline"
-        @click="newRequest?.resolve('sample')"
-      />
-      <UButton
-        label="キャンセル"
-        color="neutral"
-        variant="outline"
-        @click="newRequest?.resolve(null)"
-      />
-      <UButton type="submit" form="new-form" :label="isFile ? '作成' : '追加'" :disabled="!ready" />
+      <div v-if="isFile" class="mr-auto flex gap-1.5">
+        <UButton
+          label="サンプルを開く"
+          color="neutral"
+          variant="outline"
+          @click="newRequest?.resolve('sample')"
+        />
+        <UButton
+          label="コードを貼り付け"
+          color="neutral"
+          variant="outline"
+          @click="newRequest?.resolve('paste')"
+        />
+      </div>
+      <!-- 狭い画面で折り返すときも、2つを離さない -->
+      <div class="flex gap-1.5">
+        <UButton
+          label="キャンセル"
+          color="neutral"
+          variant="outline"
+          @click="newRequest?.resolve(null)"
+        />
+        <UButton type="submit" form="new-form" :label="isFile ? '作成' : '追加'" :disabled="!ready" />
+      </div>
     </template>
   </UModal>
 </template>

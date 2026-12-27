@@ -64,6 +64,10 @@
   }
 
   /* iPhone と iPad は、16px より小さい入力欄を押すと画面を拡大する */
+  textarea[data-slot="base"] {
+    font-size: 16px;
+  }
+
   input[data-slot="base"] {
     min-height: 44px;
     font-size: 16px;

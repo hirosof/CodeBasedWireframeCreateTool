@@ -42,6 +42,14 @@ function decodeEntity(raw: string): string | null {
   return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : null;
 }
 
+/** 最初の要素の名前。XML に誤りがあっても読む。要素がなければ null */
+export function firstElementName(source: string): string | null {
+  const element = parser.parse(source).topNode.getChild("Element");
+  const tag = element?.getChild("OpenTag") ?? element?.getChild("SelfClosingTag") ?? element;
+  const name = tag?.getChild("TagName");
+  return name ? source.slice(name.from, name.to) : null;
+}
+
 const spanOf = (node: Span): Span => ({ from: node.from, to: node.to });
 
 /**

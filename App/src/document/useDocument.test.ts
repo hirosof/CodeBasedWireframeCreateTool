@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toBytes } from "../platform/types";
 import type { FilePlatform } from "../platform/types";
-import { createState, useDocument } from "./useDocument";
+import { NEW_SCREEN, createState, useDocument } from "./useDocument";
 import type { DocumentDialogs } from "./useDocument";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -45,6 +45,7 @@ beforeEach(() => {
       screen: { name: "A", size: { device: "phone" as const }, frame: null },
     })),
     askSample: vi.fn(async () => "サンプル"),
+    askPaste: vi.fn(async () => "<screen/>"),
     notify: vi.fn(),
   };
 });
@@ -319,6 +320,45 @@ describe("未保存の変更", () => {
     await doc.openSample();
     await doc.createNew();
     expect(doc.code.value).toBe("変更");
+  });
+
+  it("貼り付けたコードを、保存先のない、未保存の新しいファイルとして開く", async () => {
+    dialogs.askNewFile.mockResolvedValue("paste");
+    const doc = setup();
+    await doc.open();
+    await doc.createNew();
+    expect([doc.code.value, doc.dirty.value, doc.file.value.fileRef]).toEqual(["<screen/>", true, null]);
+
+    // 確認で取り消すと、貼った内容が残る
+    await doc.createNew();
+    expect([doc.code.value, dialogs.askPaste.mock.calls.length]).toEqual(["<screen/>", 1]);
+
+    dialogs.confirmUnsaved.mockResolvedValue("discard");
+    dialogs.askPaste.mockResolvedValue('<project><screen name="a"/></project>');
+    await doc.createNew();
+    expect([doc.code.value, doc.project.value?.entries.length]).toEqual(['<screen name="a"/>', 1]);
+
+    dialogs.askPaste.mockResolvedValue(null as never);
+    await doc.createNew();
+    expect(doc.code.value).toBe('<screen name="a"/>');
+
+    doc.revert();
+    expect([doc.code.value, doc.dirty.value]).toEqual([NEW_SCREEN, false]);
+  });
+
+  it("誤りのあるプロジェクトを貼ると、全体を1つのコードとして開き、.wfproj で保存する", async () => {
+    const broken = '<project name="P"><screen></project>';
+    dialogs.askNewFile.mockResolvedValue("paste");
+    dialogs.askPaste.mockResolvedValue(broken);
+    const doc = setup();
+    await doc.createNew();
+    expect([doc.code.value, doc.unsplit.value]).toEqual([broken, true]);
+
+    const restored = setup();
+    restored.load(doc.getState());
+    expect(restored.unsplit.value).toBe(true);
+    await doc.saveAs();
+    expect(suggested).toEqual(["P.wfproj"]);
   });
 
   it("新規作成を取り消すと、保存しないを選んでいても、変更を保つ", async () => {

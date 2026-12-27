@@ -154,6 +154,10 @@ function guessAttr(code: string, name: string): string | null {
   return null;
 }
 
+/** 画面ごとに分けられないプロジェクトの、ファイル名に使う名前 */
+export const guessFileTitle = (code: string): string =>
+  guessAttr(code, "exportName") || guessAttr(code, "name") || "";
+
 /** 呼び出している共通部品の名前 */
 function listUses(element: XmlElement): string[] {
   const own = element.attrs.find((attr) => attr.name === "component")?.value;

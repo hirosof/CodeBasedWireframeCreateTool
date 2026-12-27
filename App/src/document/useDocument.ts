@@ -3,9 +3,9 @@ import { DEFAULT_FORMAT, decodeText, encodeText, suggestFileName } from "../core
 import type { TextFormat } from "../core/textFile";
 import { newFileCode } from "../core/newFile";
 import type { NewFile } from "../core/newFile";
-import { joinProject, projectFileTitle, splitProject } from "../core/project";
+import { guessFileTitle, joinProject, projectFileTitle, splitProject } from "../core/project";
 import type { Project } from "../core/project";
-import { parseXml } from "../core/xml";
+import { firstElementName } from "../core/xml";
 import { exportScreen, readScreenFile } from "../core/exchange";
 import { ALL_EXTENSIONS, SCREEN_EXTENSIONS } from "../platform/types";
 import type { FileContent, FilePlatform, FileRef } from "../platform/types";
@@ -32,11 +32,12 @@ export interface DocumentDialogs {
   confirmUnsaved(name: string): Promise<"save" | "discard" | "cancel">;
   /** ほかで変更されたファイルをどうするか */
   confirmOverwrite(name: string): Promise<"overwrite" | "saveAs" | "cancel">;
-  /** 新しいファイルの種類、名前、サイズ。取り消されたら null */
-  /** sample は、続けてサンプルを選ぶ */
-  askNewFile(): Promise<NewFile | "sample" | null>;
+  /** 新しいファイルの種類、名前、サイズ。取り消されたら null。sample と paste は、続けてサンプルかコードを聞く */
+  askNewFile(): Promise<NewFile | "sample" | "paste" | null>;
   /** サンプルを選んで、そのコードを返す */
   askSample(): Promise<string | null>;
+  /** 貼り付けたコードを返す */
+  askPaste(): Promise<string | null>;
   notify(kind: "success" | "error", message: string): void;
 }
 
@@ -115,7 +116,7 @@ export function useDocument(options: {
       show({ ...own, nextId }, id);
       return;
     }
-    const isProject = /\.wfproj$/i.test(rest.name ?? "") || parseXml(content).root?.name === "project";
+    const isProject = /\.wfproj$/i.test(rest.name ?? "") || firstElementName(content) === "project";
     const result = isProject ? splitProject(content) : null;
     show(result && "project" in result ? result.project : null);
     unsplit.value = isProject && project.value === null;
@@ -159,7 +160,9 @@ export function useDocument(options: {
     const { format, name } = file.value;
     const suggestion = project.value
       ? suggestFileName(projectFileTitle(project.value), "wfproj")
-      : suggestFileName(options.screenFileTitle(), "wfdata");
+      : unsplit.value
+        ? suggestFileName(guessFileTitle(content), "wfproj")
+        : suggestFileName(options.screenFileTitle(), "wfdata");
     const target = await platform.saveAs(name ?? suggestion, encodeText(content, format));
     if (!target) return false;
     file.value = { savedCode: content, name: target.name, fileRef: target.ref, format };
@@ -201,6 +204,12 @@ export function useDocument(options: {
     if (!(await canLeave())) return;
     const file = await dialogs.askNewFile();
     if (!file) return;
+    if (file === "paste") {
+      const source = await dialogs.askPaste();
+      // 貼ったものは開き直せないため、未保存として扱う。捨てたときは、最小の画面に戻る
+      if (source !== null) load({ ...createState(source), savedCode: NEW_SCREEN });
+      return;
+    }
     const source = file === "sample" ? await dialogs.askSample() : newFileCode(file);
     if (source !== null) load(createState(source));
   }

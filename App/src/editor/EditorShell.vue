@@ -30,6 +30,7 @@ import NameDialog from "./NameDialog.vue";
 import NewDialog from "./NewDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
+import PasteDialog from "./PasteDialog.vue";
 import PngDialog from "./PngDialog.vue";
 import type { PngScope, PngStyle } from "./PngDialog.vue";
 import ProblemList from "./ProblemList.vue";
@@ -46,6 +47,7 @@ import type { EntryView } from "./useEntries";
 import { useEntryActions } from "./useEntryActions";
 import { nameRequest } from "./useNamePrompt";
 import { askNewFile, newRequest } from "./useNewPrompt";
+import { askPaste, pasteRequest } from "./usePastePrompt";
 import { askSample, sampleRequest } from "./useSamplePrompt";
 import type { CompletionScope } from "./schema";
 import { useReference } from "./useReference";
@@ -90,6 +92,7 @@ const doc = useDocument({
       )) ?? "cancel",
     askNewFile,
     askSample,
+    askPaste,
     notify: (kind, message) => {
       toast.add({ title: message, color: kind, duration: kind === "error" ? 8000 : 2500 });
     },
@@ -439,6 +442,7 @@ const covered = computed(
     nameRequest.value !== null ||
     newRequest.value !== null ||
     sampleRequest.value !== null ||
+    pasteRequest.value !== null ||
     projectCodeOpen.value ||
     exportOpen.value ||
     pngOpen.value,
@@ -733,6 +737,7 @@ watch(
     <NameDialog />
     <NewDialog />
     <SampleDialog />
+    <PasteDialog />
   </div>
 </template>
 
