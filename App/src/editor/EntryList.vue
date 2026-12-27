@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
+import UContextMenu from "@nuxt/ui/components/ContextMenu.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import { computed } from "vue";
 import type { EntryKind } from "../core/project";
@@ -41,6 +42,10 @@ const ADD_SCREEN_ITEMS = [
   { label: "新しい画面", onSelect: () => emit("add", "screen") },
   { label: ".wfdata を取り込む", onSelect: () => emit("import") },
 ];
+const ADD_ITEMS = {
+  screen: ADD_SCREEN_ITEMS,
+  component: [{ label: "新しい共通部品", onSelect: () => emit("add", "component") }],
+};
 
 const button = { color: "neutral", variant: "ghost", size: "xs" } as const;
 
@@ -64,62 +69,81 @@ function menuOf(item: EntryView, index: number, count: number) {
   ];
 }
 
+/** 右クリックか長押しで、メニューを開いているか */
+let menuOpen = false;
+const setMenuOpen = (open: boolean) => (menuOpen = open);
+
+/** 長押しの後に指を離しても、押したことにしない */
+function ignoreClickAfterLongPress(event: MouseEvent) {
+  if (!menuOpen) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity === "error");
 </script>
 
 <template>
-  <nav class="entries" aria-label="画面と共通部品">
-    <div v-if="title !== null" class="title">
-      <span class="name" :title="title">{{ title }}</span>
-      <UDropdownMenu :items="TITLE_ITEMS">
-        <UButton v-bind="button" icon="i-lucide-ellipsis" aria-label="プロジェクトの操作" title="プロジェクトの操作" />
-      </UDropdownMenu>
-    </div>
-    <section v-for="group in groups" :key="group.label">
-      <div class="group">
-        <h2>{{ group.label }}</h2>
-        <UDropdownMenu v-if="group.kind === 'screen'" :items="ADD_SCREEN_ITEMS">
-          <UButton v-bind="button" icon="i-lucide-plus" aria-label="画面を追加" title="画面を追加" />
+  <nav class="entries" aria-label="画面と共通部品" @click.capture="ignoreClickAfterLongPress">
+    <!-- 右クリックでも、「…」や「＋」と同じメニューを出す -->
+    <UContextMenu v-if="title !== null" :items="TITLE_ITEMS" @update:open="setMenuOpen">
+      <div class="title">
+        <span class="name" :title="title">{{ title }}</span>
+        <UDropdownMenu :items="TITLE_ITEMS">
+          <UButton v-bind="button" icon="i-lucide-ellipsis" aria-label="プロジェクトの操作" title="プロジェクトの操作" />
         </UDropdownMenu>
-        <UButton
-          v-else
-          v-bind="button"
-          icon="i-lucide-plus"
-          :aria-label="`${group.label}を追加`"
-          :title="`${group.label}を追加`"
-          @click="emit('add', group.kind)"
-        />
       </div>
+    </UContextMenu>
+    <section v-for="group in groups" :key="group.label">
+      <UContextMenu :items="ADD_ITEMS[group.kind]" @update:open="setMenuOpen">
+        <div class="group">
+          <h2>{{ group.label }}</h2>
+          <UDropdownMenu v-if="group.kind === 'screen'" :items="ADD_SCREEN_ITEMS">
+            <UButton v-bind="button" icon="i-lucide-plus" aria-label="画面を追加" title="画面を追加" />
+          </UDropdownMenu>
+          <UButton
+            v-else
+            v-bind="button"
+            icon="i-lucide-plus"
+            :aria-label="`${group.label}を追加`"
+            :title="`${group.label}を追加`"
+            @click="emit('add', group.kind)"
+          />
+        </div>
+      </UContextMenu>
       <ul>
-        <li
+        <UContextMenu
           v-for="(item, i) in group.items"
           :key="item.id"
-          :class="['row', { current: item.id === selected }]"
+          :items="menuOf(item, i, group.items.length)"
+          @update:open="setMenuOpen"
         >
-          <button
-            type="button"
-            class="entry"
-            :title="item.name || '名前なし'"
-            :aria-current="item.id === selected"
-            @click="emit('select', item.id)"
-          >
-            <span :class="['name', { unnamed: item.name === '' }]">{{ item.name || "名前なし" }}</span>
-            <span
-              v-if="item.diagnostics.length > 0"
-              :class="['count', hasError(item) ? 'error' : 'warning']"
-              :aria-label="`問題 ${item.diagnostics.length}件`"
-              >●{{ item.diagnostics.length }}</span
+          <li :class="['row', { current: item.id === selected }]">
+            <button
+              type="button"
+              class="entry"
+              :title="item.name || '名前なし'"
+              :aria-current="item.id === selected"
+              @click="emit('select', item.id)"
             >
-          </button>
-          <UDropdownMenu :items="menuOf(item, i, group.items.length)">
-            <UButton
-              v-bind="button"
-              icon="i-lucide-ellipsis"
-              :aria-label="`${item.name || '名前なし'}の操作`"
-              title="操作"
-            />
-          </UDropdownMenu>
-        </li>
+              <span :class="['name', { unnamed: item.name === '' }]">{{ item.name || "名前なし" }}</span>
+              <span
+                v-if="item.diagnostics.length > 0"
+                :class="['count', hasError(item) ? 'error' : 'warning']"
+                :aria-label="`問題 ${item.diagnostics.length}件`"
+                >●{{ item.diagnostics.length }}</span
+              >
+            </button>
+            <UDropdownMenu :items="menuOf(item, i, group.items.length)">
+              <UButton
+                v-bind="button"
+                icon="i-lucide-ellipsis"
+                :aria-label="`${item.name || '名前なし'}の操作`"
+                title="操作"
+              />
+            </UDropdownMenu>
+          </li>
+        </UContextMenu>
       </ul>
     </section>
   </nav>
@@ -168,7 +192,8 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
   cursor: pointer;
 }
 
-.row:hover {
+.row:hover,
+.row[data-state="open"] {
   background: var(--ui-bg-elevated);
 }
 
