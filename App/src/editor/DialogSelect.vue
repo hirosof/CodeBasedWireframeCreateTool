@@ -15,13 +15,13 @@ const items = computed(() => [
 
 <template>
   <div class="dialog-select" title="表示するダイアログ">
-    <span class="pane-detail">ダイアログ</span>
+    <span class="label">ダイアログ</span>
     <USelect
       v-model="selected"
       :items="items"
       size="xs"
       aria-label="表示するダイアログ"
-      class="w-36 min-w-0"
+      class="w-72 min-w-0"
       :ui="{ content: 'min-w-fit max-w-96' }"
     />
   </div>
@@ -33,5 +33,9 @@ const items = computed(() => [
   gap: 6px;
   align-items: center;
   min-width: 0;
+}
+
+.label {
+  flex: none;
 }
 </style>

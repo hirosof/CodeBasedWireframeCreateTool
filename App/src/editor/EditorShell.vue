@@ -574,6 +574,11 @@ watch(
             >
               リファレンス
             </button>
+            <DialogSelect
+              v-if="narrow && dialogViews.length > 0"
+              v-model="selectedDialog"
+              :views="dialogViews"
+            />
             <span v-if="broken && !referenceVisible" class="pane-note" role="status">
               {{
                 screen
@@ -582,11 +587,6 @@ watch(
               }}
             </span>
             <div v-if="!referenceVisible" class="pane-tools">
-              <DialogSelect
-                v-if="dialogViews.length > 0"
-                v-model="selectedDialog"
-                :views="dialogViews"
-              />
               <span
                 v-if="screenSize"
                 :class="['screen-size', { extended: screenSize.extended }]"
@@ -605,6 +605,12 @@ watch(
               />
             </div>
           </header>
+          <div
+            v-if="!narrow && !referenceVisible && dialogViews.length > 0"
+            class="pane-header dialog-row"
+          >
+            <DialogSelect v-model="selectedDialog" :views="dialogViews" />
+          </div>
           <SampleGuide
             v-if="untouched && !narrow"
             v-show="!referenceVisible"
@@ -808,22 +814,35 @@ watch(
 
 .pane-tools {
   display: flex;
+  flex: none;
   gap: 16px;
   align-items: center;
-  min-width: 0;
   margin-left: auto;
   padding-left: 12px;
 }
 
-/* 見出しが狭いときは、補足の文字を省く */
+/* 見出しが狭いときは、サイズの補足を省く */
+@container pane (width < 420px) {
+  .pane-detail {
+    display: none;
+  }
+}
+
+/* 選択欄と同じ行に並ぶため、早めに省く */
 @container pane (width < 580px) {
-  .pane-tools :deep(.pane-detail) {
+  .narrow .pane-detail {
     display: none;
   }
 
-  .pane-tools {
+  .narrow .pane-tools {
     gap: 8px;
   }
+}
+
+.dialog-row {
+  display: flex;
+  align-items: center;
+  padding-block: 4px;
 }
 
 .screen-size {
