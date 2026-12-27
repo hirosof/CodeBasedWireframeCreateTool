@@ -43,7 +43,7 @@ export interface DocumentDialogs {
 /** 起動したときに開く、最小の画面 */
 export const NEW_SCREEN = newFileCode({
   project: null,
-  screen: { name: "無題", size: { device: "desktop" } },
+  screen: { name: "無題", size: { device: "desktop" }, frame: null },
 });
 
 export function createState(code: string): DocumentState {

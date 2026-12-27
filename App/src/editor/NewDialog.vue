@@ -5,9 +5,10 @@ import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
+import USelect from "@nuxt/ui/components/Select.vue";
 import { computed, nextTick, reactive, useTemplateRef, watch } from "vue";
-import { parseLength } from "../core/newFile";
-import type { NewScreenSize } from "../core/newFile";
+import { SIZE_PRESETS, parseLength } from "../core/newFile";
+import type { NewScreen, NewScreenSize } from "../core/newFile";
 import { DEVICES } from "../core/spec";
 import { newRequest } from "./useNewPrompt";
 
@@ -23,6 +24,20 @@ const SIZE_ITEMS = [
   })),
   { label: "指定する", value: "custom" as const },
 ];
+const FRAME_ITEMS = [
+  { label: "なし", value: "none" },
+  { label: "ウィンドウ", value: "window" },
+  { label: "ブラウザ", value: "browser" },
+];
+const PRESETS = SIZE_PRESETS.flatMap(({ sizes }) => sizes);
+const presetKey = (width: number, height: number) => `${width}x${height}`;
+const PRESET_ITEMS = SIZE_PRESETS.map(({ title, sizes }) => [
+  { type: "label" as const, label: title },
+  ...sizes.map(({ width, height, note }) => ({
+    label: `${width} × ${height}${note ? `（${note}）` : ""}`,
+    value: presetKey(width, height),
+  })),
+]);
 
 const createForm = (name: string) => ({
   kind: "screen" as "screen" | "project",
@@ -32,6 +47,7 @@ const createForm = (name: string) => ({
   width: String(DEVICES.desktop.width),
   height: String(DEVICES.desktop.height),
   autoHeight: false,
+  frame: "none" as NonNullable<NewScreen["frame"]> | "none",
 });
 const form = reactive(createForm(""));
 watch(newRequest, (request) => request && Object.assign(form, createForm(request.initialName)));
@@ -59,6 +75,25 @@ const nameProblem = computed(() =>
 
 const width = computed(() => parseLength(form.width));
 const height = computed(() => parseLength(form.height));
+/** 欄の大きさと同じ候補。なければ undefined になり、選んでいない表示にする */
+const preset = computed({
+  get: () => {
+    if (form.autoHeight) return undefined;
+    const same = PRESETS.find((item) => item.width === width.value && item.height === height.value);
+    return same && presetKey(same.width, same.height);
+  },
+  set: (key) => {
+    const chosen = PRESETS.find((item) => presetKey(item.width, item.height) === key);
+    if (!chosen) return;
+    form.width = String(chosen.width);
+    form.height = String(chosen.height);
+    form.autoHeight = false;
+  },
+});
+/** 直している途中の内容も、そのまま入れ替える */
+function swapLengths() {
+  [form.width, form.height] = [form.height, form.width];
+}
 const lengthProblem = (text: string, value: number | null) =>
   text.trim() !== "" && value === null ? "1以上の整数にしてください" : undefined;
 
@@ -80,7 +115,11 @@ function submit() {
   if (!ready.value || !size.value) return;
   newRequest.value?.resolve({
     project: isProject.value ? project.value : null,
-    screen: { name: name.value, size: size.value },
+    screen: {
+      name: name.value,
+      size: size.value,
+      frame: form.frame === "none" ? null : form.frame,
+    },
   });
 }
 
@@ -97,7 +136,7 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
   <UModal
     :open="newRequest !== null"
     :title="isFile ? '新規作成' : '画面の追加'"
-    description="名前とサイズは、後からコードで変えられます"
+    description="名前、サイズ、枠は、後からコードで変えられます"
     :ui="{ footer: 'justify-end' }"
     @update:open="(open: boolean) => !open && newRequest?.resolve(null)"
   >
@@ -137,7 +176,15 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
           ref="customFields"
           class="flex flex-col gap-3 pl-6"
         >
-          <div class="flex gap-4">
+          <UFormField label="よく使うサイズ">
+            <USelect
+              v-model="preset"
+              class="w-full"
+              :items="PRESET_ITEMS"
+              placeholder="選んでください"
+            />
+          </UFormField>
+          <div class="flex gap-2">
             <UFormField label="幅" class="flex-1" :error="lengthProblem(form.width, width)">
               <UInput
                 v-model="form.width"
@@ -147,6 +194,17 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
                 @focus="selectAll"
               />
             </UFormField>
+            <!-- 上の余白は、見出しの分だけ下げて欄とそろえるため -->
+            <UButton
+              class="mt-6 self-start"
+              icon="i-lucide-arrow-left-right"
+              color="neutral"
+              variant="ghost"
+              aria-label="幅と高さを入れ替える"
+              title="幅と高さを入れ替える"
+              :disabled="form.autoHeight"
+              @click="swapLengths"
+            />
             <UFormField
               label="高さ"
               class="flex-1"
@@ -163,6 +221,18 @@ const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).sele
             </UFormField>
           </div>
           <UCheckbox v-model="form.autoHeight" label="高さを中身に合わせる" />
+        </div>
+        <div class="flex flex-col gap-2">
+          <URadioGroup
+            v-model="form.frame"
+            legend="枠"
+            orientation="horizontal"
+            :ui="{ fieldset: 'gap-x-6' }"
+            :items="FRAME_ITEMS"
+          />
+          <p v-if="form.frame !== 'none'" class="text-sm text-muted" role="status">
+            サイズは、枠の内側の大きさです
+          </p>
         </div>
       </form>
     </template>

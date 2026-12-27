@@ -42,7 +42,7 @@ beforeEach(() => {
     confirmOverwrite: vi.fn(async () => "cancel" as const),
     askNewFile: vi.fn(async () => ({
       project: null,
-      screen: { name: "A", size: { device: "phone" as const } },
+      screen: { name: "A", size: { device: "phone" as const }, frame: null },
     })),
     askSample: vi.fn(async () => "サンプル"),
     notify: vi.fn(),
@@ -292,7 +292,7 @@ describe("未保存の変更", () => {
     const doc = setup();
     dialogs.askNewFile.mockResolvedValue({
       project: "P",
-      screen: { name: "A", size: { width: 600, height: null } },
+      screen: { name: "A", size: { width: 600, height: null }, frame: null },
     });
     await doc.createNew();
     expect(doc.code.value).toBe('<screen name="A" width="600" height="auto">\n\n</screen>');
