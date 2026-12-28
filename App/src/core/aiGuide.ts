@@ -16,7 +16,7 @@ import { SAMPLES } from "./samples";
 
 const SKILL_DESCRIPTION =
   "CodeBasedWireframeCreateTool で開けるワイヤーフレーム（.wfdata、.wfproj）を XML で書く。" +
-  "画面のワイヤーフレームや画面設計の下書きを頼まれたとき、.wfdata か .wfproj を作る、直すときに使う。";
+  "画面のワイヤーフレームや画面設計の下書きを頼まれたとき、.wfdata か .wfproj を作る、直す、元にして画面を実装するときに使う。";
 
 const codeBlock = (code: string) => `\`\`\`xml\n${code.trim()}\n\`\`\``;
 
