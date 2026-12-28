@@ -305,6 +305,31 @@ describe("入力と表示の部品", () => {
     ]);
   });
 
+  it("box の見出しを枠線に重ねるかを読む", () => {
+    expect(first('<box title="a"/>')).toMatchObject({ titleOnBorder: false });
+    expect(first('<box title="a" titlePosition="inside" open="true"/>')).toMatchObject({ titleOnBorder: false, open: true });
+    expect(first('<box title="a" titlePosition="border" titleAlign="center"/>')).toMatchObject({
+      titleOnBorder: true,
+      titleAlign: "center",
+      open: null,
+    });
+    // 見出しがないとき、折りたためるとき、値が誤りのときは、重ねない
+    const { screen, diagnostics } = parseScreen(
+      '<screen><box titlePosition="border"/><box title="a" titlePosition="border" open="true"/><box title="a" titlePosition="top"/><dialog title="a" titlePosition="border"/></screen>',
+    );
+    expect(screen!.children.map((node) => node.type === "box" && [node.titleOnBorder, node.open])).toEqual([
+      [false, null],
+      [false, true],
+      [false, null],
+    ]);
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      "「titlePosition」は、「title」のある <box> でだけ使えます",
+      expect.stringContaining("枠線に重ねられません"),
+      expect.stringContaining("「titlePosition」に「top」は指定できません"),
+      expect.stringContaining("titlePosition"),
+    ]);
+  });
+
   it("dialog を画面の部品と分けて読む", () => {
     const { screen, diagnostics } = parseScreen(
       '<screen><text>a</text><dialog title="確認" width="400" gap="8"><text>b</text></dialog></screen>',

@@ -219,6 +219,46 @@
   flex: 1 0 auto;
 }
 
+/* 見出しを枠線に重ねる box。上の線は見出しの左右に、残りの線は中身に描く */
+.wf-box-group {
+  border: 0;
+}
+
+.wf-box-group > .wf-box-body {
+  border: 1px solid var(--wf-line);
+  border-top: 0;
+}
+
+.wf-group-title {
+  display: flex;
+}
+
+.wf-group-title > div {
+  min-width: 0;
+  padding: 0 4px;
+}
+
+/* 1行目の中央の高さに線を引く。行の高さは1.5 */
+.wf-group-title::before,
+.wf-group-title::after {
+  flex: 1 0 8px;
+  margin-top: 0.75em;
+  border-top: 1px solid var(--wf-line);
+  content: "";
+}
+
+.wf-group-title::before {
+  border-left: 1px solid var(--wf-line);
+}
+
+.wf-group-title::after {
+  border-right: 1px solid var(--wf-line);
+}
+
+.wf-group-title-start::before {
+  flex-grow: 0;
+}
+
 .wf-heading {
   font-weight: bold;
   line-height: 1.3;

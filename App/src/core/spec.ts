@@ -47,6 +47,7 @@ const DIRECTION = { kind: "enum", values: ["column", "row"] } satisfies AttrSpec
 const VARIANT = { kind: "enum", values: ["primary"] } satisfies AttrSpec;
 const TEXT_ALIGN = { kind: "enum", values: ["start", "center", "end"] } satisfies AttrSpec;
 const TITLE_ALIGN = { kind: "enum", values: ["start", "center"] } satisfies AttrSpec;
+const TITLE_POSITION = { kind: "enum", values: ["inside", "border"] } satisfies AttrSpec;
 const BOOLEAN = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
 
 /** 部品ごとの属性。共通の属性は PART_SPECS で足す */
@@ -57,7 +58,7 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   footer: LAYOUT,
   main: LAYOUT,
   sidebar: LAYOUT,
-  box: { title: STRING, titleAlign: TITLE_ALIGN, open: BOOLEAN, ...LAYOUT },
+  box: { title: STRING, titlePosition: TITLE_POSITION, titleAlign: TITLE_ALIGN, open: BOOLEAN, ...LAYOUT },
   spacer: {},
   divider: {},
   heading: { level: { kind: "enum", values: ["1", "2", "3"] }, text: STRING },

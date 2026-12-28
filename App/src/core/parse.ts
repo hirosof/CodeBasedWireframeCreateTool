@@ -608,12 +608,22 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           warn(attrSpan(element, "open"), "「open」は、「title」のある <box> でだけ使えます");
         }
         const foldable = open !== undefined && Boolean(title);
+        const titlePosition = attrs.get("titlePosition");
+        if (titlePosition !== undefined && !title) {
+          warn(attrSpan(element, "titlePosition"), "「titlePosition」は、「title」のある <box> でだけ使えます");
+        } else if (titlePosition === "border" && foldable) {
+          warn(
+            attrSpan(element, "titlePosition"),
+            "折りたためる <box> の見出しは、枠線に重ねられません。「titlePosition」か「open」のどちらかを消してください",
+          );
+        }
         return {
           ...base,
           // 閉じていれば、見出しだけの高さにする
           ...(foldable && open === "false" ? { height: AUTO } : {}),
           type,
           title,
+          titleOnBorder: titlePosition === "border" && Boolean(title) && !foldable,
           titleAlign: readTitleAlign(element, attrs),
           open: foldable ? open === "true" : null,
           ...readLayout(attrs),

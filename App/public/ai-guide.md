@@ -404,11 +404,13 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<use>`
 - 中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。
+- `titlePosition="border"` は、WPF などの GroupBox や HTML の fieldset の形です。`open` とは一緒に使えません。
 - `open="true"` は見出しに「▾」を付け、`open="false"` は「▸」を付けて中身を隠します。閉じている間は `height` を使いません。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
 | `title` | 枠の上部に付ける見出し | 文字 | 見出しなし |
+| `titlePosition` | `title` を枠の内側に帯で付けるか、上の枠線に重ねるか。`title` があるときだけ使える | `inside` / `border` | `inside`（内側の帯） |
 | `titleAlign` | `title` の位置。`title` があるときだけ使える | `start` / `center` | `start`（左） |
 | `open` | 折りたためる形で描き、開いているかを決める。`title` があるときだけ使える | `true` / `false` | 折りたためない普通の枠 |
 | `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
@@ -423,6 +425,15 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 <box title="詳細" padding="16" gap="8">
     <text>名前：山田</text>
     <text>所属：開発部</text>
+</box>
+```
+
+```xml
+<box title="出力設定" titlePosition="border" padding="8">
+    <row gap="8">
+        <button width="100">画像</button>
+        <button width="100">文書</button>
+    </row>
 </box>
 ```
 

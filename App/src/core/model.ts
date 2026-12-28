@@ -50,6 +50,8 @@ export type TitleAlign = "start" | "center";
 export interface BoxNode extends NodeBase, Layout {
   type: "box";
   title?: string;
+  /** 見出しを上の枠線に重ねるか */
+  titleOnBorder: boolean;
   titleAlign: TitleAlign;
   /** 折りたためる box の開閉。折りたためない box では null */
   open: boolean | null;

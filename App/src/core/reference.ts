@@ -224,9 +224,13 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   box: {
     summary: "枠付きの領域",
-    keywords: ["枠", "カード", "パネル", "グループ", "折りたたみ", "開閉", "アコーディオン"],
+    keywords: ["枠", "カード", "パネル", "グループ", "グループボックス", "GroupBox", "fieldset", "折りたたみ", "開閉", "アコーディオン"],
     attrs: {
       title: { summary: "枠の上部に付ける見出し", omitted: "見出しなし" },
+      titlePosition: {
+        summary: "`title` を枠の内側に帯で付けるか、上の枠線に重ねるか。`title` があるときだけ使える",
+        omitted: "`inside`（内側の帯）",
+      },
       titleAlign: { summary: "`title` の位置。`title` があるときだけ使える", omitted: "`start`（左）" },
       open: {
         summary: "折りたためる形で描き、開いているかを決める。`title` があるときだけ使える",
@@ -235,6 +239,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。",
+      "`titlePosition=\"border\"` は、WPF などの GroupBox や HTML の fieldset の形です。`open` とは一緒に使えません。",
       "`open=\"true\"` は見出しに「▾」を付け、`open=\"false\"` は「▸」を付けて中身を隠します。閉じている間は `height` を使いません。",
     ],
     examples: [
@@ -242,6 +247,14 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         xml: `<box title="詳細" padding="16" gap="8">
     <text>名前：山田</text>
     <text>所属：開発部</text>
+</box>`,
+      },
+      {
+        xml: `<box title="出力設定" titlePosition="border" padding="8">
+    <row gap="8">
+        <button width="100">画像</button>
+        <button width="100">文書</button>
+    </row>
 </box>`,
       },
       {

@@ -16,9 +16,12 @@ const size = computed(() => sizeStyle(props.node, props.placement));
 <template>
   <!-- 余白や枠線が比率の計算に混ざらないよう、サイズは外枠が受け持つ -->
   <div :class="['wf-cell', { 'wf-divider': node.type === 'divider' }]" :style="size">
-    <div v-if="node.type === 'box'" class="wf-box">
+    <div v-if="node.type === 'box'" :class="['wf-box', { 'wf-box-group': node.titleOnBorder }]">
+      <div v-if="node.titleOnBorder" :class="['wf-group-title', `wf-group-title-${node.titleAlign}`]">
+        <div>{{ node.title }}</div>
+      </div>
       <div
-        v-if="node.title"
+        v-else-if="node.title"
         :class="[
           'wf-box-title',
           `wf-box-title-${node.titleAlign}`,
