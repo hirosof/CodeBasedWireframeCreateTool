@@ -31,7 +31,20 @@ const kind = computed(() => request.value?.kind ?? "both");
 const groups = computed(() =>
   (["screen", "component"] as const)
     .filter((own) => kind.value === "both" || kind.value === own)
-    .map((own) => ({ kind: own, label: KIND_LABELS[own], items: plan.value.filter((item) => item.kind === own) }))
+    .map((own) => {
+      const items = plan.value.filter((item) => item.kind === own);
+      const count = items.filter(({ included }) => included).length;
+      const state: boolean | "indeterminate" = count === 0 ? false : count === items.length || "indeterminate";
+      return {
+        kind: own,
+        label: KIND_LABELS[own],
+        items,
+        ids: items.map(({ id }) => id),
+        state,
+        /** すべてほかの項目に使われていて、外せないか */
+        locked: items.every(({ usedBy }) => usedBy !== null),
+      };
+    })
     .filter(({ items }) => items.length > 0),
 );
 /** 画面だけを選ぶときに、一緒に取り込む共通部品 */
@@ -39,18 +52,12 @@ const companions = computed(() =>
   kind.value === "screen" ? plan.value.filter((item) => item.kind === "component" && item.included) : [],
 );
 
-const choices = computed(() => groups.value.flatMap(({ items }) => items));
-const all = computed(() => {
-  const count = choices.value.filter(({ included }) => included).length;
-  return count === 0 ? false : count === choices.value.length ? true : "indeterminate";
-});
-const selectAll = (value: boolean | "indeterminate") =>
-  (selected.value = new Set(value === true ? choices.value.map(({ id }) => id) : []));
-
-function select(id: number, value: boolean | "indeterminate") {
+function select(ids: readonly number[], value: boolean | "indeterminate") {
   const next = new Set(selected.value);
-  if (value === true) next.add(id);
-  else next.delete(id);
+  for (const id of ids) {
+    if (value === true) next.add(id);
+    else next.delete(id);
+  }
   selected.value = next;
 }
 
@@ -78,18 +85,23 @@ const added = computed(() => countAdded(plan.value));
   >
     <template #body>
       <div class="flex flex-col gap-4">
-        <UCheckbox label="すべて選ぶ" :model-value="all" @update:model-value="selectAll" />
         <section v-for="group in groups" :key="group.kind" :aria-label="group.label">
-          <h3 v-if="kind === 'both'" class="mb-2 text-sm font-medium text-muted">{{ group.label }}</h3>
-          <ul class="flex flex-col gap-2">
+          <UCheckbox
+            class="mb-2"
+            :label="kind === 'both' ? group.label : 'すべて選ぶ'"
+            :model-value="group.state"
+            :disabled="group.locked"
+            @update:model-value="(value) => select(group.ids, value)"
+          />
+          <ul class="ml-6 flex flex-col gap-2">
             <li v-for="item in group.items" :key="item.id">
               <UCheckbox
                 :label="nameOf(item)"
                 :description="noteOf(item) || undefined"
                 :model-value="item.included"
                 :disabled="item.usedBy !== null"
-                :ui="{ label: 'break-words', wrapper: 'min-w-0' }"
-                @update:model-value="(value) => select(item.id, value)"
+                :ui="{ label: 'break-words font-normal', wrapper: 'min-w-0' }"
+                @update:model-value="(value) => select([item.id], value)"
               />
             </li>
           </ul>
