@@ -27,10 +27,10 @@ PC での利用を前提にしていますが、スマートフォンでも、�
 | ファイル | 向いている人 |
 |---|---|
 | `setup.exe` | 普段から使う。管理者権限は要りません |
-| `zip` | まず試したい、インストールしたくない。展開して exe を実行します |
+| `x64.zip` | まず試したい、インストールしたくない。展開して exe を実行します |
 
 - 署名をしていないため、初めて実行するときに「Windows によって PC が保護されました」と表示されることがあります。「詳細情報」から実行できます。
-- 表示には [WebView2](https://developer.microsoft.com/ja-jp/microsoft-edge/webview2/) が必要です。Windows 11 には最初から入っています。入っていない PC では、`setup.exe` は自動で入れます。zip 版を使う場合は、先に入れてください。
+- 表示には [WebView2](https://developer.microsoft.com/ja-jp/microsoft-edge/webview2/) が必要です。Windows 11 には最初から入っています。入っていない PC では、`setup.exe` は自動で入れます。`x64.zip` を使う場合は、先に入れてください。
 - 設定と自動保存の内容は、zip 版でもフォルダーの中ではなく、次の場所に保存します。`setup.exe` で入れたものと共有し、フォルダーを消しても残ります。
   - 設定: `%APPDATA%\hirosof\CodeBasedWireframeCreateTool\settings.json`
   - 自動保存の内容など: `%LOCALAPPDATA%\hirosof\CodeBasedWireframeCreateTool\data`
@@ -52,10 +52,29 @@ PC での利用を前提にしていますが、スマートフォンでも、�
 
 使える部品と属性は、アプリ内の「リファレンス」で確かめられます。コード欄で F1 キーを押すと、カーソル位置の要素の説明が開きます。
 
+### AI に書かせる
+
+ChatGPT や Claude などの AI に、このツールで開けるコードを書かせるための説明を用意しています。中身は同じで、使う AI に合わせて選びます。
+
+| AI | 渡すもの | 渡し方 |
+|---|---|---|
+| Claude Code など、スキルを読む AI | [Releases](https://github.com/hirosof/CodeBasedWireframeCreateTool/releases) の `ai-skill.zip` | 展開してできる `codebased-wireframe` フォルダーを、使うプロジェクトの `.claude/skills/` に置く |
+| そのほかの AI | Releases の `ai-guide.md` | ファイルを添付する。URL を読める AI には、[公開ページの説明](https://hirosof.github.io/CodeBasedWireframeCreateTool/ai-guide.md)の URL を渡してもよい |
+
+あとは「ログイン画面のワイヤーフレームを作って」のように頼みます。AI がファイルを作った場合は「開く」で、コードを返した場合は「新規」の「コードを貼り付け」で開きます。ファイルを作れる AI でも、「ファイルを作らず、コードブロックで返して」と頼めば、貼り付けて開けます。
+
+- 使っているアプリと同じバージョンの説明を渡してください。公開ページの説明は、常に最新のブラウザ版に合わせています。
+- 誤りがあると、アプリに行番号と理由が表示されます。その文を AI に伝えて、直してもらってください。
+
+### 自分のサーバーに置く
+
+Releases の `web.zip` に、ブラウザ版のファイル一式が入っています。置き方と注意は、中の `README.txt` にあります。
+
 ## できること
 
 - 入力中のプレビュー、候補の表示、エラーの表示、コードの整形
 - 複数の画面と共通部品を、1つのプロジェクトにまとめる
+- AI などが書いたコードを貼り付けて、新しいファイルとして開いたり、プロジェクトに加えたりする
 - ダイアログの有無や種類の違いを、1つの画面に書いて切り替える
 - PNG への書き出し（表示中の1枚、またはすべての画面を ZIP で）
 - 自動保存、ダークモード
@@ -81,6 +100,7 @@ npm test             # テスト
 npm run build        # ブラウザ版をビルド
 npm run tauri dev    # Windows 版を開発用に起動
 npm run tauri build  # Windows 版をビルド
+npm run ai-guide     # AI 用の説明を作り直す（ビルドでも最初に実行する）
 npm run licenses     # ライブラリのライセンス一覧を作り直す（Rust が必要）
 ```
 
