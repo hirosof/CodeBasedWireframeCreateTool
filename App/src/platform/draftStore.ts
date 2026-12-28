@@ -59,6 +59,8 @@ export function saveSnapshot(state: DocumentState) {
  * 再読み込みの直後は、前のページが手放すまで少し待つ。
  */
 export function acquireAutosave(): Promise<boolean> {
+  // https と localhost 以外では使えない。ほかのタブを調べられないため、自動保存を優先する
+  if (!navigator.locks) return Promise.resolve(true);
   return new Promise((resolve) => {
     navigator.locks
       .request("wireframe-autosave", { signal: AbortSignal.timeout(500) }, () => {

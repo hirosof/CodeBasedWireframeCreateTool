@@ -1,5 +1,5 @@
-# v1.0.0 のようなタグをプッシュすると、Windows 版を作り、Releases に下書きで置く
-name: Windows 版の作成
+# v1.0.0 のようなタグをプッシュすると、Windows 版と、一緒に配布するファイルを作り、Releases に下書きで置く
+name: リリースの作成
 
 on:
   push:
@@ -32,6 +32,8 @@ jobs:
         run: npm run tauri build -- --bundles nsis
       - name: zip を作る
         run: pwsh -File scripts/make-zip.ps1
+      - name: AI 用の説明とブラウザ版の zip を作る
+        run: pwsh -File scripts/make-extras.ps1
       - name: Releases に下書きで置く
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,3 +41,4 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$TAG" --notes ""
           src-tauri/target/release/bundle/nsis/*-setup.exe
           src-tauri/target/release/bundle/zip/*.zip
+          src-tauri/target/release/bundle/extras/*
