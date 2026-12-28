@@ -8,6 +8,8 @@ export type AttrSpec =
   | { kind: "number" }
   /** 負の数も使える数値 */
   | { kind: "signed" }
+  /** 大きさ（px）ではない、0以上の数値 */
+  | { kind: "amount" }
   | { kind: "size" }
   /** 画面の高さ。数値か auto */
   | { kind: "screenHeight" }
@@ -23,6 +25,7 @@ export interface ElementSpec {
 const STRING: AttrSpec = { kind: "string" };
 const NUMBER: AttrSpec = { kind: "number" };
 const SIGNED: AttrSpec = { kind: "signed" };
+const AMOUNT: AttrSpec = { kind: "amount" };
 
 const SIZE = {
   width: { kind: "size" },
@@ -74,6 +77,7 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   button: { variant: VARIANT, text: STRING, disabled: BOOLEAN },
   image: { text: STRING },
   badge: { variant: VARIANT, text: STRING },
+  progress: { label: STRING, value: AMOUNT, max: AMOUNT },
   list: { marker: { kind: "enum", values: ["bullet", "number"] } },
   table: {},
   menu: { direction: DIRECTION, selected: STRING },

@@ -80,6 +80,13 @@ const size = computed(() => sizeStyle(props.node, props.placement));
       </div>
     </div>
 
+    <div v-else-if="node.type === 'progress'" class="wf-field">
+      <div v-if="node.label" class="wf-label">{{ node.label }}</div>
+      <div :class="['wf-progress', { 'wf-progress-sized': node.height.kind !== 'auto' }]">
+        <div :style="{ width: `${node.percent}%` }"></div>
+      </div>
+    </div>
+
     <div
       v-else-if="node.type === 'button' || node.type === 'badge'"
       :class="[`wf-${node.type}`, { 'wf-primary': node.primary, 'wf-disabled': node.disabled }]"

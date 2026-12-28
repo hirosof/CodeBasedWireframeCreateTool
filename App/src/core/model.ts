@@ -100,6 +100,13 @@ export interface SliderNode extends NodeBase {
   disabled: boolean;
 }
 
+export interface ProgressNode extends NodeBase {
+  type: "progress";
+  label: string;
+  /** 進んだ割合。0〜100 */
+  percent: number;
+}
+
 /** 目立たせるかを選べる、文字だけの部品 */
 export interface ButtonNode extends NodeBase {
   type: "button" | "badge";
@@ -194,6 +201,7 @@ export type WfNode =
   | InputNode
   | CheckNode
   | SliderNode
+  | ProgressNode
   | ButtonNode
   | ImageNode
   | ListNode

@@ -170,6 +170,22 @@ describe("入力と表示の部品", () => {
     expect(first(`<slider label="音量" ${attr}/>`)).toMatchObject({ label: "音量", position });
   });
 
+  it.each([
+    ["", 0],
+    ['value="40"', 40],
+    ['value="2" max="5"', 40],
+    ['value="0.5" max="2"', 25],
+    ['value="5" max="5"', 100],
+  ])("progress %s の進んだ割合", (attrs, percent) => {
+    expect(first(`<progress label="達成率" ${attrs}/>`)).toMatchObject({ label: "達成率", percent });
+  });
+
+  it("progress の範囲を超えた値は100%、0の max は100として扱う", () => {
+    const percent = (attrs: string) => parseScreen(`<screen><progress ${attrs}/></screen>`).screen!.children[0];
+    expect(percent('value="6" max="5"')).toMatchObject({ percent: 100 });
+    expect(percent('value="30" max="0"')).toMatchObject({ percent: 30 });
+  });
+
   it("slider の向きを読む", () => {
     expect(first("<slider/>")).toMatchObject({ direction: "row" });
     expect(first('<slider direction="column"/>')).toMatchObject({ direction: "column" });
@@ -413,6 +429,12 @@ describe("警告", () => {
     ['<screen><slider min="30" max="16"/></screen>', 'min="30"', "より小さく"],
     ['<screen><slider min="5" max="5"/></screen>', 'min="5"', "より小さく"],
     ['<screen><slider max="-1"/></screen>', 'max="-1"', "より小さく"],
+    ['<screen><progress value="101"/></screen>', 'value="101"', "0〜100の数値"],
+    ['<screen><progress value="6" max="5"/></screen>', 'value="6"', "0〜5の数値"],
+    ['<screen><progress value="-1"/></screen>', 'value="-1"', "0以上の数値"],
+    ['<screen><progress value="40%"/></screen>', 'value="40%"', "0以上の数値"],
+    ['<screen><progress max="0"/></screen>', 'max="0"', "0より大きく"],
+    ["<screen><progress>40%</progress></screen>", "progress", "何も書けません"],
     ['<screen><text margin="-1">a</text></screen>', 'margin="-1"', "0以上の数値"],
     ["<screen><slider>a</slider></screen>", "slider", "何も書けません"],
     ['<screen><switch checked="on">a</switch></screen>', 'checked="on"', "true、false"],

@@ -118,6 +118,7 @@ describe("値の書き方", () => {
     expect(valuesOf("column", "gap")).toBe("数値（px）");
     expect(valuesOf("screen", "height")).toBe("数値（px） / `auto`");
     expect(valuesOf("slider", "value")).toBe("数値（負の数も使える）");
+    expect(valuesOf("progress", "value")).toBe("数値");
     expect(valuesOf("heading", "level")).toBe("`1` / `2` / `3`");
   });
 

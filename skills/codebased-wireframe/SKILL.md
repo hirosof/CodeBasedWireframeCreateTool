@@ -194,6 +194,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 - `<image>`：画像の仮枠
 - `<badge>`：状態や件数を示す小さなラベル
+- `<progress>`：進み具合を示す横棒
 - `<list>`：箇条書き
 - `<table>`：表
 - `<menu>`：メニュー

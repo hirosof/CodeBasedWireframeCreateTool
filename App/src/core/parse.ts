@@ -63,6 +63,8 @@ function describeProblem(spec: AttrSpec, value: string): string | null {
       return null;
     case "number":
       return NUMBER.test(value) ? null : "0以上の数値で指定してください";
+    case "amount":
+      return NUMBER.test(value) ? null : "0以上の数値で指定してください";
     case "signed":
       return SIGNED_NUMBER.test(value) ? null : "数値で指定してください";
     case "screenHeight":
@@ -565,6 +567,24 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     return ((Number(value) - min) / (max - min)) * 100;
   }
 
+  /** progress の進んだ割合を、0〜100で求める */
+  function readPercent(element: XmlElement, attrs: Attrs): number {
+    let max = Number(attrs.get("max") ?? 100);
+    if (max === 0) {
+      warn(attrSpan(element, "max"), "「max」は0より大きくしてください。100として扱います");
+      max = 100;
+    }
+    const value = Number(attrs.get("value") ?? 0);
+    if (value > max) {
+      warn(
+        attrSpan(element, "value"),
+        `「value」に「${attrs.get("value")}」は指定できません。0〜${max}の数値で指定してください`,
+      );
+      return 100;
+    }
+    return (value / max) * 100;
+  }
+
   function readPart(element: XmlElement, type: PartName): WfNode {
     const attrs = readAttrs(element, PART_SPECS[type]);
     const label = attrs.get("label") ?? "";
@@ -677,6 +697,9 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
           position: readSliderPosition(element, attrs),
           disabled: isDisabled(attrs),
         };
+      case "progress":
+        warnContent(element);
+        return { ...base, type, label, percent: readPercent(element, attrs) };
       case "button":
       case "badge":
         return {

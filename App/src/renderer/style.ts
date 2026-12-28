@@ -21,6 +21,7 @@ const DEFAULT_WIDTH: Partial<Record<WfNode["type"], number>> = {
   textarea: 200,
   select: 200,
   slider: 200,
+  progress: 200,
   image: 160,
 };
 

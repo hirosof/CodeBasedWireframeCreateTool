@@ -538,6 +538,27 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
     ],
   },
+  progress: {
+    summary: "進み具合を示す横棒",
+    keywords: ["進捗", "プログレスバー", "達成率", "割合", "パーセント", "完了", "使用量", "容量"],
+    attrs: {
+      label: { summary: "棒の上に出す文字", omitted: "表示しない" },
+      value: { summary: "進んだ量。0から `max` の間で書く", omitted: "0" },
+      max: { summary: "全体の量。0より大きくする", omitted: "100" },
+      width: { summary: "幅", omitted: "縦並びの中では横いっぱい。それ以外では200px" },
+      height: { summary: "高さ。`label` を含む", omitted: "棒の部分が12px" },
+    },
+    notes: ["割合や件数は表示しません。見せるときは `<text>` を並べます。"],
+    examples: [
+      {
+        xml: `<progress label="達成率" value="40" />
+<row gap="8" align="center">
+    <progress value="2" max="5" width="fill" />
+    <text>2 / 5件</text>
+</row>`,
+      },
+    ],
+  },
   image: {
     summary: "画像の仮枠",
     keywords: ["画像", "写真", "イラスト", "アイコン", "図"],
@@ -1105,7 +1126,7 @@ export const GROUPS: readonly { title: string; names: readonly ElementName[] }[]
   { title: "配置", names: ["row", "column", "header", "footer", "main", "sidebar", "box", "spacer", "divider"] },
   { title: "文字", names: ["heading", "text", "link"] },
   { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "switch", "slider", "button"] },
-  { title: "表示", names: ["image", "badge", "list", "table", "menu", "tabs"] },
+  { title: "表示", names: ["image", "badge", "progress", "list", "table", "menu", "tabs"] },
   { title: "重ね表示", names: ["dialog"] },
   { title: "画面と項目", names: ["screen", "item", "tr", "th", "td"] },
   { title: "プロジェクト", names: ["project", "component", "use"] },
@@ -1127,6 +1148,8 @@ function describeValues(spec: AttrSpec): string {
       return "文字";
     case "number":
       return "数値（px）";
+    case "amount":
+      return "数値";
     case "signed":
       return "数値（負の数も使える）";
     case "screenHeight":

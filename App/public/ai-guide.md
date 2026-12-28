@@ -895,6 +895,31 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 </row>
 ```
 
+### progress
+
+進み具合を示す横棒。
+
+- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：なし
+- 割合や件数は表示しません。見せるときは `<text>` を並べます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `label` | 棒の上に出す文字 | 文字 | 表示しない |
+| `value` | 進んだ量。0から `max` の間で書く | 数値 | 0 |
+| `max` | 全体の量。0より大きくする | 数値 | 100 |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 縦並びの中では横いっぱい。それ以外では200px |
+| `height` | 高さ。`label` を含む | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 棒の部分が12px |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<progress label="達成率" value="40" />
+<row gap="8" align="center">
+    <progress value="2" max="5" width="fill" />
+    <text>2 / 5件</text>
+</row>
+```
+
 ### list
 
 箇条書き。

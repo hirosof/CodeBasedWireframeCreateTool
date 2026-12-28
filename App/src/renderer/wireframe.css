@@ -463,6 +463,23 @@
   background: var(--wf-bg);
 }
 
+.wf-progress {
+  flex: 0 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--wf-control-line);
+  border-radius: 6px;
+}
+
+/* 高さを指定したときは、label を除いた残りを棒にする */
+.wf-progress-sized {
+  flex: 1 0 4px;
+}
+
+.wf-progress > div {
+  height: 100%;
+  background: var(--wf-strong);
+}
+
 .wf-badge {
   display: flex;
   align-items: center;

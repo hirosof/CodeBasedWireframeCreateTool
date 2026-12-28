@@ -53,14 +53,14 @@ it("badge は、広げる指定がなければ文字の大きさに合わせる"
   expect(sizeStyle(badge('width="fill"'), { direction: "column", align: "stretch" }).alignSelf).toBe("stretch");
 });
 
-it("slider は、横いっぱいに広がらない場所では入力欄と同じ幅にする", () => {
-  const [slider, input] = screenOf("<slider /><input />").children;
+it.each(["slider", "progress"])("%s は、横いっぱいに広がらない場所では入力欄と同じ幅にする", (name) => {
+  const [node, input] = screenOf(`<${name} /><input />`).children;
   for (const placement of [
     { direction: "row", align: "stretch" },
     { direction: "column", align: "start" },
     { direction: "column", align: "stretch" },
   ] as const) {
-    expect(sizeStyle(slider, placement)).toEqual(sizeStyle(input, placement));
+    expect(sizeStyle(node, placement)).toEqual(sizeStyle(input, placement));
   }
 });
 
