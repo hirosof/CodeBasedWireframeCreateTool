@@ -7,6 +7,8 @@ export interface PngOptions {
   screen: Screen;
   /** 重ねて表示する dialog */
   dialogs: Dialog[];
+  /** 高さが auto のとき、中身の高さに合わせるか */
+  fit: boolean;
   dark: boolean;
   /** 1なら等倍、2なら縦横とも2倍の画素数 */
   scale: number;
@@ -15,7 +17,7 @@ export interface PngOptions {
 const escapeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** 画面を SVG の中の HTML にする。実際に配置しないと高さが決まらないため、見えない場所で描画する */
-function toSvg({ screen, dialogs, dark, scale }: PngOptions) {
+function toSvg({ screen, dialogs, fit, dark, scale }: PngOptions) {
   const host = document.createElement("div");
   host.style.cssText = "position: fixed; top: 0; left: -100000px; pointer-events: none";
   host.inert = true;
@@ -26,7 +28,7 @@ function toSvg({ screen, dialogs, dark, scale }: PngOptions) {
   root.append(style, container);
   document.body.append(host);
   try {
-    render(h(WfScreen, { screen, dialogs, dark }), container);
+    render(h(WfScreen, { screen, dialogs, fit, dark }), container);
     const element = container.querySelector<HTMLElement>(".wf-screen")!;
     const width = Math.ceil(element.getBoundingClientRect().width);
     const height = Math.ceil(element.getBoundingClientRect().height);

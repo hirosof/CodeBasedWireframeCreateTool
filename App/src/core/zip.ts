@@ -1,4 +1,4 @@
-/** 展開後のファイル。name は「/」を含まないファイル名 */
+/** 展開後のファイル。name の「/」は、フォルダーの区切りになる */
 export interface ZipFile {
   name: string;
   bytes: Uint8Array;

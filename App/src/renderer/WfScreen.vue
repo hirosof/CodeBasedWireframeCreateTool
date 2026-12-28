@@ -10,10 +10,13 @@ const props = defineProps<{
   /** 重ねて表示する dialog。後のものほど手前 */
   dialogs: Dialog[];
   dark: boolean;
+  /** 高さが auto のとき、最低の高さを設けないか */
+  fit?: boolean;
 }>();
 
 /** 高さが auto のとき、中身が空でも見えるようにする */
 const MIN_AUTO_HEIGHT = 100;
+const minHeight = computed(() => props.screen.height ?? (props.fit ? 1 : MIN_AUTO_HEIGHT));
 
 const insets = computed(() => frameInsets(props.screen));
 </script>
@@ -30,7 +33,7 @@ const insets = computed(() => frameInsets(props.screen));
       :style="{ height: `${insets.top - insets.side}px` }"
     />
     <!-- 中身が高さを超えたら下に伸ばすため、高さは最小値として指定する -->
-    <div class="wf-screen-body" :style="[{ minHeight: `${screen.height ?? MIN_AUTO_HEIGHT}px` }, layoutStyle(screen)]">
+    <div class="wf-screen-body" :style="[{ minHeight: `${minHeight}px` }, layoutStyle(screen)]">
       <WfChildren
         :nodes="screen.children"
         :placement="{ direction: 'column', align: screen.align }"

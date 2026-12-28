@@ -1,32 +1,49 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
+import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import { computed, ref, watch } from "vue";
-import type { ImagePlan } from "../core/images";
+import { planImages } from "../core/images";
+import type { ImagePlan, ImageSource } from "../core/images";
+import { KIND_LABELS } from "./useEntryActions";
 
 export interface PngStyle {
   dark: boolean;
   scale: number;
 }
 
-/** 書き出す範囲の1つ */
-export interface PngScope {
-  label: string;
-  /** 範囲の補足。画面の名前や枚数 */
-  note: string;
+/** 書き出す画像 */
+export interface PngImages {
   images: ImagePlan[];
-  /** XML が壊れているために除く画面の名前 */
-  skipped: string[];
   /** 複数枚を ZIP にまとめるときの名前。1枚だけの PNG なら null */
   zipName: string | null;
 }
+
+/** 選べる画面か共通部品の1つ */
+interface PngChoice {
+  id: number;
+  name: string;
+  source: ImageSource;
+}
+
+/** 書き出す範囲の1つ */
+export type PngScope =
+  | (PngImages & {
+      label: string;
+      /** 範囲の補足。画面の名前や枚数 */
+      note: string;
+      /** XML が壊れているために除く画面の名前 */
+      skipped: string[];
+    })
+  /** 一覧から選ぶ範囲。zipName は、複数枚になったときに使う */
+  | { label: string; choices: PngChoice[]; zipName: string };
 
 const props = defineProps<{
   /** 最初のものを初期値にする */
   scopes: PngScope[];
   /** 画像を作って保存する。保存したら true */
-  save: (scope: PngScope, style: PngStyle) => Promise<boolean>;
+  save: (target: PngImages, style: PngStyle) => Promise<boolean>;
   copy: (image: ImagePlan, style: PngStyle) => Promise<void>;
 }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -45,27 +62,78 @@ const scale = ref("2");
 const style = computed(
   (): PngStyle => ({ dark: background.value === "dark", scale: Number(scale.value) }),
 );
-// 前回の選択に気づかず、意図しない画像を作るのを防ぐ
-watch(open, (value) => {
-  if (!value) return;
-  scopeIndex.value = "0";
-  background.value = "light";
-  scale.value = "2";
+const chosen = ref<ReadonlySet<number>>(new Set());
+/** 一覧と同じく、画面を先に並べる */
+const choices = computed(() => {
+  const items = props.scopes.flatMap((item) => ("choices" in item ? item.choices : []));
+  return [
+    ...items.filter(({ source }) => source.kind === "screen"),
+    ...items.filter(({ source }) => source.kind === "component"),
+  ];
 });
+const chosenImages = computed(() =>
+  planImages(choices.value.filter(({ id }) => chosen.value.has(id)).map(({ source }) => source)),
+);
 
 const scopeItems = computed(() =>
-  props.scopes.map(({ label, note }, i) => ({ label, description: note, value: String(i) })),
+  props.scopes.map((item, i) => ({
+    label: item.label,
+    description: "choices" in item ? `${chosenImages.value.length}枚` : item.note,
+    value: String(i),
+  })),
 );
 const scope = computed(() => props.scopes[Number(scopeIndex.value)] ?? props.scopes[0]);
+const target = computed(() => {
+  const { value: item } = scope;
+  if (!("choices" in item)) return item;
+  const images = chosenImages.value;
+  return { images, zipName: images.length > 1 ? item.zipName : null, skipped: [] };
+});
+
+const groups = computed(() =>
+  (["screen", "component"] as const)
+    .map((kind) => {
+      const items = choices.value
+        .filter(({ source }) => source.kind === kind)
+        .map((item) => ({ ...item, count: planImages([item.source]).length }));
+      const usable = items.filter(({ source }) => source.screen).map(({ id }) => id);
+      const count = usable.filter((id) => chosen.value.has(id)).length;
+      const state: boolean | "indeterminate" = count === 0 ? false : count === usable.length || "indeterminate";
+      return { kind, items, usable, state };
+    })
+    .filter(({ items }) => items.length > 0),
+);
+
+function choose(ids: readonly number[], value: boolean | "indeterminate") {
+  const next = new Set(chosen.value);
+  for (const id of ids) {
+    if (value === true) next.add(id);
+    else next.delete(id);
+  }
+  chosen.value = next;
+}
+
+// 前回の選択に気づかず、意図しない画像を作るのを防ぐ
+function reset(value: boolean) {
+  if (!value) return;
+  scopeIndex.value = "0";
+  chosen.value = new Set(
+    choices.value.filter(({ source }) => source.kind === "screen" && source.screen).map(({ id }) => id),
+  );
+  background.value = "light";
+  scale.value = "2";
+}
+// 最初に開いたときは、開いた状態で作られる
+watch(open, reset, { immediate: true });
 
 const running = ref<"save" | "copy" | null>(null);
 async function run(kind: "save" | "copy") {
   if (running.value) return;
   running.value = kind;
   try {
-    if (kind === "copy") await props.copy(scope.value.images[0], style.value);
+    if (kind === "copy") await props.copy(target.value.images[0], style.value);
     // 保存先の選択を取り消したときは、開いたままにする
-    else if (await props.save(scope.value, style.value)) open.value = false;
+    else if (await props.save(target.value, style.value)) open.value = false;
   } finally {
     running.value = null;
   }
@@ -82,6 +150,36 @@ async function run(kind: "save" | "copy") {
     <template #body>
       <div class="flex flex-col gap-6">
         <URadioGroup v-model="scopeIndex" legend="範囲" :items="scopeItems" />
+        <div
+          v-if="'choices' in scope"
+          class="-mt-3 flex max-h-60 flex-col gap-4 overflow-y-auto rounded border border-default px-3 py-3"
+          role="group"
+          aria-label="書き出す画面と共通部品"
+        >
+          <div v-for="group in groups" :key="group.kind" class="flex flex-col gap-2">
+            <UCheckbox
+              :label="KIND_LABELS[group.kind]"
+              :model-value="group.state"
+              :disabled="group.usable.length === 0"
+              @update:model-value="(value) => choose(group.usable, value)"
+            />
+            <UCheckbox
+              v-for="item in group.items"
+              :key="item.id"
+              class="ml-6"
+              :model-value="chosen.has(item.id)"
+              :disabled="item.source.screen === null"
+              :description="item.source.screen === null ? 'XML に誤りがあるため、書き出せません' : undefined"
+              :ui="{ wrapper: 'min-w-0 flex-1', label: 'flex gap-2 font-normal' }"
+              @update:model-value="(value) => choose([item.id], value)"
+            >
+              <template #label>
+                <span class="min-w-0 flex-1 break-words">{{ item.name }}</span>
+                <span v-if="item.source.screen" class="text-muted">{{ item.count }}枚</span>
+              </template>
+            </UCheckbox>
+          </div>
+        </div>
         <URadioGroup
           v-model="background"
           legend="背景"
@@ -98,23 +196,23 @@ async function run(kind: "save" | "copy") {
         />
         <div>
           <div id="png-images" class="text-sm font-medium">書き出す画像</div>
-          <p v-if="scope.zipName !== null && scope.images.length > 0" class="mt-1 text-sm text-muted">
+          <p v-if="target.zipName !== null && target.images.length > 0" class="mt-1 text-sm text-muted">
             1つの ZIP ファイルにまとめます
           </p>
           <ul
-            v-if="scope.images.length > 0"
+            v-if="target.images.length > 0"
             class="mt-1 max-h-40 overflow-y-auto rounded border border-default px-3 py-2 text-sm"
             aria-labelledby="png-images"
             tabindex="0"
           >
-            <li v-for="{ fileName } in scope.images" :key="fileName" class="break-words">
+            <li v-for="{ fileName } in target.images" :key="fileName" class="break-words">
               {{ fileName }}
             </li>
           </ul>
-          <div v-if="scope.skipped.length > 0" class="mt-2 text-sm text-error" role="alert">
+          <div v-if="target.skipped.length > 0" class="mt-2 text-sm text-error" role="alert">
             <p>XML に誤りがあるため、書き出せない画面</p>
             <ul class="max-h-24 list-disc overflow-y-auto pl-5">
-              <li v-for="(name, i) in scope.skipped" :key="i" class="break-words">{{ name }}</li>
+              <li v-for="(name, i) in target.skipped" :key="i" class="break-words">{{ name }}</li>
             </ul>
           </div>
         </div>
@@ -127,14 +225,14 @@ async function run(kind: "save" | "copy") {
         icon="i-lucide-copy"
         color="neutral"
         variant="outline"
-        :disabled="scope.zipName !== null || scope.images.length === 0"
+        :disabled="target.zipName !== null || target.images.length === 0"
         :loading="running === 'copy'"
         @click="run('copy')"
       />
       <UButton label="キャンセル" color="neutral" variant="outline" @click="open = false" />
       <UButton
         label="書き出す"
-        :disabled="scope.images.length === 0"
+        :disabled="target.images.length === 0"
         :loading="running === 'save'"
         @click="run('save')"
       />

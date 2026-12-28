@@ -4,7 +4,7 @@ import { useToast } from "@nuxt/ui/composables/useToast";
 import { useElementSize, useEventListener, useMediaQuery, useStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { imageTitle } from "../core/dialogs";
-import { planImages } from "../core/images";
+import { fitsContent, planImages } from "../core/images";
 import type { ImagePlan } from "../core/images";
 import type { Diagnostic, Span } from "../core/model";
 import { projectFileTitle, projectName } from "../core/project";
@@ -33,7 +33,7 @@ import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import PasteDialog from "./PasteDialog.vue";
 import PngDialog from "./PngDialog.vue";
-import type { PngScope, PngStyle } from "./PngDialog.vue";
+import type { PngImages, PngScope, PngStyle } from "./PngDialog.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
@@ -179,11 +179,10 @@ function listPngScopes(): PngScope[] {
   if (!current) return [];
   /** 壊れている間に残している、直前の内容は使わない */
   const source = (item: EntryView) => ({
+    kind: item.kind,
     fileTitle: item.fileTitle,
     screen: item.broken ? null : item.screen,
   });
-  const skippedIn = (items: EntryView[]) =>
-    items.filter((item) => item.broken).map((item) => label(item.name));
 
   const { screen: shown } = source(current);
   const scopes: PngScope[] = [
@@ -196,16 +195,17 @@ function listPngScopes(): PngScope[] {
               fileName: suggestFileName(imageTitle(current.fileTitle, dialogView.value), "png"),
               screen: shown,
               dialogs: dialogLayers.value,
+              fit: fitsContent(current.kind, shown, dialogLayers.value),
             },
           ]
         : [],
-      skipped: skippedIn([current]),
+      skipped: current.broken ? [label(current.name)] : [],
       zipName: null,
     },
   ];
-  // dialog がなければ「表示中の1枚」と同じになる
-  if (shown && dialogViews.value.length > 0) {
-    const images = planImages([source(current)]);
+  const images = planImages([source(current)]);
+  // 1枚だけなら「表示中の1枚」で足りる
+  if (images.length > 1) {
     scopes.push({
       label: current.kind === "screen" ? "この画面のすべての状態" : "この共通部品のすべての状態",
       note: `${images.length}枚`,
@@ -215,13 +215,9 @@ function listPngScopes(): PngScope[] {
     });
   }
   if (project.value) {
-    const screens = entries.items.value.filter(({ kind }) => kind === "screen");
-    const images = planImages(screens.map(source));
     scopes.push({
-      label: "プロジェクトのすべての画面",
-      note: `${images.length}枚`,
-      images,
-      skipped: skippedIn(screens),
+      label: "画面と共通部品を選ぶ",
+      choices: entries.items.value.map((item) => ({ id: item.id, name: label(item.name), source: source(item) })),
       zipName: projectFileTitle(project.value),
     });
   }
@@ -237,12 +233,12 @@ async function openPng() {
   pngOpen.value = true;
 }
 
-const createPng = ({ screen, dialogs }: ImagePlan, style: PngStyle) =>
-  toPng({ screen, dialogs, ...style });
+const createPng = ({ screen, dialogs, fit }: ImagePlan, style: PngStyle) =>
+  toPng({ screen, dialogs, fit, ...style });
 
-async function savePng({ images, zipName }: PngScope, style: PngStyle) {
+async function savePng({ images, zipName }: PngImages, style: PngStyle) {
   if (zipName === null) {
-    const title = imageTitle(entries.current.value?.fileTitle ?? "", dialogView.value);
+    const title = images[0].fileName.replace(/\.png$/, "");
     return (await doc.saveImage(title, () => createPng(images[0], style))) === true;
   }
   const saved = await doc.saveImages(zipName, async () => {
