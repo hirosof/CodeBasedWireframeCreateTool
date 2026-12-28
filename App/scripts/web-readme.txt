@@ -1,8 +1,8 @@
 CodeBasedWireframeCreateTool ブラウザ版
 
 XML を書くと、その場でワイヤーフレームが描かれるツールです。
-このフォルダーには、自分の Web サーバーに置くためのファイルが入っています。
-使うだけなら、公開ページを開けば、サーバーを用意する必要はありません。
+このフォルダーには、Web サーバーに置いて使うためのファイルが入っています。
+サーバーを用意しなくても、次の公開ページを開けばそのまま使えます。
 
   https://hirosof.github.io/CodeBasedWireframeCreateTool/
 

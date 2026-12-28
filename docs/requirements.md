@@ -1542,7 +1542,7 @@ XML は、描画しやすい画面データに変換してから使います。�
 |---|---|---|
 | `CodeBasedWireframeCreateTool_1.2.0_ai-skill.zip` | `codebased-wireframe` フォルダー（[10.7](#107-ai-用の説明ファイル)） | スキルを読む AI で使う |
 | `CodeBasedWireframeCreateTool_1.2.0_ai-guide.md` | 1ファイル版の説明 | そのほかの AI に添付する |
-| `CodeBasedWireframeCreateTool_1.2.0_web.zip` | ブラウザ版のビルド成果物、ライセンス、使い方の `README.txt` | 自分のサーバーに置く |
+| `CodeBasedWireframeCreateTool_1.2.0_web.zip` | ブラウザ版のビルド成果物、ライセンス、使い方の `README.txt` | Web サーバーに置いて使う |
 
 - AI 用の説明は、同じリリースのアプリで使える書き方だけになります。公開ページの説明は常に最新のため、古い Windows 版とはずれることがあります。
 - ブラウザ版は相対パスでビルドし、どのフォルダーにも置けるようにします。`index.html` を直接開いても動かないことと、上書き保存と画像のコピーには `https` か `localhost` が必要なことを、`README.txt` とリリースの説明文に書きます。
