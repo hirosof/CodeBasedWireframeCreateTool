@@ -1,5 +1,7 @@
+import type { ImportKind } from "../core/exchange";
+import { importEntries } from "../core/importEntries";
 import { newComponentCode, newScreenCode } from "../core/newFile";
-import type { EntryKind, Project } from "../core/project";
+import type { EntryKind, Project, ProjectEntry } from "../core/project";
 import { projectName, splitProject } from "../core/project";
 import {
   addEntry,
@@ -19,6 +21,7 @@ import {
 import type { useDocument } from "../document/useDocument";
 import { ask } from "./useConfirm";
 import type { EntryView, useEntries } from "./useEntries";
+import { askImport } from "./useImportPrompt";
 import { askName } from "./useNamePrompt";
 import { askNewScreen } from "./useNewPrompt";
 import { askPasteInto } from "./usePastePrompt";
@@ -27,7 +30,7 @@ export const KIND_LABELS = { screen: "画面", component: "共通部品" } as co
 
 type Doc = Pick<
   ReturnType<typeof useDocument>,
-  "code" | "project" | "selected" | "updateProject" | "replaceProject" | "file" | "convert" | "pickScreen"
+  "code" | "project" | "selected" | "updateProject" | "replaceProject" | "file" | "convert" | "pickImport"
 >;
 
 /** 一覧の「＋」と「…」から行う操作 */
@@ -62,13 +65,6 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     return name === null ? null : newComponentCode(name);
   }
 
-  /** 取り込む画面を .wfdata から選ぶ。名前が重なれば変える */
-  async function pickCode(): Promise<string | null> {
-    const picked = await doc.pickScreen();
-    if (!picked) return null;
-    return withUniqueName("screen", picked.code);
-  }
-
   /** ほかと名前が重なれば、番号を付けて変える */
   function withUniqueName(kind: EntryKind, code: string): string {
     const name = readName(code);
@@ -76,15 +72,22 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     return unique === name ? code : setName(code, unique);
   }
 
-  /** 貼ったコードを、今のプロジェクトに入れる。プロジェクトなら、確認して全体を置き換える */
+  /** 貼ったコードを、今のプロジェクトに入れる。プロジェクトなら、確認して全体を置き換えるか、選んで取り込む */
   async function paste() {
     if (!doc.project.value) return;
-    const pasted = await askPasteInto();
-    if (!pasted) return;
-    if (pasted.kind !== "project") {
-      const code = withUniqueName(pasted.kind, takePasted(pasted.code));
-      const { project, id } = addEntry(doc.project.value, pasted.kind, code);
-      apply(project, id);
+    const answered = await askPasteInto(doc.project.value);
+    if (!answered) return;
+    const { pasted, mode } = answered;
+    if (pasted.kind === "screen") {
+      addCode("screen", withUniqueName("screen", takePasted(pasted.code)));
+      return;
+    }
+    if (pasted.kind === "component") {
+      importInto(doc.project.value, pasted.entries, new Set(pasted.entries.map(({ id }) => id)));
+      return;
+    }
+    if (mode === "import") {
+      await chooseAndImport("both", null, pasted.entries);
       return;
     }
     const result = splitProject(pasted.code);
@@ -101,28 +104,53 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     if (answer === "replace") doc.replaceProject(result.project);
   }
 
-  async function insert(kind: EntryKind, readCode: () => Promise<string | null>) {
-    if (!doc.project.value) {
-      const answer = await ask(
-        "プロジェクトに変えますか？",
-        `${KIND_LABELS[kind]}を追加するには、今の画面を入れた新しいプロジェクト（.wfproj）に変えます。元の .wfdata ファイルは残ります。`,
-        [
-          { label: "キャンセル", value: "cancel" },
-          { label: "プロジェクトに変える", value: "convert", primary: true },
-        ],
-      );
-      if (answer !== "convert") return;
-    }
-    const code = await readCode();
-    if (code === null) return;
+  /** 1画面のファイルなら、プロジェクトに変えてよいか確かめる。変えるのは、加えるものが決まってから */
+  async function confirmConvert(kind: ImportKind): Promise<boolean> {
+    if (doc.project.value) return true;
+    const answer = await ask(
+      "プロジェクトに変えますか？",
+      `${KIND_LABELS[kind === "both" ? "screen" : kind]}を追加するには、今の画面を入れた新しいプロジェクト（.wfproj）に変えます。元の .wfdata ファイルは残ります。`,
+      [
+        { label: "キャンセル", value: "cancel" },
+        { label: "プロジェクトに変える", value: "convert", primary: true },
+      ],
+    );
+    return answer === "convert";
+  }
+
+  function addCode(kind: EntryKind, code: string) {
     // 名前の入力やファイルの選択を取り消したときは、.wfdata のまま残す
     if (!doc.project.value) doc.convert(wrapScreen(doc.code.value));
     const { project, id } = addEntry(doc.project.value!, kind, code);
     apply(project, id);
   }
 
-  const add = (kind: EntryKind) => insert(kind, () => askCode(kind));
-  const importScreen = () => insert("screen", pickCode);
+  function importInto(base: Project, entries: readonly ProjectEntry[], selected: ReadonlySet<number>) {
+    if (!doc.project.value) doc.convert(base);
+    const { project, id } = importEntries(base, entries, selected);
+    if (id !== null) apply(project, id);
+  }
+
+  async function chooseAndImport(kind: ImportKind, fileName: string | null, entries: readonly ProjectEntry[]) {
+    const base = doc.project.value ?? wrapScreen(doc.code.value);
+    const selected = await askImport({ kind, fileName, entries, project: base });
+    if (selected) importInto(base, entries, selected);
+  }
+
+  async function add(kind: EntryKind) {
+    if (!(await confirmConvert(kind))) return;
+    const code = await askCode(kind);
+    if (code !== null) addCode(kind, code);
+  }
+
+  /** ファイルから取り込む。.wfdata なら、その画面をすぐに加える */
+  async function importFile(kind: ImportKind) {
+    if (!(await confirmConvert(kind))) return;
+    const picked = await doc.pickImport(kind);
+    if (!picked) return;
+    if ("code" in picked) addCode("screen", withUniqueName("screen", picked.code));
+    else await chooseAndImport(kind, picked.fileName, picked.entries);
+  }
 
   async function rename(item: EntryView) {
     const name = await askName({
@@ -184,5 +212,5 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     apply(removed, doc.selected.value === item.id ? next : doc.selected.value);
   }
 
-  return { add, importScreen, paste, rename, renameTitle, duplicate, move, remove };
+  return { add, importFile, paste, rename, renameTitle, duplicate, move, remove };
 }

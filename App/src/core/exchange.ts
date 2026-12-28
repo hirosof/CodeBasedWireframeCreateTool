@@ -1,7 +1,7 @@
 import type { ComponentContent, Span } from "./model";
 import { COMPONENT_PROBLEMS, parseComponent, parseScreen } from "./parse";
-import type { EntrySource } from "./project";
-import { normalize, nameOf } from "./project";
+import type { EntryKind, EntrySource, ProjectEntry } from "./project";
+import { nameOf, normalize, splitProject } from "./project";
 import { takeScreen } from "./projectEdit";
 import { findItems } from "./selectItem";
 import type { ItemPlace } from "./selectItem";
@@ -13,16 +13,33 @@ type Failure = { error: string };
 
 const lineOf = (source: string, position: number) => source.slice(0, position).split("\n").length;
 
-/** .wfdata の内容から、プロジェクトに加える画面を取り出す */
-export function readScreenFile(source: string): { name: string; code: string } | Failure {
+/** 取り込むもの。both は、画面と共通部品の両方 */
+export type ImportKind = EntryKind | "both";
+
+/** 選んだファイルから、プロジェクトに加えられるものを取り出す。.wfdata なら、その画面のコード */
+export function readImportFile(
+  source: string,
+  kind: ImportKind,
+): { code: string } | { entries: ProjectEntry[] } | Failure {
   const { root, errors } = parseXml(source);
   if (!root) {
     const [{ from, message }] = errors;
     return { error: `XML に誤りがあります（${lineOf(source, from)}行目：${message}）` };
   }
-  if (root.name === "project") return { error: "取り込めるのは、1画面のファイル（.wfdata）だけです" };
-  if (root.name !== "screen") return { error: "最上位の要素が <screen> ではありません" };
-  return { name: nameOf(root), code: takeScreen(source) };
+  if (root.name === "project") {
+    const result = splitProject(source);
+    if ("errors" in result) {
+      const [{ from, message }] = result.errors;
+      return { error: `誤りがあります（${lineOf(source, from)}行目：${message}）` };
+    }
+    const { entries } = result.project;
+    if (entries.some((entry) => kind === "both" || entry.kind === kind)) return { entries };
+    const missing = { screen: "画面がありません", component: "共通部品がありません", both: "画面も共通部品もありません" };
+    return { error: missing[kind] };
+  }
+  if (root.name !== "screen") return { error: "最上位の要素が <screen> でも <project> でもありません" };
+  if (kind === "component") return { error: "1画面のファイル（.wfdata）に、共通部品はありません" };
+  return { code: takeScreen(source) };
 }
 
 class ExpandError extends Error {}

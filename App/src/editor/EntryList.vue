@@ -3,6 +3,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UContextMenu from "@nuxt/ui/components/ContextMenu.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import { computed } from "vue";
+import type { ImportKind } from "../core/exchange";
 import type { EntryKind } from "../core/project";
 import type { EntryView } from "./useEntries";
 import { KIND_LABELS } from "./useEntryActions";
@@ -16,7 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [id: number];
   add: [kind: EntryKind];
-  import: [];
+  import: [kind: ImportKind];
   export: [item: EntryView];
   rename: [item: EntryView];
   renameTitle: [];
@@ -38,16 +39,14 @@ const groups = computed(() =>
 const TITLE_ITEMS = [
   { label: "名前の変更", onSelect: () => emit("renameTitle") },
   { label: "全体のコードを表示", onSelect: () => emit("showCode") },
+  { label: "ファイルから取り込む", onSelect: () => emit("import", "both") },
   { label: "コードを貼り付け", onSelect: () => emit("paste") },
 ];
-const ADD_SCREEN_ITEMS = [
-  { label: "新しい画面", onSelect: () => emit("add", "screen") },
-  { label: ".wfdata を取り込む", onSelect: () => emit("import") },
+const addItemsOf = (kind: EntryKind) => [
+  { label: `新しい${KIND_LABELS[kind]}`, onSelect: () => emit("add", kind) },
+  { label: "ファイルから取り込む", onSelect: () => emit("import", kind) },
 ];
-const ADD_ITEMS = {
-  screen: ADD_SCREEN_ITEMS,
-  component: [{ label: "新しい共通部品", onSelect: () => emit("add", "component") }],
-};
+const ADD_ITEMS = { screen: addItemsOf("screen"), component: addItemsOf("component") };
 
 const button = { color: "neutral", variant: "ghost", size: "xs" } as const;
 
@@ -100,17 +99,14 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
       <UContextMenu :items="ADD_ITEMS[group.kind]" @update:open="setMenuOpen">
         <div class="group">
           <h2>{{ group.label }}</h2>
-          <UDropdownMenu v-if="group.kind === 'screen'" :items="ADD_SCREEN_ITEMS">
-            <UButton v-bind="button" icon="i-lucide-plus" aria-label="画面を追加" title="画面を追加" />
+          <UDropdownMenu :items="ADD_ITEMS[group.kind]">
+            <UButton
+              v-bind="button"
+              icon="i-lucide-plus"
+              :aria-label="`${group.label}を追加`"
+              :title="`${group.label}を追加`"
+            />
           </UDropdownMenu>
-          <UButton
-            v-else
-            v-bind="button"
-            icon="i-lucide-plus"
-            :aria-label="`${group.label}を追加`"
-            :title="`${group.label}を追加`"
-            @click="emit('add', group.kind)"
-          />
         </div>
       </UContextMenu>
       <ul>

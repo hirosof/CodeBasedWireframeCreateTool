@@ -210,9 +210,11 @@ describe("プロジェクト", () => {
     const doc = await open();
     files.set("a.wfdata", '<screen version="1" name="三"/>');
     opened = "a.wfdata";
-    expect(await doc.pickScreen()).toEqual({ name: "三", code: '<screen name="三"/>' });
+    expect(await doc.pickImport("screen")).toEqual({ fileName: "a.wfdata", code: '<screen name="三"/>' });
     opened = "p.wfproj";
-    expect(await doc.pickScreen()).toBeNull();
+    expect(await doc.pickImport("both")).toMatchObject({ fileName: "p.wfproj", entries: expect.any(Array) });
+    opened = "a.wfdata";
+    expect(await doc.pickImport("component")).toBeNull();
     expect(dialogs.notify).toHaveBeenLastCalledWith("error", expect.stringContaining("取り込めません"));
     expect(doc.displayName.value).toBe("p.wfproj");
   });

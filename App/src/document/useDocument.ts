@@ -6,8 +6,9 @@ import type { NewFile } from "../core/newFile";
 import { guessFileTitle, joinProject, projectFileTitle, splitProject } from "../core/project";
 import type { Project } from "../core/project";
 import { firstElementName } from "../core/xml";
-import { exportScreen, readScreenFile } from "../core/exchange";
-import { ALL_EXTENSIONS, SCREEN_EXTENSIONS } from "../platform/types";
+import { exportScreen, readImportFile } from "../core/exchange";
+import type { ImportKind } from "../core/exchange";
+import { ALL_EXTENSIONS, PROJECT_EXTENSIONS } from "../platform/types";
 import type { FileContent, FilePlatform, FileRef } from "../platform/types";
 
 /** 自動保存と復元に使う、編集中のファイルの状態 */
@@ -246,12 +247,12 @@ export function useDocument(options: {
     load({ code: content, savedCode: content, name, fileRef, format });
   }
 
-  /** プロジェクトに加える画面を、.wfdata から読む。取り消されたときや、読めなければ null */
-  async function pickScreen() {
-    const picked = await pick(SCREEN_EXTENSIONS);
+  /** プロジェクトに加えるものを、ファイルから読む。取り消されたときや、読めなければ null */
+  async function pickImport(kind: ImportKind) {
+    const picked = await pick(kind === "component" ? PROJECT_EXTENSIONS : ALL_EXTENSIONS);
     if (!picked) return null;
-    const result = readScreenFile(picked.text);
-    if (!("error" in result)) return result;
+    const result = readImportFile(picked.text, kind);
+    if (!("error" in result)) return { ...result, fileName: picked.name };
     dialogs.notify("error", `「${picked.name}」を取り込めません。${result.error}`);
     return null;
   }
@@ -323,7 +324,7 @@ export function useDocument(options: {
     createNew: exclusive(createNew),
     openSample: exclusive(openSample),
     open: exclusive(open),
-    pickScreen: exclusive(pickScreen),
+    pickImport: exclusive(pickImport),
     buildScreen,
     saveScreen: exclusive(saveScreen),
     saveImage: exclusive(saveImage),

@@ -51,19 +51,36 @@ export function setName(source: string, name: string): string {
   return `${source.slice(0, to)} name=${value}${source.slice(to)}`;
 }
 
-/** 共通部品 name を呼び出している場所（component の値）を、後ろから順に並べる */
-function findUses(source: string, name: string): SyntaxNode[] {
-  return listTags(source)
+/** 共通部品を呼び出している場所（component の値）を、書いた順に並べる */
+const findUses = (source: string) =>
+  listTags(source)
     .filter((tag) => tag.name === "use")
     .map(({ node }) => findAttr(source, node, "component")?.value)
     .filter((value) => value !== undefined)
-    .filter(({ from, to }) => normalize(unescapeAttr(source.slice(from + 1, to - 1))) === name)
-    .reverse();
+    .map(({ from, to }) => ({ from, to, name: normalize(unescapeAttr(source.slice(from + 1, to - 1))) }));
+
+/** 呼び出している共通部品の名前。書いた順で、重なりを含む */
+export const listUseNames = (source: string): string[] => findUses(source).map(({ name }) => name);
+
+/** 呼び出している共通部品の名前を、まとめて書き換える */
+export function renameUses(source: string, names: ReadonlyMap<string, string>): string {
+  let code = source;
+  // 前の位置がずれないよう、後ろから書き換える
+  for (const { from, to, name } of findUses(source).reverse()) {
+    const next = names.get(name);
+    if (next !== undefined) code = `${code.slice(0, from)}"${escapeAttr(next)}"${code.slice(to)}`;
+  }
+  return code;
 }
 
 /** 共通部品を呼び出している場所の数 */
 export const countUses = (project: Project, name: string): number =>
-  project.entries.reduce((sum, { code }) => sum + findUses(code, name).length, 0);
+  project.entries.reduce((sum, { code }) => sum + listUseNames(code).filter((use) => use === name).length, 0);
+
+/** name が base と同じか、uniqueName で base に番号を付けた名前か */
+export const isNumbered = (name: string, base: string): boolean =>
+  name === base ||
+  (/ \(\d+\)$/.test(name) && name.replace(/ \(\d+\)$/, "") === base.replace(/ \(\d+\)$/, ""));
 
 /** 重ならない名前にする。「ログイン」があれば「ログイン (2)」 */
 export function uniqueName(name: string, used: readonly string[]): string {
@@ -96,16 +113,25 @@ function open(project: Project): Project {
   };
 }
 
-function insert(project: Project, index: number, kind: EntryKind, code: string) {
+/** 項目に付けるコメント */
+interface Notes {
+  /** 直前に、1つずつ行を分けて書く */
+  comments: readonly string[];
+  /** 同じ行の後ろに書く */
+  after: string;
+}
+
+function insert(project: Project, index: number, kind: EntryKind, code: string, notes?: Notes) {
   const { head, entries, tail, nextId } = open(project);
   const indent = entries.find((entry) => entry.indent !== "")?.indent ?? DEFAULT_INDENT;
+  const comments = (notes?.comments ?? []).map((comment) => `${comment.replace(/\n(?=[^\n])/g, `\n${indent}`)}\n${indent}`);
   const entry: ProjectEntry = {
     id: nextId,
     kind,
     code,
     indent,
-    before: `${index === 0 ? "\n" : "\n\n"}${indent}`,
-    after: "",
+    before: `${index === 0 ? "\n" : "\n\n"}${indent}${comments.join("")}`,
+    after: notes?.after ?? "",
     original: null,
   };
   const following = entries.slice(index);
@@ -125,10 +151,10 @@ function insert(project: Project, index: number, kind: EntryKind, code: string) 
 }
 
 /** 同じ種類の最後に加える。最初の共通部品は、画面より前に置く */
-export function addEntry(project: Project, kind: EntryKind, code: string) {
+export function addEntry(project: Project, kind: EntryKind, code: string, notes?: Notes) {
   const last = project.entries.map((entry) => entry.kind).lastIndexOf(kind);
   const index = last >= 0 ? last + 1 : kind === "component" ? 0 : project.entries.length;
-  return insert(project, index, kind, code);
+  return insert(project, index, kind, code, notes);
 }
 
 /** すぐ下に、別の名前で加える */
@@ -149,11 +175,7 @@ export function renameEntry(project: Project, id: number, oldName: string, name:
   const entries = project.entries.map((entry) => {
     let { code } = entry;
     if (entry.id === id) code = setName(code, name);
-    if (renamesUses) {
-      for (const { from, to } of findUses(code, oldName)) {
-        code = `${code.slice(0, from)}"${escapeAttr(name)}"${code.slice(to)}`;
-      }
-    }
+    if (renamesUses) code = renameUses(code, new Map([[oldName, name]]));
     return code === entry.code ? entry : { ...entry, code };
   });
   return { ...project, entries };
@@ -218,7 +240,7 @@ export function takeScreen(source: string): string {
   return code;
 }
 
-/** 貼り付けた画面か共通部品を、プロジェクトの中に置く形にする。全体が字下げされていれば除く */
+/** 貼り付けた画面を、プロジェクトの中に置く形にする。全体が字下げされていれば除く */
 export function takePasted(source: string): string {
   const indent = /^[ \t]*/.exec(source)![0];
   return takeScreen(source.split("\n").map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line)).join("\n"));

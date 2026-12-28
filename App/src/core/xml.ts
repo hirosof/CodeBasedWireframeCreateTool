@@ -50,13 +50,17 @@ export function firstElementName(source: string): string | null {
   return name ? source.slice(name.from, name.to) : null;
 }
 
+/** 最上位に並んでいる要素の数。XML に誤りがあっても数える */
+export const countRoots = (source: string): number => parser.parse(source).topNode.getChildren("Element").length;
+
 const spanOf = (node: Span): Span => ({ from: node.from, to: node.to });
 
 /**
  * XML を要素の木に変換する。誤りが1つでもあれば root は null になる。
  * expected は、何も書かれていないときの説明に使う最上位の要素名。
+ * several なら、最上位に要素を並べて書いても誤りにしない。
  */
-export function parseXml(source: string, expected = "screen"): {
+export function parseXml(source: string, expected = "screen", several = false): {
   root: XmlElement | null;
   errors: Diagnostic[];
 } {
@@ -172,7 +176,7 @@ export function parseXml(source: string, expected = "screen"): {
   if (roots.length === 0 && errors.length === 0) {
     error({ from: 0, to: 0 }, `<${expected}> 要素がありません`);
   }
-  for (const extra of roots.slice(1)) {
+  for (const extra of several ? [] : roots.slice(1)) {
     error(extra.nameSpan, "最上位の要素は1つだけです");
   }
 

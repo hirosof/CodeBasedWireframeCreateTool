@@ -17,6 +17,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
    |---|---|---|
    | 画面が1つ | `.wfdata` | `<screen>` |
    | 画面が複数、または共通部品を使う | `.wfproj` | `<project>` |
+   | 共通部品だけを頼まれた | `.wfproj` | `<project>`（下の「共通部品だけを頼まれたら」） |
 
 3. 大きな領域（`header`・`sidebar`・`main`・`footer`）から書き、その中に部品を入れる
 4. 下の「書き終えたら確かめること」を見直す
@@ -65,6 +66,34 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
         <use component="上部" />
         <main padding="24" gap="16">
             <switch checked="true">通知を受け取る</switch>
+        </main>
+    </screen>
+</project>
+```
+
+### 共通部品だけを頼まれたら
+
+利用者は、受け取った `<project>` から、必要な共通部品を選んで自分のプロジェクトに取り込めます。
+
+- `<component>` と、それを並べた `<screen name="使用例">` を1つ書く。「部品だけでよい」と言われたら、画面は書かない
+- `<component>` に `previewWidth` を書く。使用例の画面を取り込まなくても、部品だけを表示するときの幅が変わらないようにするため
+
+```xml
+<project version="1" name="カードの部品">
+    <component name="商品カード" previewWidth="240">
+        <box padding="16" gap="8">
+            <image height="120">商品の写真</image>
+            <text>商品名</text>
+            <button variant="primary" width="fill">カートに入れる</button>
+        </box>
+    </component>
+
+    <screen name="使用例" device="desktop">
+        <main padding="24">
+            <row gap="16">
+                <use component="商品カード" width="240" />
+                <use component="商品カード" width="240" />
+            </row>
         </main>
     </screen>
 </project>

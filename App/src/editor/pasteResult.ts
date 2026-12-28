@@ -1,4 +1,6 @@
+import { countAdded, planImport } from "../core/importEntries";
 import type { Pasted, PastedCode } from "../core/pasted";
+import type { Project } from "../core/project";
 
 export interface PasteResult {
   /** 開く、または入れるコード。できなければ null */
@@ -9,9 +11,9 @@ export interface PasteResult {
 
 const refuse = (message: string): PasteResult => ({ accepted: null, message });
 
-/** 貼られたものをどう扱うか、またはなぜ扱えないかを決める */
-export function describePasted(pasted: Pasted, target: "file" | "project"): PasteResult {
-  const opens = target === "file";
+/** 貼られたものをどう扱うか、またはなぜ扱えないかを決める。project は入れる先。新しいファイルとして開くなら null */
+export function describePasted(pasted: Pasted, project: Project | null): PasteResult {
+  const opens = project === null;
   switch (pasted.kind) {
     case "empty":
       return refuse("");
@@ -27,28 +29,39 @@ export function describePasted(pasted: Pasted, target: "file" | "project"): Past
     }
   }
 
+  if (!opens && pasted.kind !== "project" && pasted.mixed) {
+    return refuse("画面を含めて2つ以上を並べて貼るときは、全体を <project> で囲んでください");
+  }
   if (!opens && pasted.problem) {
     const { line, message } = pasted.problem;
     return refuse(`誤りがあるため、入れられません（コードの${line}行目：${message}）`);
   }
   switch (pasted.kind) {
     case "screen":
-      if (!opens) return { accepted: pasted, message: "画面を1つ追加します" };
+      if (project) return { accepted: pasted, message: "画面を1つ追加します" };
       return {
         accepted: pasted,
         message: pasted.problem ? "画面1つ。XML に誤りがあります。開くと、誤りの場所がわかります" : "画面1つ",
       };
-    case "component":
-      return opens
-        ? refuse("共通部品だけでは開けません。プロジェクトを開き、一覧の「コードを貼り付け」から入れてください")
-        : { accepted: pasted, message: "共通部品を1つ追加します" };
+    case "component": {
+      if (!project) {
+        return refuse("共通部品だけでは開けません。プロジェクトを開き、一覧の「コードを貼り付け」から入れてください");
+      }
+      const { entries } = pasted;
+      const added = countAdded(planImport(project, entries, new Set(entries.map(({ id }) => id))));
+      const same = entries.length - added;
+      if (added === 0) return refuse("同じ共通部品がすでにあるため、追加するものはありません");
+      const note = same > 0 ? `。${same}つは、同じものがすでにあるため追加しません` : "";
+      return { accepted: pasted, message: `共通部品を${added}つ追加します${note}` };
+    }
     case "project": {
       if (pasted.problem) {
         const message = "プロジェクト。誤りがあるため、画面ごとに分けずに開きます。開くと、誤りの場所がわかります";
         return { accepted: pasted, message };
       }
-      const label = `プロジェクト（画面${pasted.screens}つ、共通部品${pasted.components}つ）`;
-      return { accepted: pasted, message: opens ? label : `今の内容を、貼った${label}に置き換えます` };
+      const screens = pasted.entries.filter(({ kind }) => kind === "screen").length;
+      const message = `プロジェクト（画面${screens}つ、共通部品${pasted.entries.length - screens}つ）`;
+      return { accepted: pasted, message };
     }
   }
 }

@@ -24,7 +24,7 @@ export function saveType(name: string): FileType {
 }
 export const openType = wireframeType;
 
-export const SCREEN_EXTENSIONS = [".wfdata"];
+export const PROJECT_EXTENSIONS = [".wfproj"];
 export const ALL_EXTENSIONS = [".wfdata", ".wfproj"];
 
 export interface FileTarget {

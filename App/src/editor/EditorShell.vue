@@ -26,6 +26,7 @@ import CodeEditor from "./CodeEditor.vue";
 import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
 import EntryList from "./EntryList.vue";
+import ImportDialog from "./ImportDialog.vue";
 import NameDialog from "./NameDialog.vue";
 import NewDialog from "./NewDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
@@ -45,6 +46,7 @@ import { useDialogView } from "./useDialogView";
 import { useEntries } from "./useEntries";
 import type { EntryView } from "./useEntries";
 import { useEntryActions } from "./useEntryActions";
+import { importRequest } from "./useImportPrompt";
 import { nameRequest } from "./useNamePrompt";
 import { askNewFile, newRequest } from "./useNewPrompt";
 import { askPaste, pasteRequest } from "./usePastePrompt";
@@ -443,6 +445,7 @@ const covered = computed(
     newRequest.value !== null ||
     sampleRequest.value !== null ||
     pasteRequest.value !== null ||
+    importRequest.value !== null ||
     projectCodeOpen.value ||
     exportOpen.value ||
     pngOpen.value,
@@ -520,7 +523,7 @@ watch(
         :selected="project ? selected : 0"
         @select="selectEntry"
         @add="actions.add"
-        @import="actions.importScreen"
+        @import="actions.importFile"
         @export="confirmExport"
         @rename="actions.rename"
         @rename-title="actions.renameTitle"
@@ -739,6 +742,7 @@ watch(
     <NewDialog />
     <SampleDialog />
     <PasteDialog />
+    <ImportDialog />
   </div>
 </template>
 

@@ -1,22 +1,44 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
+import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import { readPasted } from "../core/pasted";
+import type { Project } from "../core/project";
 import { describePasted } from "./pasteResult";
 import { pasteRequest } from "./usePastePrompt";
+import type { PasteMode } from "./usePastePrompt";
+
+const MODES: { value: PasteMode; label: string }[] = [
+  { value: "replace", label: "全体を置き換える" },
+  { value: "import", label: "選んで取り込む" },
+];
 
 const text = ref("");
-/** 新しいファイルとして開くか。閉じる途中で表示が変わらないよう、次に開くまで残す */
-const opens = ref(true);
+const mode = ref<PasteMode>("replace");
+/** 入れる先。新しいファイルとして開くなら null。閉じる途中で表示が変わらないよう、次に開くまで残す */
+const project = shallowRef<Project | null>(null);
+const opens = computed(() => project.value === null);
 watch(pasteRequest, (request) => {
   if (!request) return;
   text.value = "";
-  opens.value = request.target === "file";
+  mode.value = "replace";
+  project.value = request.project;
 });
 
-const result = computed(() => describePasted(readPasted(text.value), opens.value ? "file" : "project"));
+const result = computed(() => describePasted(readPasted(text.value), project.value));
+const replaces = computed(() => !opens.value && result.value.accepted?.kind === "project");
+/** 置き換えるか、選んで取り込むかを選べるか。空のプロジェクトには、取り込むものがない */
+const choosable = computed(() => {
+  const { accepted } = result.value;
+  return replaces.value && accepted?.kind === "project" && accepted.entries.length > 0;
+});
+
+function submit() {
+  const { accepted } = result.value;
+  if (accepted) pasteRequest.value?.resolve({ pasted: accepted, mode: choosable.value ? mode.value : "replace" });
+}
 </script>
 
 <template>
@@ -48,6 +70,7 @@ const result = computed(() => describePasted(readPasted(text.value), opens.value
         >
           {{ result.message }}
         </p>
+        <URadioGroup v-if="choosable" v-model="mode" legend="今のプロジェクトへの入れ方" :items="MODES" />
       </div>
     </template>
     <template #footer>
@@ -58,9 +81,9 @@ const result = computed(() => describePasted(readPasted(text.value), opens.value
         @click="pasteRequest?.resolve(null)"
       />
       <UButton
-        :label="opens ? '開く' : '入れる'"
+        :label="opens ? '開く' : replaces ? '次へ' : '入れる'"
         :disabled="result.accepted === null"
-        @click="pasteRequest?.resolve(result.accepted)"
+        @click="submit"
       />
     </template>
   </UModal>

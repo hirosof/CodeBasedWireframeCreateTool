@@ -29,12 +29,14 @@ describe("AI 用の説明ファイル", () => {
 
   it("手で書いた例に指摘が出ない", () => {
     const examples = [...toLf(guide).matchAll(/```xml\n([\s\S]*?)```/g)].map((match) => match[1]);
-    expect(examples).toHaveLength(2);
+    expect(examples).toHaveLength(3);
     expect(parseScreen(examples[0]).diagnostics).toEqual([]);
-    const result = splitProject(examples[1]);
-    if ("errors" in result) throw new Error(result.errors[0].message);
-    const views = [...createProjectParser()(result.project.entries).values()];
-    expect(views.flatMap((view) => view.diagnostics)).toEqual([]);
+    for (const example of examples.slice(1)) {
+      const result = splitProject(example);
+      if ("errors" in result) throw new Error(result.errors[0].message);
+      const views = [...createProjectParser()(result.project.entries).values()];
+      expect(views.flatMap((view) => view.diagnostics)).toEqual([]);
+    }
   });
 
   it("目次と、分けたファイルに、すべての要素がある", () => {

@@ -17,7 +17,7 @@ describe("コードの部分を取り出す", () => {
     ["囲みのない説明文", `\`<screen>\` を使ったコードです。\n\n${SCREEN}\n\n最後の \`</screen>\` まで貼ってください。`],
     ["同じ行の説明文", `コード：${SCREEN} 以上です。`],
   ])("%s", (_, source) => {
-    expect(readPasted(source)).toEqual({ kind: "screen", code: `${SCREEN}\n`, problem: null });
+    expect(readPasted(source)).toEqual({ kind: "screen", code: `${SCREEN}\n`, problem: null, mixed: false });
   });
 
   it("説明文に画面の要素名があっても、貼った部品の種類を見分ける", () => {
@@ -44,8 +44,8 @@ describe("コードの部分を取り出す", () => {
 
 describe("種類", () => {
   it("プロジェクトでは、画面と共通部品を数える", () => {
-    expect(readPasted(PROJECT)).toMatchObject({ kind: "project", problem: null, screens: 2, components: 1 });
-    expect(readPasted("<project/>")).toMatchObject({ problem: null, screens: 0, components: 0 });
+    expect(readPasted(PROJECT)).toMatchObject({ kind: "project", problem: null, entries: [{ kind: "component" }, { kind: "screen" }, { kind: "screen" }] });
+    expect(readPasted("<project/>")).toMatchObject({ problem: null, entries: [] });
     expect(readPasted("<project><screen></project>")).toMatchObject({ kind: "project", problem: { line: 1 } });
     expect(readPasted("<project><text/></project>")).toMatchObject({ kind: "project", problem: { line: 1 } });
   });
@@ -57,6 +57,10 @@ describe("種類", () => {
     [`${F}\n${F}`, { kind: "none" }],
     [`${F}xml\n${SCREEN}\n${F}\n${F}xml\n${SCREEN}\n${F}`, { kind: "blocks" }],
     ['<component name="a"/>', { kind: "component", problem: null }],
+    ['<component name="a"/>\n<!-- b -->\n<component name="b"/>', { kind: "component", problem: null, mixed: false, entries: [{}, {}] }],
+    ['<component name="a"/>\n<screen/>', { kind: "component", mixed: true }],
+    ['<component name="a"/>\n\n<component name="b">\n<row></component>', { kind: "component", problem: { line: 4 } }],
+    ['<component name="a"/>\n<main/>', { kind: "component", problem: { line: 2 } }],
     ["<main><text>a</text></main>", { kind: "other", name: "main", known: true }],
     ["<!DOCTYPE html>\n<html></html>", { kind: "other", name: "html", known: false }],
   ])("%j", (source, expected) => {

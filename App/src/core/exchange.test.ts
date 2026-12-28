@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportScreen, readScreenFile } from "./exchange";
+import { exportScreen, readImportFile } from "./exchange";
 import { parseScreen } from "./parse";
 import { createProjectParser, splitProject } from "./project";
 
@@ -19,19 +19,27 @@ const shapeOf = (value: unknown) =>
 
 describe("取り込み", () => {
   it("version を除き、前後のコメントを残す", () => {
-    expect(readScreenFile('<?xml version="1.0"?>\n<!-- 注 -->\n<screen version="1" name=" ログ  イン ">\n</screen>\n')).toEqual({
-      name: "ログ イン",
+    expect(readImportFile('<?xml version="1.0"?>\n<!-- 注 -->\n<screen version="1" name=" ログ  イン ">\n</screen>\n', "screen")).toEqual({
       code: '<!-- 注 -->\n<screen name=" ログ  イン ">\n</screen>',
     });
   });
 
+  it("プロジェクトは、選べるように画面と共通部品のまま返す", () => {
+    const result = readImportFile('<project><component name="a"/><screen/></project>', "both");
+    expect("entries" in result && result.entries.map(({ kind }) => kind)).toEqual(["component", "screen"]);
+  });
+
   it.each([
-    ["<screen>\n<row>\n</screen>", "2行目"],
-    ["", "XML に誤り"],
-    ["<project/>", ".wfdata"],
-    ["<box/>", "<screen>"],
-  ])("取り込めない: %j", (source, reason) => {
-    expect(readScreenFile(source)).toEqual({ error: expect.stringContaining(reason) });
+    ["<screen>\n<row>\n</screen>", "screen", "2行目"],
+    ["", "screen", "XML に誤り"],
+    ["<box/>", "both", "<screen>"],
+    ["<project>\n<text/>\n</project>", "both", "2行目"],
+    ["<project/>", "both", "画面も共通部品もありません"],
+    ['<project><component name="a"/></project>', "screen", "画面がありません"],
+    ["<project><screen/></project>", "component", "共通部品がありません"],
+    ["<screen/>", "component", ".wfdata"],
+  ] as const)("取り込めない: %j（%s）", (source, kind, reason) => {
+    expect(readImportFile(source, kind)).toEqual({ error: expect.stringContaining(reason) });
   });
 });
 

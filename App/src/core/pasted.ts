@@ -1,7 +1,8 @@
 import type { Diagnostic } from "./model";
 import { splitProject } from "./project";
+import type { ProjectEntry } from "./project";
 import { ALL_ELEMENTS } from "./spec";
-import { firstElementName, parseXml } from "./xml";
+import { countRoots, firstElementName, parseXml } from "./xml";
 
 /** 最初の誤り。line は、取り出したコードの中での行 */
 interface Problem {
@@ -11,9 +12,12 @@ interface Problem {
 
 /** 取り出したコード。problem は、XML に誤りがなければ null */
 export type PastedCode =
-  | { kind: "screen" | "component"; code: string; problem: Problem | null }
-  /** 誤りがあって分けられないときは、画面と共通部品の数を 0 とする */
-  | { kind: "project"; code: string; problem: Problem | null; screens: number; components: number };
+  /** mixed は、画面を含めて2つ以上並べたものか */
+  | { kind: "screen"; code: string; problem: Problem | null; mixed: boolean }
+  /** 並べて書いた共通部品。誤りがあって分けられないときは空にする */
+  | { kind: "component"; code: string; problem: Problem | null; mixed: boolean; entries: ProjectEntry[] }
+  /** 誤りがあって分けられないときは、entries を空にする */
+  | { kind: "project"; code: string; problem: Problem | null; entries: ProjectEntry[] };
 
 export type Pasted =
   /** 何も貼っていない */
@@ -94,11 +98,20 @@ export function readPasted(source: string): Pasted {
     const result = splitProject(code);
     const entries = "project" in result ? result.project.entries : [];
     const problem = "errors" in result ? describeProblem(code, result.errors) : null;
-    const screens = entries.filter(({ kind }) => kind === "screen").length;
-    return { kind: name, code, problem, screens, components: entries.length - screens };
+    return { kind: name, code, problem, entries };
   }
   if (name === "screen" || name === "component") {
-    return { kind: name, code, problem: describeProblem(code, parseXml(code, name).errors) };
+    const head = "<project>";
+    const result = splitProject(`${head}${code}</project>`);
+    const entries = "project" in result ? result.project.entries : [];
+    const mixed = countRoots(code) > 1 && entries.some(({ kind }) => kind === "screen");
+    if (name === "screen") return { kind: name, code, problem: describeProblem(code, parseXml(code, name).errors), mixed };
+    // 囲んだ形の誤りはわかりにくいため、貼られたままの形で先に調べる
+    const { errors } = parseXml(code, name, true);
+    if (errors.length === 0 && "errors" in result) {
+      errors.push(...result.errors.map((error) => ({ ...error, from: error.from - head.length })));
+    }
+    return { kind: name, code, problem: describeProblem(code, errors), mixed, entries };
   }
   return { kind: "other", name, known: Object.hasOwn(ALL_ELEMENTS, name) };
 }
