@@ -1,0 +1,3 @@
+# 自動で作るファイル。Windows でビルドしたときに、改行の違いだけで変更ありにならないようにする
+skills/** text eol=lf
+App/public/ai-guide.md text eol=lf

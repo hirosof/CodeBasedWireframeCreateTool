@@ -1,5 +1,5 @@
 // AI 用の説明ファイル（skills/ と public/ai-guide.md）を作る。
-// リファレンス、サンプル、scripts/ai-guide.md を変えたら、npm run ai-guide で作り直す。
+// リファレンス、サンプル、scripts/ai-guide.md を変えたら作り直す。npm run build でも、最初に実行する。
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
