@@ -35,6 +35,7 @@
       "nsis": {
         "installMode": "currentUser",
         "languages": ["Japanese"],
+        "customLanguageFiles": { "Japanese": "installer-japanese.nsh" },
         "installerHooks": "installer-hooks.nsh"
       },
       "wix": {
