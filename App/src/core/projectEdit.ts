@@ -159,7 +159,8 @@ export function renameEntry(project: Project, id: number, oldName: string, name:
   return { ...project, entries };
 }
 
-function readName(source: string): string {
+/** 最初の要素の name。書かれていなければ空文字 */
+export function readName(source: string): string {
   const tag = listTags(source)[0]?.node;
   const value = tag && findAttr(source, tag, "name")?.value;
   return value ? normalize(unescapeAttr(source.slice(value.from + 1, value.to - 1))) : "";
@@ -215,6 +216,12 @@ export function takeScreen(source: string): string {
   const version = tag?.name === "screen" && findAttr(code, tag.node, "version")?.attr;
   if (version) code = code.slice(0, version.from).trimEnd() + code.slice(version.to);
   return code;
+}
+
+/** 貼り付けた画面か共通部品を、プロジェクトの中に置く形にする。全体が字下げされていれば除く */
+export function takePasted(source: string): string {
+  const indent = /^[ \t]*/.exec(source)![0];
+  return takeScreen(source.split("\n").map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line)).join("\n"));
 }
 
 /** .wfdata の内容を入れたプロジェクトを作る */

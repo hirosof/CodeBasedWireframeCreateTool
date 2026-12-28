@@ -525,6 +525,7 @@ watch(
         @rename="actions.rename"
         @rename-title="actions.renameTitle"
         @show-code="projectCodeOpen = true"
+        @paste="actions.paste"
         @duplicate="actions.duplicate"
         @move="actions.move"
         @remove="actions.remove"

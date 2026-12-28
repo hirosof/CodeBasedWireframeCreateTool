@@ -1,15 +1,25 @@
+import type { Diagnostic } from "./model";
 import { splitProject } from "./project";
 import { ALL_ELEMENTS } from "./spec";
 import { firstElementName, parseXml } from "./xml";
+
+/** 最初の誤り。line は、取り出したコードの中での行 */
+interface Problem {
+  line: number;
+  message: string;
+}
+
+/** 取り出したコード。problem は、XML に誤りがなければ null */
+export type PastedCode =
+  | { kind: "screen" | "component"; code: string; problem: Problem | null }
+  /** 誤りがあって分けられないときは、画面と共通部品の数を 0 とする */
+  | { kind: "project"; code: string; problem: Problem | null; screens: number; components: number };
 
 export type Pasted =
   /** 何も貼っていない */
   | { kind: "empty" }
   | { kind: "blocks" | "none" }
-  /** broken は、XML に誤りがあるか */
-  | { kind: "screen" | "component"; code: string; broken: boolean }
-  /** counts は、画面と共通部品の数。誤りがあって分けられなければ null */
-  | { kind: "project"; code: string; counts: { screens: number; components: number } | null }
+  | PastedCode
   /** 画面の中に書く部品など。known は、このツールにある要素か */
   | { kind: "other"; name: string; known: boolean };
 
@@ -64,6 +74,12 @@ function cutProse(text: string): string {
   return code.slice(0, end);
 }
 
+function describeProblem(code: string, errors: readonly Diagnostic[]): Problem | null {
+  if (errors.length === 0) return null;
+  const [{ from, message }] = errors;
+  return { line: code.slice(0, from).split("\n").length, message };
+}
+
 /** 貼られた文字からコードの部分だけを取り出し、種類を調べる */
 export function readPasted(source: string): Pasted {
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
@@ -76,13 +92,13 @@ export function readPasted(source: string): Pasted {
   if (name === null) return { kind: "none" };
   if (name === "project") {
     const result = splitProject(code);
-    if ("errors" in result) return { kind: name, code, counts: null };
-    const { entries } = result.project;
+    const entries = "project" in result ? result.project.entries : [];
+    const problem = "errors" in result ? describeProblem(code, result.errors) : null;
     const screens = entries.filter(({ kind }) => kind === "screen").length;
-    return { kind: name, code, counts: { screens, components: entries.length - screens } };
+    return { kind: name, code, problem, screens, components: entries.length - screens };
   }
   if (name === "screen" || name === "component") {
-    return { kind: name, code, broken: parseXml(code, name).root === null };
+    return { kind: name, code, problem: describeProblem(code, parseXml(code, name).errors) };
   }
   return { kind: "other", name, known: Object.hasOwn(ALL_ELEMENTS, name) };
 }

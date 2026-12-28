@@ -141,6 +141,12 @@ export function useDocument(options: {
     revision.value++;
   }
 
+  /** プロジェクト全体を入れ替える。保存先は変えない */
+  function replaceProject(next: Project) {
+    show(next);
+    revision.value++;
+  }
+
   /** 誤りを直した .wfproj を、画面ごとに分ける。まだ分けられなければ何もしない */
   function split() {
     const result = splitProject(whole.value);
@@ -305,6 +311,7 @@ export function useDocument(options: {
     unsplit,
     split,
     updateProject,
+    replaceProject,
     convert,
     dirty,
     displayName,

@@ -10,6 +10,7 @@ import {
   removeEntry,
   renameEntry,
   renameProject,
+  takePasted,
   uniqueName,
   wrapScreen,
 } from "./projectEdit";
@@ -70,6 +71,16 @@ describe("追加", () => {
     const { project } = removeEntry(split(SOURCE), 2);
     expect(addEntry(project, "screen", "<screen/>").id).toBe(3);
   });
+});
+
+it("貼り付けたコードは、全体の字下げと、画面の version を除いて加える", () => {
+  const pasted = '    <screen version="1" name="3">\n        <text>a</text>\n\n    </screen>\n';
+  const code = takePasted(pasted);
+  expect(code).toBe('<screen name="3">\n    <text>a</text>\n\n</screen>');
+  expect(join(addEntry(split(SOURCE), "screen", code).project)).toContain(
+    '  <screen name="3">\n      <text>a</text>\n\n  </screen>\n</project>',
+  );
+  expect(takePasted('<component name="a">\n</component>\n')).toBe('<component name="a">\n</component>');
 });
 
 describe("名前の変更", () => {

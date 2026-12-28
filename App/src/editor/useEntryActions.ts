@@ -1,6 +1,6 @@
 import { newComponentCode, newScreenCode } from "../core/newFile";
 import type { EntryKind, Project } from "../core/project";
-import { projectName } from "../core/project";
+import { projectName, splitProject } from "../core/project";
 import {
   addEntry,
   countUses,
@@ -9,8 +9,10 @@ import {
   moveEntry,
   removeEntry,
   renameEntry,
+  readName,
   renameProject,
   setName,
+  takePasted,
   uniqueName,
   wrapScreen,
 } from "../core/projectEdit";
@@ -19,12 +21,13 @@ import { ask } from "./useConfirm";
 import type { EntryView, useEntries } from "./useEntries";
 import { askName } from "./useNamePrompt";
 import { askNewScreen } from "./useNewPrompt";
+import { askPasteInto } from "./usePastePrompt";
 
 export const KIND_LABELS = { screen: "画面", component: "共通部品" } as const;
 
 type Doc = Pick<
   ReturnType<typeof useDocument>,
-  "code" | "project" | "selected" | "updateProject" | "convert" | "pickScreen"
+  "code" | "project" | "selected" | "updateProject" | "replaceProject" | "file" | "convert" | "pickScreen"
 >;
 
 /** 一覧の「＋」と「…」から行う操作 */
@@ -63,9 +66,39 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
   async function pickCode(): Promise<string | null> {
     const picked = await doc.pickScreen();
     if (!picked) return null;
-    const { name, code } = picked;
-    const unique = name === "" ? name : uniqueName(name, namesOf("screen"));
+    return withUniqueName("screen", picked.code);
+  }
+
+  /** ほかと名前が重なれば、番号を付けて変える */
+  function withUniqueName(kind: EntryKind, code: string): string {
+    const name = readName(code);
+    const unique = name === "" ? name : uniqueName(name, namesOf(kind));
     return unique === name ? code : setName(code, unique);
+  }
+
+  /** 貼ったコードを、今のプロジェクトに入れる。プロジェクトなら、確認して全体を置き換える */
+  async function paste() {
+    if (!doc.project.value) return;
+    const pasted = await askPasteInto();
+    if (!pasted) return;
+    if (pasted.kind !== "project") {
+      const code = withUniqueName(pasted.kind, takePasted(pasted.code));
+      const { project, id } = addEntry(doc.project.value, pasted.kind, code);
+      apply(project, id);
+      return;
+    }
+    const result = splitProject(pasted.code);
+    if (!("project" in result)) return;
+    const { name } = doc.file.value;
+    const answer = await ask(
+      "プロジェクト全体を置き換えますか？",
+      `今の画面と共通部品はすべて消え、貼ったコードの内容になります。この操作は、Ctrl+Z では戻せません。${name === null ? "" : `保存するまで、「${name}」は変わりません。`}`,
+      [
+        { label: "キャンセル", value: "cancel" },
+        { label: "置き換える", value: "replace", primary: true },
+      ],
+    );
+    if (answer === "replace") doc.replaceProject(result.project);
   }
 
   async function insert(kind: EntryKind, readCode: () => Promise<string | null>) {
@@ -151,5 +184,5 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     apply(removed, doc.selected.value === item.id ? next : doc.selected.value);
   }
 
-  return { add, importScreen, rename, renameTitle, duplicate, move, remove };
+  return { add, importScreen, paste, rename, renameTitle, duplicate, move, remove };
 }

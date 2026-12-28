@@ -17,7 +17,7 @@ describe("コードの部分を取り出す", () => {
     ["囲みのない説明文", `\`<screen>\` を使ったコードです。\n\n${SCREEN}\n\n最後の \`</screen>\` まで貼ってください。`],
     ["同じ行の説明文", `コード：${SCREEN} 以上です。`],
   ])("%s", (_, source) => {
-    expect(readPasted(source)).toEqual({ kind: "screen", code: `${SCREEN}\n`, broken: false });
+    expect(readPasted(source)).toEqual({ kind: "screen", code: `${SCREEN}\n`, problem: null });
   });
 
   it("説明文に画面の要素名があっても、貼った部品の種類を見分ける", () => {
@@ -27,27 +27,27 @@ describe("コードの部分を取り出す", () => {
 
   it("XML 宣言と、前後のコメントを残す", () => {
     const code = `<?xml version="1.0"?>\n<!-- 前 -->\n${SCREEN}\n<!-- 後 -->`;
-    expect(readPasted(code)).toMatchObject({ kind: "screen", code: `${code}\n`, broken: false });
+    expect(readPasted(code)).toMatchObject({ kind: "screen", code: `${code}\n`, problem: null });
   });
 
   it("書きかけのコードは、途中で切らない", () => {
     const code = '<screen name="a">\n    <text>1</text>\n    <but';
-    expect(readPasted(`説明\n${code}`)).toEqual({ kind: "screen", code: `${code}\n`, broken: true });
+    expect(readPasted(`説明\n${code}`)).toMatchObject({ kind: "screen", code: `${code}\n`, problem: { line: 1 } });
   });
 
   it("複数並んだ画面は、1つにせず XML の誤りとして残す", () => {
     const code = `${SCREEN}\n${SCREEN}`;
-    expect(readPasted(code)).toEqual({ kind: "screen", code: `${code}\n`, broken: true });
-    expect(readPasted(`${SCREEN}\n<component name="c"/>`)).toMatchObject({ kind: "screen", broken: true });
+    expect(readPasted(code)).toMatchObject({ kind: "screen", code: `${code}\n`, problem: { message: expect.any(String) } });
+    expect(readPasted(`${SCREEN}\n<component name="c"/>`)).toMatchObject({ kind: "screen", problem: { message: expect.any(String) } });
   });
 });
 
 describe("種類", () => {
   it("プロジェクトでは、画面と共通部品を数える", () => {
-    expect(readPasted(PROJECT)).toMatchObject({ kind: "project", counts: { screens: 2, components: 1 } });
-    expect(readPasted("<project/>")).toMatchObject({ counts: { screens: 0, components: 0 } });
-    expect(readPasted("<project><screen></project>")).toMatchObject({ kind: "project", counts: null });
-    expect(readPasted("<project><text/></project>")).toMatchObject({ kind: "project", counts: null });
+    expect(readPasted(PROJECT)).toMatchObject({ kind: "project", problem: null, screens: 2, components: 1 });
+    expect(readPasted("<project/>")).toMatchObject({ problem: null, screens: 0, components: 0 });
+    expect(readPasted("<project><screen></project>")).toMatchObject({ kind: "project", problem: { line: 1 } });
+    expect(readPasted("<project><text/></project>")).toMatchObject({ kind: "project", problem: { line: 1 } });
   });
 
   it.each([
@@ -56,7 +56,7 @@ describe("種類", () => {
     ["こんにちは", { kind: "none" }],
     [`${F}\n${F}`, { kind: "none" }],
     [`${F}xml\n${SCREEN}\n${F}\n${F}xml\n${SCREEN}\n${F}`, { kind: "blocks" }],
-    ['<component name="a"/>', { kind: "component", broken: false }],
+    ['<component name="a"/>', { kind: "component", problem: null }],
     ["<main><text>a</text></main>", { kind: "other", name: "main", known: true }],
     ["<!DOCTYPE html>\n<html></html>", { kind: "other", name: "html", known: false }],
   ])("%j", (source, expected) => {

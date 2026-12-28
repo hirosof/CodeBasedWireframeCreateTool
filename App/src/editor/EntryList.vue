@@ -21,6 +21,7 @@ const emit = defineEmits<{
   rename: [item: EntryView];
   renameTitle: [];
   showCode: [];
+  paste: [];
   duplicate: [item: EntryView];
   move: [item: EntryView, direction: -1 | 1];
   remove: [item: EntryView];
@@ -37,6 +38,7 @@ const groups = computed(() =>
 const TITLE_ITEMS = [
   { label: "名前の変更", onSelect: () => emit("renameTitle") },
   { label: "全体のコードを表示", onSelect: () => emit("showCode") },
+  { label: "コードを貼り付け", onSelect: () => emit("paste") },
 ];
 const ADD_SCREEN_ITEMS = [
   { label: "新しい画面", onSelect: () => emit("add", "screen") },

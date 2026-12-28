@@ -3,6 +3,7 @@ import { toBytes } from "../platform/types";
 import type { FilePlatform } from "../platform/types";
 import { NEW_SCREEN, createState, useDocument } from "./useDocument";
 import type { DocumentDialogs } from "./useDocument";
+import { splitProject } from "../core/project";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -344,6 +345,18 @@ describe("未保存の変更", () => {
 
     doc.revert();
     expect([doc.code.value, doc.dirty.value]).toEqual([NEW_SCREEN, false]);
+  });
+
+  it("プロジェクト全体を置き換えても、保存先は変えず、未保存にする", async () => {
+    files.set("p.wfproj", '<project><screen name="a"/></project>');
+    opened = "p.wfproj";
+    const doc = setup();
+    await doc.open();
+    const result = splitProject('<project><component name="c"/><screen name="b"/></project>');
+    if ("errors" in result) throw new Error("分けられない");
+    doc.replaceProject(result.project);
+    expect([doc.code.value, doc.dirty.value, doc.displayName.value]).toEqual(['<screen name="b"/>', true, "p.wfproj"]);
+    expect(files.get("p.wfproj")).toContain('name="a"');
   });
 
   it("誤りのあるプロジェクトを貼ると、全体を1つのコードとして開き、.wfproj で保存する", async () => {
