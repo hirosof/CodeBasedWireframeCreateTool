@@ -81,6 +81,7 @@ it("貼り付けたコードは、全体の字下げと、画面の version を�
     '  <screen name="3">\n      <text>a</text>\n\n  </screen>\n</project>',
   );
   expect(takePasted('<component name="a">\n</component>\n')).toBe('<component name="a">\n</component>');
+  expect(takePasted('<!-- 前 -->\n<screen version="1">\n  <!-- 中 -->\n</screen> <!-- 後 -->\n')).toBe('<screen>\n  <!-- 中 -->\n</screen>');
 });
 
 describe("名前の変更", () => {

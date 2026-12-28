@@ -168,15 +168,9 @@ export function importEntries(
   const added: { kind: EntryKind; id: number }[] = [];
   items.forEach(({ kind, included, existing, newName }, i) => {
     if (!included || existing !== null) return;
-    const { code, indent, before, after } = entries[i];
-    const uses = renameUses(code, renamed);
-    const comments = (before.match(/<!--[^]*?-->/g) ?? []).map((comment) =>
-      comment
-        .split("\n")
-        .map((line, n) => (n > 0 && line.startsWith(indent) ? line.slice(indent.length) : line))
-        .join("\n"),
-    );
-    const next = addEntry(result, kind, newName === null ? uses : setName(uses, newName), { comments, after });
+    // 前後のコメントは、コード欄に出ず気づけないため、入れない
+    const code = renameUses(entries[i].code, renamed);
+    const next = addEntry(result, kind, newName === null ? code : setName(code, newName));
     result = next.project;
     added.push({ kind, id: next.id });
   });

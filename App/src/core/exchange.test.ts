@@ -18,9 +18,9 @@ const shapeOf = (value: unknown) =>
   JSON.parse(JSON.stringify(value, (key, item) => (key === "span" ? undefined : item)));
 
 describe("取り込み", () => {
-  it("version を除き、前後のコメントを残す", () => {
+  it("version と、前後のコメントを除く", () => {
     expect(readImportFile('<?xml version="1.0"?>\n<!-- 注 -->\n<screen version="1" name=" ログ  イン ">\n</screen>\n', "screen")).toEqual({
-      code: '<!-- 注 -->\n<screen name=" ログ  イン ">\n</screen>',
+      code: '<screen name=" ログ  イン ">\n</screen>',
     });
   });
 

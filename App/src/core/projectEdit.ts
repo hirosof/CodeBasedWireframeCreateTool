@@ -113,25 +113,16 @@ function open(project: Project): Project {
   };
 }
 
-/** 項目に付けるコメント */
-interface Notes {
-  /** 直前に、1つずつ行を分けて書く */
-  comments: readonly string[];
-  /** 同じ行の後ろに書く */
-  after: string;
-}
-
-function insert(project: Project, index: number, kind: EntryKind, code: string, notes?: Notes) {
+function insert(project: Project, index: number, kind: EntryKind, code: string) {
   const { head, entries, tail, nextId } = open(project);
   const indent = entries.find((entry) => entry.indent !== "")?.indent ?? DEFAULT_INDENT;
-  const comments = (notes?.comments ?? []).map((comment) => `${comment.replace(/\n(?=[^\n])/g, `\n${indent}`)}\n${indent}`);
   const entry: ProjectEntry = {
     id: nextId,
     kind,
     code,
     indent,
-    before: `${index === 0 ? "\n" : "\n\n"}${indent}${comments.join("")}`,
-    after: notes?.after ?? "",
+    before: `${index === 0 ? "\n" : "\n\n"}${indent}`,
+    after: "",
     original: null,
   };
   const following = entries.slice(index);
@@ -151,10 +142,10 @@ function insert(project: Project, index: number, kind: EntryKind, code: string, 
 }
 
 /** 同じ種類の最後に加える。最初の共通部品は、画面より前に置く */
-export function addEntry(project: Project, kind: EntryKind, code: string, notes?: Notes) {
+export function addEntry(project: Project, kind: EntryKind, code: string) {
   const last = project.entries.map((entry) => entry.kind).lastIndexOf(kind);
   const index = last >= 0 ? last + 1 : kind === "component" ? 0 : project.entries.length;
-  return insert(project, index, kind, code, notes);
+  return insert(project, index, kind, code);
 }
 
 /** すぐ下に、別の名前で加える */
@@ -240,10 +231,19 @@ export function takeScreen(source: string): string {
   return code;
 }
 
+/**
+ * ほかから取り込む画面を、プロジェクトの中に置く形にする。
+ * 画面の外のコメントは、コード欄に出ず気づけないため、入れない。
+ */
+export function takeImported(source: string): string {
+  const element = parser.parse(source).topNode.getChild("Element");
+  return takeScreen(element ? source.slice(element.from, element.to) : source);
+}
+
 /** 貼り付けた画面を、プロジェクトの中に置く形にする。全体が字下げされていれば除く */
 export function takePasted(source: string): string {
   const indent = /^[ \t]*/.exec(source)![0];
-  return takeScreen(source.split("\n").map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line)).join("\n"));
+  return takeImported(source.split("\n").map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line)).join("\n"));
 }
 
 /** .wfdata の内容を入れたプロジェクトを作る */

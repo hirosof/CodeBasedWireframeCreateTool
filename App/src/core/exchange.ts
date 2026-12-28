@@ -2,7 +2,7 @@ import type { ComponentContent, Span } from "./model";
 import { COMPONENT_PROBLEMS, parseComponent, parseScreen } from "./parse";
 import type { EntryKind, EntrySource, ProjectEntry } from "./project";
 import { nameOf, normalize, splitProject } from "./project";
-import { takeScreen } from "./projectEdit";
+import { takeImported } from "./projectEdit";
 import { findItems } from "./selectItem";
 import type { ItemPlace } from "./selectItem";
 import { LAYOUT, PROJECT_SPECS } from "./spec";
@@ -39,7 +39,7 @@ export function readImportFile(
   }
   if (root.name !== "screen") return { error: "最上位の要素が <screen> でも <project> でもありません" };
   if (kind === "component") return { error: "1画面のファイル（.wfdata）に、共通部品はありません" };
-  return { code: takeScreen(source) };
+  return { code: takeImported(source) };
 }
 
 class ExpandError extends Error {}

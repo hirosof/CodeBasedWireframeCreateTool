@@ -131,12 +131,12 @@ describe("名前の重なり", () => {
   });
 });
 
-it("コメントを一緒に加え、字下げを合わせる", () => {
+it("前後のコメントは入れず、中のコメントは残す。字下げは合わせる", () => {
   const project = split('<project>\n    <component name="a"/>\n</project>\n');
-  const { entries } = split('<project>\n  <!-- 一\n    二 -->\n  <component name="b">\n    <text/>\n  </component> <!-- 行末 -->\n</project>');
+  const { entries } = split('<project>\n  <!-- 見出し -->\n\n  <!-- 説明 -->\n  <component name="b">\n    <!-- 中 -->\n    <text/>\n  </component> <!-- 行末 -->\n</project>');
   const { project: next } = importEntries(project, entries, new Set([0]));
   expect(joinProject(next)).toBe(
-    '<project>\n    <component name="a"/>\n\n    <!-- 一\n      二 -->\n    <component name="b">\n      <text/>\n    </component> <!-- 行末 -->\n</project>\n',
+    '<project>\n    <component name="a"/>\n\n    <component name="b">\n      <!-- 中 -->\n      <text/>\n    </component>\n</project>\n',
   );
 });
 
