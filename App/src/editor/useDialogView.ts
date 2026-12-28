@@ -1,15 +1,20 @@
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
-import { followSelection, listDialogs } from "../core/dialogs";
+import { findAdded, followSelection, listDialogs } from "../core/dialogs";
 import type { DialogView } from "../core/dialogs";
 import type { Screen } from "../core/model";
 
 /** dialog を表示しない */
 export const NO_DIALOG = -1;
 
+/** 最初の表示。背景を見せる。背景に部品がなければ、1つ目の dialog を見せる */
+const firstView = (screen: Screen | null, views: DialogView[]) =>
+  screen?.children.length === 0 && views.length > 0 ? 0 : NO_DIALOG;
+
 /**
  * プレビューに表示する dialog の選択。画面（entry）ごとに覚え、
  * ファイル（file）が変わると、すべて最初の表示に戻す。
+ * 表示中の画面に dialog を書き足すと、それを選ぶ。
  */
 export function useDialogView(
   screen: Readonly<Ref<Screen | null>>,
@@ -17,24 +22,36 @@ export function useDialogView(
   entry: Readonly<Ref<unknown>>,
 ) {
   const views = computed(() => (screen.value ? listDialogs(screen.value) : []));
-  const selected = ref(0);
+  const selected = ref(firstView(screen.value, views.value));
 
-  const others = new Map<unknown, { views: DialogView[]; selected: number }>();
+  /** 最後に描けたときの dialog。まだ描けていなければ null */
+  let known = screen.value && views.value;
+  const others = new Map<unknown, { known: DialogView[] | null; selected: number }>();
 
-  watch([views, file, entry], ([after, newFile, newEntry], [before, oldFile, oldEntry]) => {
+  watch([screen, views, file, entry], ([newScreen, after, newFile, newEntry], [, , oldFile, oldEntry]) => {
+    const moved = newEntry !== oldEntry;
     if (newFile !== oldFile) {
       others.clear();
-      selected.value = 0;
+      known = null;
+    } else if (moved) {
+      others.set(oldEntry, { known, selected: selected.value });
+      const kept = others.get(newEntry);
+      known = kept?.known ?? null;
+      if (kept) selected.value = kept.selected;
+    }
+
+    const before = known;
+    if (newScreen) known = after;
+    if (!before) {
+      selected.value = firstView(newScreen, after);
       return;
     }
-    let previous = { views: before, selected: selected.value };
-    if (newEntry !== oldEntry) {
-      others.set(oldEntry, previous);
-      previous = others.get(newEntry) ?? { views: [], selected: 0 };
+    if (!newScreen) return;
+    const added = moved ? null : findAdded(before, after);
+    if (added !== null) selected.value = added;
+    else if (selected.value !== NO_DIALOG) {
+      selected.value = followSelection(before, selected.value, after) ?? firstView(newScreen, after);
     }
-    if (previous.views.length === 0) selected.value = 0;
-    else if (after.length === 0 || previous.selected === NO_DIALOG) selected.value = previous.selected;
-    else selected.value = followSelection(previous.views, previous.selected, after);
   });
 
   /** 選んでいる表示。dialog を表示しないときは undefined */

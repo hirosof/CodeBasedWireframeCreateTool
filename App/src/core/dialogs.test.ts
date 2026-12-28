@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followSelection, imageTitle, listDialogs } from "./dialogs";
+import { findAdded, followSelection, imageTitle, listDialogs } from "./dialogs";
 import { parseScreen } from "./parse";
 
 const views = (xml: string) => listDialogs(parseScreen(`<screen>${xml}</screen>`).screen!);
@@ -36,9 +36,28 @@ describe("followSelection", () => {
     ["前に追加した", named("a", "b"), 1, named("x", "a", "b"), 2],
     ["名前を変えた", named("a", "b"), 1, named("a", "c"), 1],
     ["前のものを消した", named("a", "b"), 1, named("b"), 0],
-    ["選んでいたものを消した", named("a", "b", "c"), 1, named("a", "c"), 0],
+    ["選んでいたものを消した", named("a", "b", "c"), 1, named("a", "c"), null],
     ["同じ名前がある", named("a", "a"), 1, named("a", "a"), 1],
   ])("%s", (_, before, selected, after, expected) => {
     expect(followSelection(before, selected, after)).toBe(expected);
+  });
+});
+
+describe("findAdded", () => {
+  const nested = views('<dialog name="a"><dialog name="b"/></dialog>');
+  it.each([
+    ["初めて書いた", [], named("a"), 0],
+    ["前に書いた", named("a", "b"), named("x", "a", "b"), 0],
+    ["間に書いた", named("a", "b"), named("a", "x", "b"), 1],
+    ["一度に複数書いた", named("a"), named("a", "x", "y"), 1],
+    ["入れ子ごと書いた", [], nested, 0],
+    ["中に書いた", named("a"), nested, 1],
+    ["複製した", named("a", "b"), named("a", "a", "b"), 1],
+    ["入れ子ごと複製した", nested, [...nested, ...nested], 2],
+    ["名前を変えた", named("a"), named("b"), null],
+    ["消した", named("a", "b"), named("b"), null],
+    ["変化がない", named("a"), named("a"), null],
+  ])("%s", (_, before, after, expected) => {
+    expect(findAdded(before, after)).toBe(expected);
   });
 });

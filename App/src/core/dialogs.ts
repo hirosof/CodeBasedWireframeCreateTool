@@ -37,18 +37,29 @@ export const imageTitle = (screenTitle: string, view: DialogView | undefined): s
   [screenTitle || "無題", ...(view?.exportNames ?? [])].join("_");
 
 /**
- * 編集で dialog が変わった後に、選択していたものの番号を求める。
- * 見つからなければ最初のものにする。
+ * 編集で dialog が変わった後に、選択していたものの番号を求める。消えていれば null。
  */
 export function followSelection(
   before: readonly DialogView[],
   selected: number,
   after: readonly DialogView[],
-): number {
+): number | null {
   const { label } = before[selected];
   if (after[selected]?.label === label) return selected;
   const moved = after.findIndex((view) => view.label === label);
   if (moved >= 0) return moved;
   // 数が同じなら、名前を変えただけとみなす
-  return before.length === after.length ? selected : 0;
+  return before.length === after.length ? selected : null;
+}
+
+/** 編集で増えた dialog の番号を求める。複数なら最初のもの、増えていなければ null */
+export function findAdded(before: readonly DialogView[], after: readonly DialogView[]): number | null {
+  // 数が同じなら、名前を変えただけとみなす
+  if (after.length <= before.length) return null;
+  const labels = after.map((view) => view.label);
+  const count = (list: readonly string[], label: string) => list.filter((item) => item === label).length;
+  const old = before.map((view) => view.label);
+  const added = labels.find((label) => count(labels, label) > count(old, label))!;
+  // 複製して同じ名前になったときは、後ろを新しいものとみなす
+  return labels.lastIndexOf(added);
 }
