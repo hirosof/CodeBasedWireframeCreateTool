@@ -12,7 +12,7 @@ const saved = import.meta.glob(["../../../skills/**/*.md", "../../public/ai-guid
   eager: true,
 }) as Record<string, string>;
 const toLf = (text: string) => text.replace(/\r\n/g, "\n");
-const files = createAiGuide(guide);
+const files = createAiGuide(guide, __APP_VERSION__);
 
 describe("AI 用の説明ファイル", () => {
   it("作り直し忘れがない（違っていたら npm run ai-guide を実行する）", () => {

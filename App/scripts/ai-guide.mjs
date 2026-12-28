@@ -1,5 +1,5 @@
 // AI 用の説明ファイル（skills/ と public/ai-guide.md）を作る。
-// リファレンス、サンプル、scripts/ai-guide.md を変えたら作り直す。npm run build でも、最初に実行する。
+// リファレンス、サンプル、scripts/ai-guide.md、アプリのバージョンを変えたら作り直す。npm run build でも、最初に実行する。
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,7 +16,8 @@ const server = await createServer({
 });
 try {
   const { createAiGuide } = await server.ssrLoadModule("/src/core/aiGuide.ts");
-  const files = createAiGuide(readFileSync(join(app, "scripts/ai-guide.md"), "utf8"));
+  const { version } = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
+  const files = createAiGuide(readFileSync(join(app, "scripts/ai-guide.md"), "utf8"), version);
   // 分け方を変えたときに、古いファイルを残さない
   rmSync(join(app, "../skills/codebased-wireframe/reference"), { recursive: true, force: true });
   for (const [path, content] of Object.entries(files)) {

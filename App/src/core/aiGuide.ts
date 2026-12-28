@@ -112,9 +112,10 @@ const describeIndex = () => [
 
 const toFile = (blocks: readonly string[]) => `${blocks.join("\n\n")}\n`;
 
-/** 書き出すファイルの、リポジトリの中での場所と内容。guide は手で書いた部分 */
-export function createAiGuide(guide: string): Record<string, string> {
-  const intro = (place: string) => guide.replace(/\r\n/g, "\n").trim().replaceAll("{{一覧}}", place);
+/** 書き出すファイルの、リポジトリの中での場所と内容。guide は手で書いた部分、version はアプリのバージョン */
+export function createAiGuide(guide: string, version: string): Record<string, string> {
+  const intro = (place: string) =>
+    guide.replace(/\r\n/g, "\n").trim().replaceAll("{{一覧}}", place).replaceAll("{{バージョン}}", version);
   return {
     "skills/codebased-wireframe/SKILL.md": toFile([
       `---\nname: codebased-wireframe\ndescription: ${SKILL_DESCRIPTION}\n---`,
