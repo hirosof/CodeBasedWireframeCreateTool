@@ -95,3 +95,50 @@
 </row>
 <text>A &amp; B &lt; C</text>
 ```
+
+## 専用の部品がない画面
+
+グラフ、ガントチャート、カレンダーなどの書き方。
+
+| 描きたいもの | 書き方 |
+| --- | --- |
+| グラフ、地図 | `<image>` に説明の文字を入れる |
+| ガントチャート | 1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く |
+| カレンダー | `<table>` のセルの中身を、同じ `height` の `<column>` で囲む |
+
+- ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。
+
+```xml
+<column gap="8">
+    <row>
+        <text width="80">作業</text>
+        <text width="1fr">1週目</text>
+        <text width="1fr">2週目</text>
+        <text width="1fr">3週目</text>
+        <text width="1fr">4週目</text>
+    </row>
+    <divider />
+    <row align="center">
+        <text width="80">設計</text>
+        <badge variant="primary" width="2fr">完了</badge>
+        <spacer width="2fr" />
+    </row>
+    <row align="center">
+        <text width="80">実装</text>
+        <spacer width="1fr" />
+        <badge width="2fr">進行中</badge>
+        <spacer width="1fr" />
+    </row>
+</column>
+```
+
+```xml
+<table>
+    <tr><th width="80">月</th><th width="80">火</th><th width="80">水</th></tr>
+    <tr>
+        <td><column height="60"><text>1</text></column></td>
+        <td><column height="60" gap="4"><text>2</text><link>会議</link></column></td>
+        <td><column height="60"><text>3</text></column></td>
+    </tr>
+</table>
+```

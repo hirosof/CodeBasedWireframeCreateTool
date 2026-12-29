@@ -603,7 +603,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   table: {
     summary: "表",
     keywords: ["テーブル", "一覧", "グリッド"],
-    notes: ["行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。", "数値の列は、一番上の行の `<th>` に `textAlign=\"end\"` を書くと、列全体を右に寄せられます。"],
+    notes: ["行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。", "数値の列は、一番上の行の `<th>` に `textAlign=\"end\"` を書くと、列全体を右に寄せられます。", "セルの中身は、上下中央に揃います。上に揃えるには、その行のすべてのセルの中身を、同じ `height` の `<column>` で囲みます。`height` は、一番高い中身に合わせます。"],
     examples: [
       {
         xml: `<table>
@@ -1113,6 +1113,55 @@ export const TOPIC_DOCS = {
     <button text="保存" />
 </row>
 <text>A &amp; B &lt; C</text>`,
+      },
+    ],
+  },
+  noParts: {
+    title: "専用の部品がない画面",
+    summary: "グラフ、ガントチャート、カレンダーなどの書き方",
+    keywords: ["代わり", "代用", "グラフ", "地図", "ガントチャート", "工程表", "スケジュール", "カレンダー", "予定表"],
+    columns: ["描きたいもの", "書き方"],
+    rows: [
+      ["グラフ、地図", "`<image>` に説明の文字を入れる"],
+      ["ガントチャート", "1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く"],
+      ["カレンダー", "`<table>` のセルの中身を、同じ `height` の `<column>` で囲む"],
+    ],
+    notes: [
+      "ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。",
+    ],
+    examples: [
+      {
+        xml: `<column gap="8">
+    <row>
+        <text width="80">作業</text>
+        <text width="1fr">1週目</text>
+        <text width="1fr">2週目</text>
+        <text width="1fr">3週目</text>
+        <text width="1fr">4週目</text>
+    </row>
+    <divider />
+    <row align="center">
+        <text width="80">設計</text>
+        <badge variant="primary" width="2fr">完了</badge>
+        <spacer width="2fr" />
+    </row>
+    <row align="center">
+        <text width="80">実装</text>
+        <spacer width="1fr" />
+        <badge width="2fr">進行中</badge>
+        <spacer width="1fr" />
+    </row>
+</column>`,
+      },
+      {
+        xml: `<table>
+    <tr><th width="80">月</th><th width="80">火</th><th width="80">水</th></tr>
+    <tr>
+        <td><column height="60"><text>1</text></column></td>
+        <td><column height="60" gap="4"><text>2</text><link>会議</link></column></td>
+        <td><column height="60"><text>3</text></column></td>
+    </tr>
+</table>`,
       },
     ],
   },

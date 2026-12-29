@@ -30,6 +30,10 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 ブラウザを操作できるときは、ブラウザ版で開き、エラーと警告がないか、表示が崩れていないかを確かめて直します。操作できないときは、利用者にツールで開いてもらい、下部に出たエラーや警告の文を伝えてもらえば、それを手がかりに直します。
 
+- 開くときは、「新規」の「コードを貼り付け」に、コード全体を入れます。上部の「開く」は、ファイルの選択画面が出るため使いません
+- 保存していない内容があると確認が出ます。利用者の作業かもしれないので、消してよいかを先に確かめます
+- 直すときは、元のファイルを直してから、もう一度貼り付けます
+
 この説明にある書き方に警告が出たら、アプリのバージョンを確かめます。設定の一番下に表示されます。この説明より古ければ、書き方は変えずに、アプリの更新が必要なことを利用者に伝えます。
 
 ## 基本の形
@@ -241,6 +245,53 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
     <button text="保存" />
 </row>
 <text>A &amp; B &lt; C</text>
+```
+
+### 専用の部品がない画面
+
+グラフ、ガントチャート、カレンダーなどの書き方。
+
+| 描きたいもの | 書き方 |
+| --- | --- |
+| グラフ、地図 | `<image>` に説明の文字を入れる |
+| ガントチャート | 1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く |
+| カレンダー | `<table>` のセルの中身を、同じ `height` の `<column>` で囲む |
+
+- ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。
+
+```xml
+<column gap="8">
+    <row>
+        <text width="80">作業</text>
+        <text width="1fr">1週目</text>
+        <text width="1fr">2週目</text>
+        <text width="1fr">3週目</text>
+        <text width="1fr">4週目</text>
+    </row>
+    <divider />
+    <row align="center">
+        <text width="80">設計</text>
+        <badge variant="primary" width="2fr">完了</badge>
+        <spacer width="2fr" />
+    </row>
+    <row align="center">
+        <text width="80">実装</text>
+        <spacer width="1fr" />
+        <badge width="2fr">進行中</badge>
+        <spacer width="1fr" />
+    </row>
+</column>
+```
+
+```xml
+<table>
+    <tr><th width="80">月</th><th width="80">火</th><th width="80">水</th></tr>
+    <tr>
+        <td><column height="60"><text>1</text></column></td>
+        <td><column height="60" gap="4"><text>2</text><link>会議</link></column></td>
+        <td><column height="60"><text>3</text></column></td>
+    </tr>
+</table>
 ```
 
 ## 配置
@@ -964,6 +1015,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 中に書けるもの：`<tr>`
 - 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
 - 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
+- セルの中身は、上下中央に揃います。上に揃えるには、その行のすべてのセルの中身を、同じ `height` の `<column>` で囲みます。`height` は、一番高い中身に合わせます。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
