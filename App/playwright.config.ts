@@ -21,6 +21,8 @@ export default defineConfig({
     ...devices[ci ? "Desktop Chrome" : "Desktop Edge"],
     channel: ci ? "chrome" : "msedge",
     baseURL: url,
+    // 見つからないボタンなどを、30秒待たずに失敗にする
+    actionTimeout: 5000,
     viewport: { width: 1280, height: 800 },
     locale: "ja-JP",
     colorScheme: "light",

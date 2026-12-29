@@ -3,19 +3,14 @@ import type { Page } from "@playwright/test";
 import { Buffer } from "node:buffer";
 // @ts-expect-error type error without @types/node package
 import { readFile } from "node:fs/promises";
-import { expect, screenWith, test } from "./app";
+import { expect, screenWith, test, withoutPickers } from "./app";
 
 const NAME = "元のファイル.wfdata";
 
 test.describe("上書きできないブラウザ（Firefox・Safari の方式）", () => {
   test.use({
     prepare: async ({}, use) => {
-      await use((page: Page) =>
-        page.addInitScript(() => {
-          delete window.showOpenFilePicker;
-          delete window.showSaveFilePicker;
-        }),
-      );
+      await use(withoutPickers);
     },
   });
 

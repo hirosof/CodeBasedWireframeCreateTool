@@ -1,0 +1,144 @@
+import type { Page } from "@playwright/test";
+import type { App } from "./app";
+import { PROJECT, expect, screenWith, test } from "./app";
+
+const entries = (app: App) => app.list.locator("button[aria-current]");
+const current = (app: App) => app.list.locator("button[aria-current=true]");
+
+test.describe("プロジェクト", () => {
+  test.beforeEach(async ({ app }) => {
+    await app.paste(PROJECT);
+    await expect(entries(app)).toHaveText(["一覧", "詳細", "カード"]);
+    await expect(app.problems).toContainText("問題はありません");
+  });
+
+  test("一覧で選んだ画面と共通部品を表示する", async ({ app }) => {
+    await expect(app.preview.getByText("一覧の文字")).toBeVisible();
+    // 呼び出した共通部品も描く
+    await expect(app.preview.getByText("カードの文字")).toBeVisible();
+
+    await entries(app).filter({ hasText: "詳細" }).click();
+    await expect(current(app)).toHaveText("詳細");
+    await expect(app.preview.getByText("詳細の文字")).toBeVisible();
+    await expect(app.preview.getByText("一覧の文字")).toHaveCount(0);
+    await expect(app.code).toContainText("詳細の文字");
+
+    await entries(app).filter({ hasText: "カード" }).click();
+    await expect(app.preview.getByText("カードの見出し")).toBeVisible();
+    await expect(app.code).toContainText("カードの文字");
+  });
+
+  test("画面を追加し、重なる名前は断る", async ({ app }) => {
+    await app.choose("画面を追加", "新しい画面");
+    const dialog = app.dialog("画面の追加");
+    const name = dialog.getByRole("textbox", { name: "名前" });
+    const add = dialog.getByRole("button", { name: "追加", exact: true });
+    await name.fill("詳細");
+    await expect(dialog).toContainText("「詳細」という画面は、すでにあります");
+    await expect(add).toBeDisabled();
+    await name.fill("設定");
+    await add.click();
+    await expect(entries(app)).toHaveText(["一覧", "詳細", "設定", "カード"]);
+    await expect(current(app)).toHaveText("設定");
+    await expect(app.code).toContainText('name="設定"');
+  });
+
+  test("共通部品の名前を変えると、呼び出す側も変わる", async ({ app }) => {
+    await app.choose("カードの操作", "名前の変更");
+    const dialog = app.dialog("共通部品の名前の変更");
+    await dialog.getByRole("textbox", { name: "名前" }).fill("枠");
+    await dialog.getByRole("button", { name: "変更", exact: true }).click();
+    await expect(entries(app)).toHaveText(["一覧", "詳細", "枠"]);
+    await expect(app.code).toContainText('<use component="枠" />');
+    await expect(app.preview.getByText("カードの文字")).toBeVisible();
+    await expect(app.problems).toContainText("問題はありません");
+  });
+
+  test("並べ替えと削除ができる", async ({ app }) => {
+    await app.choose("詳細の操作", "上へ");
+    await expect(entries(app)).toHaveText(["詳細", "一覧", "カード"]);
+
+    await app.choose("一覧の操作", "削除");
+    await app.dialog("画面「一覧」を削除しますか？").getByRole("button", { name: "削除する" }).click();
+    await expect(entries(app)).toHaveText(["詳細", "カード"]);
+  });
+});
+
+test.describe("コードの貼り付け", () => {
+  test("前後に文章があっても、コードだけを新しいファイルとして開く", async ({ app, page }) => {
+    await app.paste(`次のコードです。\n\n\`\`\`xml\n${screenWith("貼った文字")}\`\`\`\n\n以上です。`);
+    await expect(app.preview.getByText("貼った文字")).toBeVisible();
+    await expect(app.code).not.toContainText("次のコードです");
+    await expect(app.unsaved).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("新規ファイル");
+  });
+
+  test("開けないものは、理由を出して断る", async ({ app }) => {
+    const dialog = await app.openPaste();
+    const open = dialog.getByRole("button", { name: "開く", exact: true });
+    await expect(open).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "コード" }).fill("コードではない文章");
+    await expect(dialog.getByRole("status")).toContainText("コードが見つかりません");
+    await expect(open).toBeDisabled();
+  });
+
+  test("未保存の内容があれば、先に確かめる", async ({ app }) => {
+    await app.write(screenWith("残したい文字"));
+    await expect(app.unsaved).toBeVisible();
+    await app.button("新規").click();
+    const confirm = app.dialog("未保存の変更があります");
+    await confirm.getByRole("button", { name: "キャンセル" }).click();
+    await expect(app.page.getByRole("dialog")).toHaveCount(0);
+    await expect(app.preview.getByText("残したい文字")).toBeVisible();
+
+    await app.button("新規").click();
+    await confirm.getByRole("button", { name: "保存しない" }).click();
+    await expect(app.dialog("新規作成")).toBeVisible();
+  });
+});
+
+/** 閉じる途中の表示を1コマずつ控える。閉じ終わったら、開いていたときの表示と一緒に返す */
+async function recordClosing(page: Page, close: () => Promise<void>) {
+  const opened = await page.evaluateHandle(() => {
+    const dialog = document.querySelector("[role=dialog][data-state=open]")!;
+    const record = { before: dialog.textContent, closing: [] as (string | null)[], done: false };
+    const watch = () => {
+      if (!dialog.isConnected) {
+        record.done = true;
+        return;
+      }
+      if (dialog.getAttribute("data-state") === "closed") record.closing.push(dialog.textContent);
+      requestAnimationFrame(watch);
+    };
+    watch();
+    return record;
+  });
+  await close();
+  await expect.poll(() => opened.evaluate(({ done }) => done)).toBe(true);
+  return opened.jsonValue();
+}
+
+test.describe("ダイアログは、閉じる途中で表示が変わらない", () => {
+  const cases: { title: string; open: (app: App) => Promise<unknown> }[] = [
+    { title: "新規作成", open: (app) => app.button("新規").click() },
+    { title: "画面の追加", open: (app) => app.choose("画面を追加", "新しい画面") },
+    { title: "画面の名前の変更", open: (app) => app.choose("詳細の操作", "名前の変更") },
+    { title: "画面「詳細」を削除しますか？", open: (app) => app.choose("詳細の操作", "削除") },
+    { title: "コードを貼り付け", open: (app) => app.choose("プロジェクトの操作", "コードを貼り付け") },
+  ];
+  for (const { title, open } of cases) {
+    test(title, async ({ app, page }) => {
+      // 「新規作成」は、未保存の確認が先に出ないよう、開いた直後の状態で確かめる
+      if (title !== "新規作成") await app.paste(PROJECT);
+      await open(app);
+      const dialog = app.dialog(title);
+      await expect(dialog).toBeVisible();
+      const { before, closing } = await recordClosing(page, () =>
+        dialog.getByRole("button", { name: "キャンセル" }).click(),
+      );
+      expect(before).toContain(title);
+      expect(closing.length, "閉じる途中のコマ数").toBeGreaterThan(0);
+      expect([...new Set(closing)]).toEqual([before]);
+    });
+  }
+});
