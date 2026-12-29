@@ -58,12 +58,14 @@ ChatGPT や Claude などの AI に、このツールで開けるコードを書
 
 | AI | 渡すもの | 渡し方 |
 |---|---|---|
-| Claude Code など、スキルを読む AI | [Releases](https://github.com/hirosof/CodeBasedWireframeCreateTool/releases) の `ai-skill.zip` | 展開してできる `codebased-wireframe` フォルダーを、使うプロジェクトの `.claude/skills/` に置く |
+| Claude のアプリ | [Releases](https://github.com/hirosof/CodeBasedWireframeCreateTool/releases) の `ai-skill.zip` | 展開せずに、プラグインとしてアップロードする。一度入れれば、プロジェクトごとに置かなくてよい |
+| Claude Code など、スキルを読む AI | Releases の `ai-skill.zip` | 展開してできる `codebased-wireframe` フォルダーを、使うプロジェクトの `.claude/skills/` に置く |
 | そのほかの AI | Releases の `ai-guide.md` | ファイルを添付する。URL を読める AI には、[公開ページの説明](https://hirosof.github.io/CodeBasedWireframeCreateTool/ai-guide.md)の URL を渡してもよい |
 
 あとは「ログイン画面のワイヤーフレームを作って」のように頼みます。AI がファイルを作った場合は「開く」で、コードを返した場合は「新規」の「コードを貼り付け」で開きます。ファイルを作れる AI でも、「ファイルを作らず、コードブロックで返して」と頼めば、貼り付けて開けます。
 
 - 使っているアプリと同じバージョンの説明を渡してください。公開ページの説明は、常に最新のブラウザ版に合わせています。
+- アップロードしたものは、自動では更新されません。アプリを更新したら、新しい `ai-skill.zip` を入れ直してください。
 - 誤りがあると、アプリに行番号と理由が表示されます。その文を AI に伝えて、直してもらってください。
 
 書いたワイヤーフレームを元に、HTML を作らせることもできます。同じ説明と一緒に `.wfdata` か `.wfproj` を渡して、「HTML 化をお願いします」のように頼みます。
