@@ -8,7 +8,11 @@ XML を書くとワイヤーフレームを描画するツール。ブラウザ�
 
 1. 本書
 2. `docs/status.md`（現在地、次の作業、中断時点の状態。ここにだけ書く）
-3. `docs/requirements.md`（仕様と決定の記録）の、作業に関係する章
+3. 要件定義書（仕様と決定の記録）の、作業に関係する章。目次は `docs/requirements.md` にある
+   - `docs/requirements.md`: 1〜3章（目的、範囲、動作環境）
+   - `docs/requirements/format.md`: 4〜6章（ファイル形式、部品、配置とサイズ）
+   - `docs/requirements/editor.md`: 7〜9章（画面構成、エラーと警告、保存と出力）
+   - `docs/requirements/development.md`: 10〜12章（技術構成、開発段階、補完・仮定一覧）
 
 必要になるまで読まないもの: `docs/ideas.md`（検討中の案。決定した仕様ではない）、`docs/recovery/drills/`、`temp/`
 
@@ -19,7 +23,7 @@ XML を書くとワイヤーフレームを描画するツール。ブラウザ�
 
 ## 仕様
 
-- 仕様と決定事項の正は `docs/requirements.md`。作業の前に関係する章を読み、仕様を変えたら同じ変更の中で直す。
+- 仕様と決定事項の正は、要件定義書（`docs/requirements.md` と `docs/requirements/`）。章や節を足したら、目次も直す。作業の前に関係する章を読み、仕様を変えたら同じ変更の中で直す。
 - 書かれていない仕様を補ったら、報告して12章「補完・仮定一覧」に載せる。
 
 ## 公開と配布（10.6）

@@ -1,9 +1,17 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
-import requirements from "../../../docs/requirements.md?raw";
 import { formatXml } from "./format";
 import { parseScreen } from "./parse";
 import { ELEMENT_DOCS, TOPIC_DOCS, toScreenSource } from "./reference";
+
+/** 要件定義書のすべてのファイル */
+const requirements = Object.values(
+  import.meta.glob<string>(["../../../docs/requirements.md", "../../../docs/requirements/*.md"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+).join("\n");
 
 function format(source: string): string {
   const result = formatXml(source);
