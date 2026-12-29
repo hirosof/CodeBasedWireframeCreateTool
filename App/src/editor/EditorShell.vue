@@ -645,7 +645,7 @@ watch(
             <div v-if="!referenceVisible" class="pane-tools">
               <span
                 v-if="screenSize"
-                :class="['screen-size', { extended: screenSize.extended }]"
+                :class="['screen-size', { extended: screenSize.exceeded, 'over-limit': screenSize.exceeded?.isLimit }]"
                 :title="screenSize.text + screenSize.detail"
                 >{{ screenSize.text }}<span class="pane-detail">{{ screenSize.detail }}</span></span
               >
@@ -692,12 +692,12 @@ watch(
                   guides
                 />
                 <div
-                  v-if="screenSize?.extended"
-                  class="fold"
-                  :style="{ top: `${screen.height! + insets.top}px` }"
+                  v-if="screenSize?.exceeded"
+                  :class="['fold', { 'over-limit': screenSize.exceeded.isLimit }]"
+                  :style="{ top: `${screenSize.exceeded.height + insets.top}px` }"
                   aria-hidden="true"
                 >
-                  <span class="fold-label">{{ screen.height }}</span>
+                  <span class="fold-label">{{ screenSize.exceeded.height }}</span>
                 </div>
               </div>
             </div>
@@ -997,5 +997,15 @@ watch(
 
 .dark .fold-label {
   color: var(--ui-warning);
+}
+
+/* maxHeight で決めた上限を超えたとき。基準の高さより長いだけの場合と見分ける */
+.fold.over-limit {
+  border-top-color: #dc2626;
+}
+
+.screen-size.over-limit,
+.over-limit .fold-label {
+  color: var(--ui-error);
 }
 </style>

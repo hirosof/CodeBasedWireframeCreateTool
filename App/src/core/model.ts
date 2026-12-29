@@ -244,6 +244,10 @@ export interface Screen extends Layout {
   width: number;
   /** null は `auto`（中身に合わせる） */
   height: number | null;
+  /** 高さを中身に合わせるときの下限。なければ null */
+  minHeight: number | null;
+  /** 高さを中身に合わせるときの上限。超えても切らず、プレビューで示す。なければ null */
+  maxHeight: number | null;
   children: WfNode[];
   dialogs: Dialog[];
 }

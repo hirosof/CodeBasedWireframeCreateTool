@@ -101,17 +101,43 @@ export function parseScreen(source: string, find: FindComponent = () => "unknown
   const { root, attrs, content, diagnostics } = parseRoot(source, "screen", find);
   if (!root) return { screen: null, diagnostics };
   const device = DEVICES[(attrs.get("device") ?? "desktop") as keyof typeof DEVICES];
-  const height = attrs.get("height") ?? device.height;
   const name = attrs.get("name") ?? "";
   const screen: Screen = {
     span: root.span,
     name,
     frame: readFrame(root, attrs, name, diagnostics),
     width: Number(attrs.get("width") ?? device.width),
-    height: height === "auto" ? null : Number(height),
+    ...readHeights(root, attrs, device.height, diagnostics),
     ...content,
   };
   return { screen, diagnostics };
+}
+
+/** 画面の高さを読む。minHeight と maxHeight は、高さを中身に合わせるときだけ使う */
+function readHeights(
+  root: XmlElement,
+  attrs: Attrs,
+  deviceHeight: number,
+  diagnostics: Diagnostic[],
+): Pick<Screen, "height" | "minHeight" | "maxHeight"> {
+  const warn = (attr: string, message: string) => {
+    const span = root.attrs.find((item) => item.name === attr)!.span;
+    diagnostics.push({ from: span.from, to: span.to, severity: "warning", message });
+  };
+  const limits = ["minHeight", "maxHeight"].filter((name) => attrs.has(name));
+  const height = attrs.get("height") ?? (limits.length > 0 ? "auto" : String(deviceHeight));
+  if (height !== "auto") {
+    for (const name of limits) warn(name, `「${name}」は、数値の「height」と一緒には使えません。「height」だけを使います`);
+    return { height: Number(height), minHeight: null, maxHeight: null };
+  }
+  const read = (name: string) => (attrs.has(name) ? Number(attrs.get(name)) : null);
+  const minHeight = read("minHeight");
+  const maxHeight = read("maxHeight");
+  if (minHeight !== null && maxHeight !== null && minHeight > maxHeight) {
+    warn("maxHeight", "「maxHeight」が「minHeight」より小さいため、「minHeight」だけを使います");
+    return { height: null, minHeight, maxHeight: null };
+  }
+  return { height: null, minHeight, maxHeight };
 }
 
 /** 画面の枠を読む。効果のない title と url は警告する */

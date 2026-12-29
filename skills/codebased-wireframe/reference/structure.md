@@ -10,7 +10,8 @@
 - 中身が高さを超えると、画面を下に伸ばして全体を表示します。プレビューには、本来の高さに破線を出します。
 - 大きさは、枠の内側（クライアント領域）のものです。`frame` の枠はその外側に付くため、付け外ししても中の配置は変わりません。画像には枠も含まれ、その分だけ大きくなります。
 - `exportName` を書くと、書き出すファイル名だけを変えられます。例えば `exportName="user-list"` なら `user-list.png` になり、`<dialog>` を重ねた画像は `user-list_edit.png` のように、それぞれの名前をつなぎます。
-- `height="auto"` では余りの高さがないため、直下の `height="fill"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100pxです。
+- `height="auto"` では余りの高さがないため、直下の `height="fill"` や、大きさを書かない `<spacer>` は縦に広がりません。`minHeight` を書くと、その高さまで広がります。
+- `maxHeight` は、CSS の `max-height` と違い、超えた分を切りません。画面を伸ばして、全体を表示します。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
@@ -18,6 +19,8 @@
 | `name` | 画面の名前。ファイル名にも使う | 文字 | 名前なし |
 | `exportName` | ファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
 | `device` | 定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800 | `phone` / `tablet` / `desktop` | `desktop` |
+| `minHeight` | 高さの下限。画面の高さを中身に合わせ、少なくてもこの高さを確保する。数値の `height` とは一緒に使えない | 数値（px） | 100。`maxHeight` のほうが小さければ、その値 |
+| `maxHeight` | 高さの上限。画面の高さを中身に合わせ、超えたらプレビューに赤い破線を出す。数値の `height` とは一緒に使えない | 数値（px） | 上限なし |
 | `frame` | 画面の外側に付ける枠。`window` はウィンドウ、`browser` はブラウザ | `window` / `browser` | 枠なし |
 | `title` | 枠の題名か、タブに出す文字。`frame` があるときだけ使える | 文字 | `name` を使う |
 | `url` | アドレス欄に出す文字。`frame="browser"` でだけ使える | 文字 | 空 |
@@ -26,7 +29,7 @@
 | `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
 | `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
 | `width` | 画面の幅。`device` より優先。枠は含まない | 数値（px） | `device` の幅 |
-| `height` | 画面の高さ。`device` より優先。`auto` は中身に合わせる。枠は含まない | 数値（px） / `auto` | `device` の高さ |
+| `height` | 画面の高さ。`device` より優先。`auto` は中身に合わせる。枠は含まない | 数値（px） / `auto` | `device` の高さ。`minHeight` か `maxHeight` があれば `auto` |
 
 ```xml
 <screen version="1" name="ログイン" width="320" height="200" padding="16" gap="16">
@@ -39,6 +42,14 @@
 ```xml
 <screen version="1" name="お知らせ" width="320" height="auto" padding="16">
     <text>高さは中身に合わせる</text>
+</screen>
+```
+
+```xml
+<screen version="1" name="完了" width="320" minHeight="160" padding="16">
+    <text>中身が少なくても、160の高さを確保する</text>
+    <spacer />
+    <button variant="primary">閉じる</button>
 </screen>
 ```
 

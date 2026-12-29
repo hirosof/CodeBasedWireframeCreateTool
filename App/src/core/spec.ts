@@ -128,6 +128,8 @@ export const STRUCTURE_SPECS = {
       device: { kind: "enum", values: Object.keys(DEVICES) },
       width: NUMBER,
       height: { kind: "screenHeight" },
+      minHeight: NUMBER,
+      maxHeight: NUMBER,
       frame: { kind: "enum", values: ["window", "browser"] },
       title: STRING,
       url: STRING,

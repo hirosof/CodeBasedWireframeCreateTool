@@ -16,7 +16,12 @@ const props = defineProps<{
 
 /** 高さが auto のとき、中身が空でも見えるようにする */
 const MIN_AUTO_HEIGHT = 100;
-const minHeight = computed(() => props.screen.height ?? (props.fit ? 1 : MIN_AUTO_HEIGHT));
+const minHeight = computed(() => {
+  const { height, minHeight, maxHeight } = props.screen;
+  // 上限のほうが低いときに、中身が収まっているのに超えて見えるのを防ぐ
+  const omitted = Math.min(MIN_AUTO_HEIGHT, maxHeight ?? MIN_AUTO_HEIGHT);
+  return height ?? minHeight ?? (props.fit ? 1 : omitted);
+});
 
 const insets = computed(() => frameInsets(props.screen));
 </script>

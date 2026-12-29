@@ -169,26 +169,45 @@ export const SAMPLES: readonly Sample[] = [
   },
   {
     title: "中身が収まらない画面",
-    description: "画面や部品が下に伸びるときの表示",
-    code: `<screen version="1" name="お知らせ" width="480" height="280">
-    <!-- 中身が収まらないと、画面が下に伸びます。破線は本来の高さです -->
-    <!-- 破線をなくすには、height を大きくするか、height="auto" にします -->
-    <header padding="16">
-        <heading>お知らせ</heading>
-    </header>
-    <divider />
-    <main padding="16" gap="16">
-        <!-- 部品も下に伸び、続く部品はその分だけ下がります -->
-        <box title="メンテナンス" height="100" padding="16" gap="8">
-            <text>4月1日の午前2時から5時まで、サービスを停止します。</text>
-            <text>停止中は、保存していない内容が失われることがあります。</text>
-            <text>作業中の方は、早めに保存してください。</text>
-        </box>
-        <box title="新しい機能" padding="16">
-            <text>一覧を名前で検索できるようになりました。</text>
-        </box>
-    </main>
-</screen>
+    description: "高さの決め方による、伸びるときの表示の違い",
+    code: `<project version="1" name="中身が収まらない画面">
+    <screen name="高さを決める" width="480" height="280">
+        <!-- 一覧の3画面は、高さの決め方だけが違います -->
+        <!-- 収まらないと、画面が下に伸びます -->
+        <!-- 280の位置の破線は、本来の高さです -->
+        <!-- なくすには、height を大きくするか、auto にします -->
+        <use component="お知らせ" />
+    </screen>
+    <screen name="下限を決める" width="480" minHeight="280">
+        <!-- 高さは中身に合い、少なくても280を確保します -->
+        <!-- 伸びても、280の位置に破線は出ません -->
+        <use component="お知らせ" />
+    </screen>
+    <screen name="上限を決める" width="480" maxHeight="280">
+        <!-- 高さは中身に合い、280を超えると赤い破線が出ます -->
+        <!-- 超えた分も切れずに、最後まで表示します -->
+        <use component="お知らせ" />
+    </screen>
+
+    <component name="お知らせ">
+        <header padding="16">
+            <heading>お知らせ</heading>
+        </header>
+        <divider />
+        <main padding="16" gap="16">
+            <!-- 部品も下に伸び、続く部品はその分だけ下がります -->
+            <!-- 箱の中の破線は、この box の height の位置です -->
+            <box title="メンテナンス" height="100" padding="16" gap="8">
+                <text>4月1日の午前2時から5時まで、サービスを停止します。</text>
+                <text>停止中は、保存していない内容が失われることがあります。</text>
+                <text>作業中の方は、早めに保存してください。</text>
+            </box>
+            <box title="新しい機能" padding="16">
+                <text>一覧を名前で検索できるようになりました。</text>
+            </box>
+        </main>
+    </component>
+</project>
 `,
   },
   {

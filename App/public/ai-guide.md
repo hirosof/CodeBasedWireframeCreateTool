@@ -204,11 +204,13 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 | 場合 | 動作 |
 | --- | --- |
 | 画面の `height` を超えた | 画面が下に伸びる。プレビューには、本来の高さに破線と数値が出る。右上のサイズは「指定 300、+40」のように、本来の高さと超えた分を示す |
+| 画面の `maxHeight` を超えた | 切れずに下に伸びる。プレビューには、上限の高さに赤い破線と数値が出る。右上のサイズは「上限 300、+40」のように示す |
+| 画面の `minHeight` を超えた | 高さを中身に合わせているため、破線は出ない |
 | 部品の `height` を超えた | 部品が下に伸び、続く部品は下にずれる。プレビューには、指定した高さに破線が出る |
 | 幅を超えた | 伸びずに、はみ出したまま表示する。破線は出ない |
 
 - 間違いではないため、エラーや警告にはなりません。破線は、書き出した画像には入りません。
-- 破線をなくすには、`height` を大きくするか、`auto` にします。
+- 破線をなくすには、`height` を大きくするか、`auto` にします。`maxHeight` の赤い破線は、中身を減らすか、上限を上げるとなくなります。
 - 内側の部品が伸びて外側にも収まらなくなると、外側も伸びます。
 - 下の例では、`height="60"` の `<box>` が中身に合わせて伸びています。破線は、例には出ません。「サンプルを開く」の「中身が収まらない画面」で確かめられます。
 
@@ -1215,7 +1217,8 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 中身が高さを超えると、画面を下に伸ばして全体を表示します。プレビューには、本来の高さに破線を出します。
 - 大きさは、枠の内側（クライアント領域）のものです。`frame` の枠はその外側に付くため、付け外ししても中の配置は変わりません。画像には枠も含まれ、その分だけ大きくなります。
 - `exportName` を書くと、書き出すファイル名だけを変えられます。例えば `exportName="user-list"` なら `user-list.png` になり、`<dialog>` を重ねた画像は `user-list_edit.png` のように、それぞれの名前をつなぎます。
-- `height="auto"` では余りの高さがないため、直下の `height="fill"` や、大きさを書かない `<spacer>` は縦に広がりません。最低の高さは100pxです。
+- `height="auto"` では余りの高さがないため、直下の `height="fill"` や、大きさを書かない `<spacer>` は縦に広がりません。`minHeight` を書くと、その高さまで広がります。
+- `maxHeight` は、CSS の `max-height` と違い、超えた分を切りません。画面を伸ばして、全体を表示します。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
@@ -1223,6 +1226,8 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 | `name` | 画面の名前。ファイル名にも使う | 文字 | 名前なし |
 | `exportName` | ファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
 | `device` | 定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800 | `phone` / `tablet` / `desktop` | `desktop` |
+| `minHeight` | 高さの下限。画面の高さを中身に合わせ、少なくてもこの高さを確保する。数値の `height` とは一緒に使えない | 数値（px） | 100。`maxHeight` のほうが小さければ、その値 |
+| `maxHeight` | 高さの上限。画面の高さを中身に合わせ、超えたらプレビューに赤い破線を出す。数値の `height` とは一緒に使えない | 数値（px） | 上限なし |
 | `frame` | 画面の外側に付ける枠。`window` はウィンドウ、`browser` はブラウザ | `window` / `browser` | 枠なし |
 | `title` | 枠の題名か、タブに出す文字。`frame` があるときだけ使える | 文字 | `name` を使う |
 | `url` | アドレス欄に出す文字。`frame="browser"` でだけ使える | 文字 | 空 |
@@ -1231,7 +1236,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 | `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
 | `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
 | `width` | 画面の幅。`device` より優先。枠は含まない | 数値（px） | `device` の幅 |
-| `height` | 画面の高さ。`device` より優先。`auto` は中身に合わせる。枠は含まない | 数値（px） / `auto` | `device` の高さ |
+| `height` | 画面の高さ。`device` より優先。`auto` は中身に合わせる。枠は含まない | 数値（px） / `auto` | `device` の高さ。`minHeight` か `maxHeight` があれば `auto` |
 
 ```xml
 <screen version="1" name="ログイン" width="320" height="200" padding="16" gap="16">
@@ -1244,6 +1249,14 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 ```xml
 <screen version="1" name="お知らせ" width="320" height="auto" padding="16">
     <text>高さは中身に合わせる</text>
+</screen>
+```
+
+```xml
+<screen version="1" name="完了" width="320" minHeight="160" padding="16">
+    <text>中身が少なくても、160の高さを確保する</text>
+    <spacer />
+    <button variant="primary">閉じる</button>
 </screen>
 ```
 
@@ -1767,28 +1780,47 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 ### 中身が収まらない画面
 
-画面や部品が下に伸びるときの表示。
+高さの決め方による、伸びるときの表示の違い。
 
 ```xml
-<screen version="1" name="お知らせ" width="480" height="280">
-    <!-- 中身が収まらないと、画面が下に伸びます。破線は本来の高さです -->
-    <!-- 破線をなくすには、height を大きくするか、height="auto" にします -->
-    <header padding="16">
-        <heading>お知らせ</heading>
-    </header>
-    <divider />
-    <main padding="16" gap="16">
-        <!-- 部品も下に伸び、続く部品はその分だけ下がります -->
-        <box title="メンテナンス" height="100" padding="16" gap="8">
-            <text>4月1日の午前2時から5時まで、サービスを停止します。</text>
-            <text>停止中は、保存していない内容が失われることがあります。</text>
-            <text>作業中の方は、早めに保存してください。</text>
-        </box>
-        <box title="新しい機能" padding="16">
-            <text>一覧を名前で検索できるようになりました。</text>
-        </box>
-    </main>
-</screen>
+<project version="1" name="中身が収まらない画面">
+    <screen name="高さを決める" width="480" height="280">
+        <!-- 一覧の3画面は、高さの決め方だけが違います -->
+        <!-- 収まらないと、画面が下に伸びます -->
+        <!-- 280の位置の破線は、本来の高さです -->
+        <!-- なくすには、height を大きくするか、auto にします -->
+        <use component="お知らせ" />
+    </screen>
+    <screen name="下限を決める" width="480" minHeight="280">
+        <!-- 高さは中身に合い、少なくても280を確保します -->
+        <!-- 伸びても、280の位置に破線は出ません -->
+        <use component="お知らせ" />
+    </screen>
+    <screen name="上限を決める" width="480" maxHeight="280">
+        <!-- 高さは中身に合い、280を超えると赤い破線が出ます -->
+        <!-- 超えた分も切れずに、最後まで表示します -->
+        <use component="お知らせ" />
+    </screen>
+
+    <component name="お知らせ">
+        <header padding="16">
+            <heading>お知らせ</heading>
+        </header>
+        <divider />
+        <main padding="16" gap="16">
+            <!-- 部品も下に伸び、続く部品はその分だけ下がります -->
+            <!-- 箱の中の破線は、この box の height の位置です -->
+            <box title="メンテナンス" height="100" padding="16" gap="8">
+                <text>4月1日の午前2時から5時まで、サービスを停止します。</text>
+                <text>停止中は、保存していない内容が失われることがあります。</text>
+                <text>作業中の方は、早めに保存してください。</text>
+            </box>
+            <box title="新しい機能" padding="16">
+                <text>一覧を名前で検索できるようになりました。</text>
+            </box>
+        </main>
+    </component>
+</project>
 ```
 
 ### 複数の画面と共通部品

@@ -290,6 +290,8 @@ export function createProjectParser() {
               span: root.span,
               name,
               frame: null,
+              minHeight: null,
+              maxHeight: null,
               width: preview.width ?? componentWidth(name),
               height: preview.height,
             };

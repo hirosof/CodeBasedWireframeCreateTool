@@ -139,6 +139,35 @@ test("書き足した dialog は、すぐに表示する", async ({ app }) => {
   await expect(app.preview.getByRole("combobox", { name: "表示するダイアログ" })).toHaveText("追加");
 });
 
+test("minHeight は高さを確保し、maxHeight を超えると赤い破線を出す", async ({ app, page }) => {
+  const screenOf = (attrs: string, height: number) =>
+    `<screen version="1" name="高さ" width="300" ${attrs}><image width="100" height="${height}">図</image><column height="fill"><text>残り</text></column></screen>`;
+  const line = page.locator(".fold");
+  const size = page.locator(".screen-size");
+  const bodyHeight = async () => (await boxOf(app.preview.locator(".wf-screen-body"))).height;
+
+  await app.write(screenOf('minHeight="240"', 100));
+  await expect(size).toHaveText("300 × 240（高さ自動）");
+  expect(await bodyHeight()).toBeCloseTo(240, 0);
+  // 直下の fill は、確保した高さまで広がる
+  expect((await boxOf(app.preview.locator(".wf-screen-body > .wf-cell").nth(1))).height).toBeCloseTo(140, 0);
+
+  await app.write(screenOf('maxHeight="240"', 200));
+  await expect(size).toHaveText(/（高さ自動）$/);
+  await expect(line).toHaveCount(0);
+
+  await app.write(screenOf('maxHeight="240"', 300));
+  await expect(size).toHaveText(/（上限 240、\+\d+）$/);
+  await expect(line).toHaveCSS("border-top-color", "rgb(220, 38, 38)");
+  expect(await bodyHeight()).toBeGreaterThan(300);
+  const [body, mark] = [await boxOf(app.preview.locator(".wf-screen-body")), await boxOf(line)];
+  expect(mark.y - body.y).toBeCloseTo(240, 0);
+
+  await app.write(screenOf('height="240"', 300));
+  await expect(size).toHaveText(/（指定 240、\+\d+）$/);
+  await expect(line).toHaveCSS("border-top-color", "rgb(217, 119, 6)");
+});
+
 test("for の格子は、文字の長さによらず列の幅をそろえ、最後の段の右側を空ける", async ({ app }) => {
   await app.write(
     `<screen version="1" name="格子" width="620" height="auto">

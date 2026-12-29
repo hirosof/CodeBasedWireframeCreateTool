@@ -35,6 +35,34 @@ describe("画面", () => {
     expect(parseScreen('<screen device="tablet" height="500"/>').screen).toMatchObject({ width: 820, height: 500 });
   });
 
+  it.each([
+    ['minHeight="300"', { height: null, minHeight: 300, maxHeight: null }, []],
+    ['maxHeight="800"', { height: null, minHeight: null, maxHeight: 800 }, []],
+    ['height="auto" minHeight="300" maxHeight="300"', { height: null, minHeight: 300, maxHeight: 300 }, []],
+    ['device="phone" minHeight="300"', { width: 390, height: null, minHeight: 300 }, []],
+    [
+      'height="600" minHeight="300" maxHeight="800"',
+      { height: 600, minHeight: null, maxHeight: null },
+      ["minHeight", "maxHeight"].map(
+        (name) => `「${name}」は、数値の「height」と一緒には使えません。「height」だけを使います`,
+      ),
+    ],
+    [
+      'minHeight="800" maxHeight="300"',
+      { height: null, minHeight: 800, maxHeight: null },
+      ["「maxHeight」が「minHeight」より小さいため、「minHeight」だけを使います"],
+    ],
+    [
+      'maxHeight="auto"',
+      { height: 800, maxHeight: null },
+      ["「maxHeight」に「auto」は指定できません。0以上の数値で指定してください"],
+    ],
+  ])("高さの下限と上限を読む: %s", (attrs, expected, messages) => {
+    const { screen, diagnostics } = parseScreen(`<screen version="1" name="a" ${attrs} />`);
+    expect(screen).toMatchObject(expected);
+    expect(diagnostics.map(({ message }) => message)).toEqual(messages);
+  });
+
   it("XML 宣言とコメントを受け付ける", () => {
     const source = '<?xml version="1.0"?>\n<!-- 説明 -->\n<screen version="1" name="A &amp; B"><!-- 中 --></screen>\n';
     expect(parseScreen(source)).toMatchObject({ screen: { name: "A & B" }, diagnostics: [] });
