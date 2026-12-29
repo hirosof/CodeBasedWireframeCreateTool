@@ -1,4 +1,6 @@
 import type { Locator } from "@playwright/test";
+// @ts-expect-error type error without @types/node package
+import { readFile } from "node:fs/promises";
 import type { WfNode } from "../src/core/model";
 import { expect, screenWith, test } from "./app";
 
@@ -65,6 +67,38 @@ test("すべての部品を、書いた順に大きさを持って描く", async
     ].filter((text) => !(name === "select" && text === "選択肢1"));
     for (const text of texts) await expect(cells.nth(i).getByText(text, { exact: true })).toBeVisible();
   }
+});
+
+test("AI 用の説明の「高さの目安」が、実際の高さに合う", async ({ app }) => {
+  const guide: string = await readFile(new URL("../scripts/ai-guide.md", import.meta.url), "utf8");
+  const section = guide.split("### 高さの目安")[1].split("\n## ")[0];
+  const rows = [...section.matchAll(/^\| `(<.+>)`.* \| (\d+) \|\r?$/gm)].map(([, xml, height]) => ({ xml, height: Number(height) }));
+  // 書き方を変えて読み取れなくなった行に気づけるよう、表の行数と比べる
+  expect(rows).toHaveLength(section.split("\n").filter((line) => line.startsWith("| ")).length - 1);
+
+  const parts = rows.map(({ xml }) => (xml.startsWith("<tr>") ? `<table>${xml}</table>` : xml));
+  await app.write(`<screen version="1" name="高さ" width="400" height="auto">\n${parts.join("\n")}\n</screen>`);
+  const cells = app.preview.locator(".wf-screen-body > .wf-cell");
+  await expect(cells).toHaveCount(rows.length);
+  await expect(app.problems).toContainText("問題はありません");
+  for (const [i, { xml, height }] of rows.entries()) {
+    const actual = (await boxOf(cells.nth(i))).height;
+    expect(Math.abs(actual - height), `${xml} の高さは ${actual}`).toBeLessThanOrEqual(1.5);
+  }
+});
+
+test("表の列の幅は余白を含み、セルの中の部品は8空けて並ぶ", async ({ app }) => {
+  await app.write(`<screen version="1" name="表" width="400" height="300">
+    <table>
+        <tr><th width="150">操作</th><th>名前</th></tr>
+        <tr><td><button>左</button><button>右</button></td><td>山田</td></tr>
+    </table>
+</screen>`);
+  const head = await boxOf(app.preview.getByRole("columnheader").first());
+  expect(Math.abs(head.width - 150)).toBeLessThanOrEqual(1);
+  const cells = app.preview.locator("td").first().locator(".wf-cell");
+  const [left, right] = [await boxOf(cells.nth(0)), await boxOf(cells.nth(1))];
+  expect(right.x - (left.x + left.width)).toBeCloseTo(8, 0);
 });
 
 test("並べ方、比率、余白、固定の大きさが、位置と大きさに合う", async ({ app }) => {

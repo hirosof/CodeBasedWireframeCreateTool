@@ -848,13 +848,13 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "表の見出しのセル",
     keywords: ["表", "テーブル", "セル", "列幅"],
     attrs: {
-      width: { summary: "列の幅", omitted: "内容から自動で決まる" },
+      width: { summary: "列の幅。セルの左右の余白も含む", omitted: "内容から自動で決まる" },
       textAlign: {
         summary: "中身を寄せる向き。一番上の行に書くと、その列の下のセルにも効く",
         omitted: "`start`（左）",
       },
     },
-    notes: ["文字も部品も置けます。複数あれば横に並びます。"],
+    notes: ["文字も部品も置けます。複数あれば、8px の間隔で横に並びます。"],
     examples: [
       {
         xml: `<table>
@@ -875,13 +875,13 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "表のセル",
     keywords: ["表", "テーブル", "セル", "列幅"],
     attrs: {
-      width: { summary: "列の幅", omitted: "内容から自動で決まる" },
+      width: { summary: "列の幅。セルの左右の余白も含む", omitted: "内容から自動で決まる" },
       textAlign: {
         summary: "中身を寄せる向き",
         omitted: "一番上の行の `<th>` と同じ。そこにもなければ `start`（左）",
       },
     },
-    notes: ["文字も部品も置けます。複数あれば横に並びます。"],
+    notes: ["文字も部品も置けます。複数あれば、8px の間隔で横に並びます。"],
     examples: [
       {
         xml: `<table>
@@ -1060,6 +1060,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "`count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。",
+      "格子の列は、どれも同じ幅です。中の部品は列の幅いっぱいに広がるため、`width` は要りません。",
       "格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>` の中では `count` を使います。",
       "番号は、文字と属性の値に使えます。計算はできません。",
       "入れ子にすると、外側の番号を内側でも使えます。共通部品には、`<set>` の `value` に書いて渡します。",
