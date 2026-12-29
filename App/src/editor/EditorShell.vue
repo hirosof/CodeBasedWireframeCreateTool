@@ -496,6 +496,9 @@ watch(
       @png="openPng"
       @settings="settingsOpen = true"
     />
+    <p v-if="narrow && !autosaves" class="autosave-notice text-warning">
+      別のタブで開いているため、自動保存していません
+    </p>
     <nav v-if="narrow" class="pane-header pane-tabs switcher" aria-label="表示の切り替え">
       <button
         v-for="{ value, label: text } in PANES"
@@ -743,6 +746,13 @@ watch(
 </template>
 
 <style scoped>
+.autosave-notice {
+  flex: none;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--ui-border);
+  font-size: var(--small-text);
+}
+
 .body {
   position: relative;
   /* 重ねて出す一覧の重なり順を、ダイアログなど外側の要素に影響させない */

@@ -61,9 +61,8 @@ const named = (label: string, title?: string) =>
       @click="emit('png')"
     />
     <div class="ml-auto flex min-w-0 items-center gap-3 px-2 text-sm">
-      <span v-if="!autosaves" class="text-warning" title="別のタブで開いているため、自動保存していません">{{
-        narrow ? "自動保存なし" : "別のタブで開いているため、自動保存していません"
-      }}</span>
+      <!-- 狭いときは入りきらないため、EditorShell がバーの下に出す -->
+      <span v-if="!autosaves && !narrow" class="text-warning">別のタブで開いているため、自動保存していません</span>
       <span class="truncate">
         <span v-if="dirty" role="img" aria-label="未保存の変更あり" title="未保存の変更あり">● </span>{{ fileName }}
       </span>
