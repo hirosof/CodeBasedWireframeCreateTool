@@ -528,6 +528,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       width: { summary: "幅", omitted: "文字の幅に合わせる" },
       height: { summary: "高さ", omitted: "文字の高さに合わせる" },
     },
+    notes: ["縦並びの中でも、横いっぱいには広がりません。`<row>` で囲む必要はありません。"],
     examples: [
       {
         xml: `<row gap="8" align="center">
