@@ -111,6 +111,53 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 </project>
 ```
 
+### 同じ形が続くとき
+
+同じ形を何度も書かず、次のように使い分けます。
+
+| 場合 | 書き方 |
+|---|---|
+| 形は同じで、名前や状態などの内容が違う | 共通部品にして、`<param>` で値を宣言し、`<use>` の中の `<set>` で渡す |
+| 形も内容もほぼ同じで、番号だけが違う | `<for>` でくり返す |
+| 1、2回しか出てこない | そのまま書く |
+
+見る人に伝えたい内容があるときは、`<for>` で「商品1、商品2」と並べず、`<set>` か直接書いて具体的な文言にします。`<for>` は、数が並んでいることだけが伝わればよい所に使います。
+
+```xml
+<project version="1" name="チームの管理">
+    <component name="メンバー" previewWidth="240">
+        <param name="氏名" default="氏名" />
+        <param name="役割" default="メンバー" />
+        <param name="強調" default="" description="役割を目立たせるなら primary" />
+        <box padding="12" gap="8">
+            <text>{氏名}</text>
+            <badge variant="{強調}">{役割}</badge>
+        </box>
+    </component>
+
+    <screen name="チーム" device="desktop">
+        <main padding="24" gap="16">
+            <row gap="16">
+                <use component="メンバー" width="fill">
+                    <set name="氏名" value="山田" />
+                    <set name="役割" value="リーダー" />
+                    <set name="強調" value="primary" />
+                </use>
+                <use component="メンバー" width="fill">
+                    <set name="氏名" value="佐藤" />
+                </use>
+            </row>
+            <heading level="2">招待中</heading>
+            <for columns="4" rows="1" gap="16" counter="n">
+                <use component="メンバー">
+                    <set name="氏名" value="招待{n}" />
+                </use>
+            </for>
+        </main>
+    </screen>
+</project>
+```
+
 ## 決まり
 
 - **位置は、座標ではなく入れ子で決めます。** 横に並べるときは `<row>`、縦に並べるときは `<column>` に入れます。間隔は `gap`、内側の余白は `padding` で決めます
@@ -119,6 +166,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>` や別の `<screen>` として書きます
 - 特に指定がなければ、フォームは入力前の状態（`placeholder`）で描きます。編集画面や確認画面は、入力済みの値（`value`）で描きます
 - 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフなら `<image height="200">売上のグラフ</image>` のように書きます
+- 縦に長くなってよい画面は、`<screen>` の `height` の代わりに、`minHeight` で最低の高さを書きます
 - 字下げは半角スペース4つにします
 
 ## 間違えやすい点
@@ -133,6 +181,10 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 共通メニューの選択中の項目は、画面ごとに `<use component="メニュー" selected="設定" />` のように書く。`<component>` の中の `<menu>` には、`selected` を書かない
 - 詳細や編集など、メニューに項目がない画面では、その画面の元になる項目（商品詳細なら「商品一覧」）を選択中にする
 - 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
+- 共通部品に渡す値は、`<use>` の属性ではなく、中の `<set name="…" value="…" />` で書く
+- `{名前}` は、`<param>` か、外側の `<for>` の `counter` などで宣言した所でだけ使える。`{n+1}` のような計算や、条件による出し分けはできない
+- `<for>` の番号は、共通部品の中からは見えない。`<set>` の `value` に書いて渡す
+- `<for>` は、`count` か、`columns` と `rows` の、どちらか一方だけを書く。中に `<dialog>` は書けない
 - 選んでいる項目は、`<item>` ではなく親の `selected` に、項目の文字か `name` で書く。番号では書けない
 - `<table>` の中は `<tr>`、その中は `<th>` か `<td>`。`<thead>` や `<tbody>`、セルの結合は使えない
 
@@ -143,15 +195,17 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 横に並べた部品の幅の合計が、画面の幅を超えていないか。幅がはみ出しても、画面は横に伸びない
 - `<use>` の `component` と、`<component>` の `name` が一致しているか
 - `<use>` の `selected` と、共通部品の `<item>` の文字か `name` が一致しているか
+- `<set>` と `{名前}` の名前が、`<param>` の `name` と一致しているか。`default` のない値を、すべて渡しているか
 
 ## 実装に使うとき
 
 ワイヤーフレームを元に、HTML やアプリの画面を作るよう頼まれたときの読み取り方です。
 
-- `<screen>` の `width` と `height` は、設計時の画面の大きさです。その大きさの枠を描かず、中身を画面全体に広げます。中の要素に書かれた `width` などは守ります
+- `<screen>` の `width` と `height` は、設計時の画面の大きさです。その大きさの枠を描かず、中身を画面全体に広げます。`minHeight` と `maxHeight` も、設計時の高さの目安です。中の要素に書かれた `width` などは守ります
 - `frame`・`title`・`url` は、見本として付けたウィンドウやブラウザの枠です。画面の中身には入れません
 - 項目、文言、並び順は変えません。色、余白、文字の大きさは、指定がなければ整えてかまいません
-- `<dialog>` は開閉する部品に、`<component>` は使い回す部品にします
+- `<dialog>` は開閉する部品に、`<component>` は使い回す部品にします。`<param>` は、その部品に渡す値です。`default` は見本の値なので、データがないときの表示には使いません
+- `<for>` は、データの数だけ並べる一覧にします。`count` や `rows` の数と、「商品1」のような番号付きの文言は見本です
 - 補ったことは、最後に短く伝えます。送信先などの動作だけでなく、足した余白などの見た目も含めます
 
 ## 部品の目次
@@ -237,3 +291,4 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 設定画面：ウィンドウの枠と、開閉するメニューや項目のある画面
 - 中身が収まらない画面：高さの決め方による、伸びるときの表示の違い
 - 複数の画面と共通部品：プロジェクトで、画面をまとめる書き方
+- 値を渡す共通部品とくり返し：内容の違う同じ形を、1つの共通部品で描く書き方

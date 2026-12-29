@@ -29,7 +29,7 @@ describe("AI 用の説明ファイル", () => {
 
   it("手で書いた例に指摘が出ない", () => {
     const examples = [...toLf(guide).matchAll(/```xml\n([\s\S]*?)```/g)].map((match) => match[1]);
-    expect(examples).toHaveLength(3);
+    expect(examples).toHaveLength(4);
     expect(parseScreen(examples[0]).diagnostics).toEqual([]);
     for (const example of examples.slice(1)) {
       const result = splitProject(example);

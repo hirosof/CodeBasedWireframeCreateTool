@@ -265,3 +265,88 @@
     </screen>
 </project>
 ```
+
+## 値を渡す共通部品とくり返し
+
+内容の違う同じ形を、1つの共通部品で描く書き方。
+
+```xml
+<project version="1" name="商品の管理">
+    <component name="商品カード" previewWidth="200">
+        <!-- param で宣言した名前を、{名前} と書いた所に入れます -->
+        <param name="名前" default="商品名" />
+        <param name="価格" default="1,000円" />
+        <param name="状態" default="在庫あり" />
+        <!-- 空の値は、属性を書かないのと同じになります -->
+        <param name="強調" default="" description="状態を目立たせるなら primary" />
+        <box padding="12" gap="8">
+            <image height="80">{名前}の写真</image>
+            <heading level="3">{名前}</heading>
+            <row justify="between" align="center">
+                <text>{価格}</text>
+                <badge variant="{強調}">{状態}</badge>
+            </row>
+        </box>
+    </component>
+    <component name="確認">
+        <!-- default のない値は、呼び出すときに必ず渡します -->
+        <param name="操作" description="削除、公開など" />
+        <param name="質問" />
+        <dialog name="{操作}の確認" title="{操作}" width="320" padding="16" gap="16">
+            <text>{質問}</text>
+            <row justify="end" gap="8">
+                <button>キャンセル</button>
+                <button variant="primary">{操作}する</button>
+            </row>
+        </dialog>
+    </component>
+
+    <screen name="おすすめ" width="640" height="280">
+        <main padding="16" gap="16">
+            <heading>おすすめ</heading>
+            <!-- 内容が違うときは、set でそれぞれの値を渡します -->
+            <row gap="16">
+                <use component="商品カード" width="fill">
+                    <set name="名前" value="コーヒー豆" />
+                    <set name="価格" value="1,200円" />
+                </use>
+                <use component="商品カード" width="fill">
+                    <set name="名前" value="マグカップ" />
+                    <set name="価格" value="1,800円" />
+                    <set name="状態" value="新着" />
+                    <set name="強調" value="primary" />
+                </use>
+                <use component="商品カード" width="fill">
+                    <set name="名前" value="ドリッパー" />
+                    <set name="価格" value="2,400円" />
+                    <set name="状態" value="入荷待ち" />
+                </use>
+            </row>
+        </main>
+    </screen>
+    <screen name="商品一覧" width="640" height="480">
+        <main padding="16" gap="16">
+            <row gap="8" align="center">
+                <heading width="fill">商品一覧</heading>
+                <button>削除</button>
+                <button variant="primary">公開</button>
+            </row>
+            <!-- 同じ形を並べるだけなら、for でくり返します。{n} は通し番号です -->
+            <for columns="3" rows="2" lastColumns="2" gap="16" counter="n">
+                <use component="商品カード">
+                    <set name="名前" value="商品{n}" />
+                </use>
+            </for>
+        </main>
+        <!-- 同じ dialog を、文言を変えて使い回します -->
+        <use component="確認">
+            <set name="操作" value="削除" />
+            <set name="質問" value="選んだ商品を削除しますか？" />
+        </use>
+        <use component="確認">
+            <set name="操作" value="公開" />
+            <set name="質問" value="選んだ商品を公開しますか？" />
+        </use>
+    </screen>
+</project>
+```

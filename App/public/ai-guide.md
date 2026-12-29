@@ -106,6 +106,53 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 </project>
 ```
 
+### 同じ形が続くとき
+
+同じ形を何度も書かず、次のように使い分けます。
+
+| 場合 | 書き方 |
+|---|---|
+| 形は同じで、名前や状態などの内容が違う | 共通部品にして、`<param>` で値を宣言し、`<use>` の中の `<set>` で渡す |
+| 形も内容もほぼ同じで、番号だけが違う | `<for>` でくり返す |
+| 1、2回しか出てこない | そのまま書く |
+
+見る人に伝えたい内容があるときは、`<for>` で「商品1、商品2」と並べず、`<set>` か直接書いて具体的な文言にします。`<for>` は、数が並んでいることだけが伝わればよい所に使います。
+
+```xml
+<project version="1" name="チームの管理">
+    <component name="メンバー" previewWidth="240">
+        <param name="氏名" default="氏名" />
+        <param name="役割" default="メンバー" />
+        <param name="強調" default="" description="役割を目立たせるなら primary" />
+        <box padding="12" gap="8">
+            <text>{氏名}</text>
+            <badge variant="{強調}">{役割}</badge>
+        </box>
+    </component>
+
+    <screen name="チーム" device="desktop">
+        <main padding="24" gap="16">
+            <row gap="16">
+                <use component="メンバー" width="fill">
+                    <set name="氏名" value="山田" />
+                    <set name="役割" value="リーダー" />
+                    <set name="強調" value="primary" />
+                </use>
+                <use component="メンバー" width="fill">
+                    <set name="氏名" value="佐藤" />
+                </use>
+            </row>
+            <heading level="2">招待中</heading>
+            <for columns="4" rows="1" gap="16" counter="n">
+                <use component="メンバー">
+                    <set name="氏名" value="招待{n}" />
+                </use>
+            </for>
+        </main>
+    </screen>
+</project>
+```
+
 ## 決まり
 
 - **位置は、座標ではなく入れ子で決めます。** 横に並べるときは `<row>`、縦に並べるときは `<column>` に入れます。間隔は `gap`、内側の余白は `padding` で決めます
@@ -114,6 +161,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>` や別の `<screen>` として書きます
 - 特に指定がなければ、フォームは入力前の状態（`placeholder`）で描きます。編集画面や確認画面は、入力済みの値（`value`）で描きます
 - 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフなら `<image height="200">売上のグラフ</image>` のように書きます
+- 縦に長くなってよい画面は、`<screen>` の `height` の代わりに、`minHeight` で最低の高さを書きます
 - 字下げは半角スペース4つにします
 
 ## 間違えやすい点
@@ -128,6 +176,10 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 共通メニューの選択中の項目は、画面ごとに `<use component="メニュー" selected="設定" />` のように書く。`<component>` の中の `<menu>` には、`selected` を書かない
 - 詳細や編集など、メニューに項目がない画面では、その画面の元になる項目（商品詳細なら「商品一覧」）を選択中にする
 - 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
+- 共通部品に渡す値は、`<use>` の属性ではなく、中の `<set name="…" value="…" />` で書く
+- `{名前}` は、`<param>` か、外側の `<for>` の `counter` などで宣言した所でだけ使える。`{n+1}` のような計算や、条件による出し分けはできない
+- `<for>` の番号は、共通部品の中からは見えない。`<set>` の `value` に書いて渡す
+- `<for>` は、`count` か、`columns` と `rows` の、どちらか一方だけを書く。中に `<dialog>` は書けない
 - 選んでいる項目は、`<item>` ではなく親の `selected` に、項目の文字か `name` で書く。番号では書けない
 - `<table>` の中は `<tr>`、その中は `<th>` か `<td>`。`<thead>` や `<tbody>`、セルの結合は使えない
 
@@ -138,15 +190,17 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 横に並べた部品の幅の合計が、画面の幅を超えていないか。幅がはみ出しても、画面は横に伸びない
 - `<use>` の `component` と、`<component>` の `name` が一致しているか
 - `<use>` の `selected` と、共通部品の `<item>` の文字か `name` が一致しているか
+- `<set>` と `{名前}` の名前が、`<param>` の `name` と一致しているか。`default` のない値を、すべて渡しているか
 
 ## 実装に使うとき
 
 ワイヤーフレームを元に、HTML やアプリの画面を作るよう頼まれたときの読み取り方です。
 
-- `<screen>` の `width` と `height` は、設計時の画面の大きさです。その大きさの枠を描かず、中身を画面全体に広げます。中の要素に書かれた `width` などは守ります
+- `<screen>` の `width` と `height` は、設計時の画面の大きさです。その大きさの枠を描かず、中身を画面全体に広げます。`minHeight` と `maxHeight` も、設計時の高さの目安です。中の要素に書かれた `width` などは守ります
 - `frame`・`title`・`url` は、見本として付けたウィンドウやブラウザの枠です。画面の中身には入れません
 - 項目、文言、並び順は変えません。色、余白、文字の大きさは、指定がなければ整えてかまいません
-- `<dialog>` は開閉する部品に、`<component>` は使い回す部品にします
+- `<dialog>` は開閉する部品に、`<component>` は使い回す部品にします。`<param>` は、その部品に渡す値です。`default` は見本の値なので、データがないときの表示には使いません
+- `<for>` は、データの数だけ並べる一覧にします。`count` や `rows` の数と、「商品1」のような番号付きの文言は見本です
 - 補ったことは、最後に短く伝えます。送信先などの動作だけでなく、足した余白などの見た目も含めます
 
 ## 共通の話題
@@ -1871,6 +1925,91 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
             </table>
         </main>
         <use component="削除の確認" />
+    </screen>
+</project>
+```
+
+### 値を渡す共通部品とくり返し
+
+内容の違う同じ形を、1つの共通部品で描く書き方。
+
+```xml
+<project version="1" name="商品の管理">
+    <component name="商品カード" previewWidth="200">
+        <!-- param で宣言した名前を、{名前} と書いた所に入れます -->
+        <param name="名前" default="商品名" />
+        <param name="価格" default="1,000円" />
+        <param name="状態" default="在庫あり" />
+        <!-- 空の値は、属性を書かないのと同じになります -->
+        <param name="強調" default="" description="状態を目立たせるなら primary" />
+        <box padding="12" gap="8">
+            <image height="80">{名前}の写真</image>
+            <heading level="3">{名前}</heading>
+            <row justify="between" align="center">
+                <text>{価格}</text>
+                <badge variant="{強調}">{状態}</badge>
+            </row>
+        </box>
+    </component>
+    <component name="確認">
+        <!-- default のない値は、呼び出すときに必ず渡します -->
+        <param name="操作" description="削除、公開など" />
+        <param name="質問" />
+        <dialog name="{操作}の確認" title="{操作}" width="320" padding="16" gap="16">
+            <text>{質問}</text>
+            <row justify="end" gap="8">
+                <button>キャンセル</button>
+                <button variant="primary">{操作}する</button>
+            </row>
+        </dialog>
+    </component>
+
+    <screen name="おすすめ" width="640" height="280">
+        <main padding="16" gap="16">
+            <heading>おすすめ</heading>
+            <!-- 内容が違うときは、set でそれぞれの値を渡します -->
+            <row gap="16">
+                <use component="商品カード" width="fill">
+                    <set name="名前" value="コーヒー豆" />
+                    <set name="価格" value="1,200円" />
+                </use>
+                <use component="商品カード" width="fill">
+                    <set name="名前" value="マグカップ" />
+                    <set name="価格" value="1,800円" />
+                    <set name="状態" value="新着" />
+                    <set name="強調" value="primary" />
+                </use>
+                <use component="商品カード" width="fill">
+                    <set name="名前" value="ドリッパー" />
+                    <set name="価格" value="2,400円" />
+                    <set name="状態" value="入荷待ち" />
+                </use>
+            </row>
+        </main>
+    </screen>
+    <screen name="商品一覧" width="640" height="480">
+        <main padding="16" gap="16">
+            <row gap="8" align="center">
+                <heading width="fill">商品一覧</heading>
+                <button>削除</button>
+                <button variant="primary">公開</button>
+            </row>
+            <!-- 同じ形を並べるだけなら、for でくり返します。{n} は通し番号です -->
+            <for columns="3" rows="2" lastColumns="2" gap="16" counter="n">
+                <use component="商品カード">
+                    <set name="名前" value="商品{n}" />
+                </use>
+            </for>
+        </main>
+        <!-- 同じ dialog を、文言を変えて使い回します -->
+        <use component="確認">
+            <set name="操作" value="削除" />
+            <set name="質問" value="選んだ商品を削除しますか？" />
+        </use>
+        <use component="確認">
+            <set name="操作" value="公開" />
+            <set name="質問" value="選んだ商品を公開しますか？" />
+        </use>
     </screen>
 </project>
 ```
