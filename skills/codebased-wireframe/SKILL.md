@@ -7,7 +7,7 @@ description: CodeBasedWireframeCreateTool で開けるワイヤーフレーム�
 
 CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを描画するツールです。この説明は、AI がこのツールで開けるコードを書くためのものです。コードを元に HTML などを作るときは、「実装に使うとき」に従ってください。
 
-- この説明は、バージョン 1.3.0-dev のアプリに合わせたものです
+- この説明は、バージョン 1.3.0 のアプリに合わせたものです
 - ブラウザ版: https://hirosof.github.io/CodeBasedWireframeCreateTool/
 - 部品と属性の説明は、最後の「部品の目次」に並べたファイルにあります。**書く前に、使う部品の説明を読んでください。** 説明にない要素と属性は使えません。
 - 説明の例の多くは、`<screen>` の中に書く部分だけを示しています。
