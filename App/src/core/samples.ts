@@ -1,8 +1,21 @@
+import type { Screen } from "./model";
+import { createProjectParser, splitProject } from "./project";
+
 /** 「サンプルを開く」で選べる例。それぞれ、別の書き方を示す */
 export interface Sample {
   title: string;
   description: string;
   code: string;
+}
+
+export const isProjectSample = ({ code }: Sample) => code.startsWith("<project");
+
+/** サンプルの画面を、書いた順に返す */
+export function sampleScreens({ code }: Sample): Screen[] {
+  const split = splitProject(code);
+  const entries = "errors" in split ? [{ id: 0, kind: "screen" as const, code }] : split.project.entries;
+  const views = createProjectParser()(entries);
+  return entries.flatMap(({ id, kind }) => (kind === "screen" && views.get(id)?.screen) || []);
 }
 
 export const SAMPLES: readonly Sample[] = [

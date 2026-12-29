@@ -7,6 +7,7 @@ import NewForm from "./NewForm.vue";
 import PasteField from "./PasteField.vue";
 import SampleList from "./SampleList.vue";
 import { useLastRequest } from "./useLastRequest";
+import { useNarrow } from "./useNarrow";
 import { newRequest } from "./useNewPrompt";
 import type { NewTab } from "./useNewPrompt";
 
@@ -21,6 +22,7 @@ const DESCRIPTIONS: Record<NewTab, string> = {
   paste: "AI が書いたコードなどを、新しいファイルとして開きます",
 };
 
+const narrow = useNarrow();
 const request = useLastRequest(newRequest);
 const isFile = computed(() => request.value?.target === "file");
 const tab = ref<NewTab>("form");
@@ -30,16 +32,30 @@ watch(newRequest, (next) => {
   if (!next) return;
   tab.value = next.tab;
   opened.value += 1;
+  focusTab();
 });
 
 const form = useTemplateRef<InstanceType<typeof NewForm>>("form");
 const paste = useTemplateRef<InstanceType<typeof PasteField>>("paste");
-/** 選んだらすぐ貼れるようにする */
+const samples = useTemplateRef<InstanceType<typeof SampleList>>("samples");
+/** 選んだらすぐ、コードを貼ったり、矢印キーでサンプルを選んだりできるようにする */
+function focusTab() {
+  // 欄が現れ、押したタブにフォーカスが移った後で移す。nextTick では、まだ隠れている
+  setTimeout(() => {
+    if (tab.value === "paste") paste.value?.focus();
+    if (tab.value === "sample") samples.value?.focus();
+  });
+}
 function onTabChange(value: string | number) {
   tab.value = value as NewTab;
-  // 欄が現れ、押したタブにフォーカスが移った後で移す。nextTick では、まだ隠れている
-  if (value === "paste") setTimeout(() => paste.value?.focus());
+  focusTab();
 }
+/** 狭い画面のサンプルは、押すだけで開く */
+const description = computed(() =>
+  tab.value === "sample" && !narrow.value
+    ? `${DESCRIPTIONS.sample}。ダブルクリックでも開けます`
+    : DESCRIPTIONS[tab.value],
+);
 const pasted = computed(() => paste.value?.result.accepted ?? null);
 </script>
 
@@ -47,10 +63,10 @@ const pasted = computed(() => paste.value?.result.accepted ?? null);
   <UModal
     :open="newRequest !== null"
     :title="isFile ? '新規作成' : '画面の追加'"
-    :description="DESCRIPTIONS[tab]"
+    :description="description"
     :ui="{
       // タブを切り替えても大きさが変わらないよう、高さを決める。画面に収まらなければ縮み、中がスクロールする
-      content: isFile ? 'max-w-xl h-[40rem] pointer-coarse:h-[48rem]' : undefined,
+      content: isFile ? 'max-w-4xl h-[40rem] pointer-coarse:h-[48rem]' : undefined,
       body: isFile ? 'flex min-h-0 flex-col overflow-hidden p-0 sm:p-0' : undefined,
       footer: 'justify-end',
     }"
@@ -71,7 +87,7 @@ const pasted = computed(() => paste.value?.result.accepted ?? null);
           list: 'shrink-0 px-1 sm:px-3',
           indicator: 'h-0.5',
           trigger: 'pointer-coarse:min-h-11',
-          content: 'min-h-0 flex-1 overflow-y-auto p-4 sm:p-6',
+          content: 'min-h-0 flex-1 overflow-y-auto',
         }"
         @update:model-value="onTabChange"
       >
@@ -79,6 +95,7 @@ const pasted = computed(() => paste.value?.result.accepted ?? null);
           <NewForm
             id="new-form"
             ref="form"
+            class="max-w-xl p-4 sm:p-6"
             is-file
             :initial-name="request!.initialName"
             :validate="request!.validate"
@@ -86,10 +103,14 @@ const pasted = computed(() => paste.value?.result.accepted ?? null);
           />
         </template>
         <template #sample>
-          <SampleList @choose="(code) => newRequest?.resolve({ code, pasted: false })" />
+          <SampleList
+            ref="samples"
+            :narrow="narrow"
+            @choose="(code) => newRequest?.resolve({ code, pasted: false })"
+          />
         </template>
         <template #paste>
-          <PasteField ref="paste" class="h-full" :project="null" />
+          <PasteField ref="paste" class="h-full p-4 sm:p-6" :project="null" />
         </template>
       </UTabs>
       <NewForm
@@ -116,6 +137,11 @@ const pasted = computed(() => paste.value?.result.accepted ?? null);
         form="new-form"
         :label="isFile ? '作成' : '追加'"
         :disabled="!form?.ready"
+      />
+      <UButton
+        v-else-if="tab === 'sample' && !narrow"
+        label="開く"
+        @click="samples && newRequest?.resolve({ code: samples.code, pasted: false })"
       />
       <UButton
         v-else-if="tab === 'paste'"

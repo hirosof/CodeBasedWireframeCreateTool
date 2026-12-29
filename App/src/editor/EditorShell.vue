@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { useElementSize, useEventListener, useMediaQuery, useStorage, watchDebounced } from "@vueuse/core";
+import { useElementSize, useEventListener, useStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { imageTitle } from "../core/dialogs";
 import { fitsContent, planImages } from "../core/images";
@@ -52,6 +52,7 @@ import { pasteRequest } from "./usePastePrompt";
 import type { CompletionScope } from "./schema";
 import type { Params } from "../core/template";
 import { useReference } from "./useReference";
+import { useNarrow } from "./useNarrow";
 import { colorMode, settings, wireframeDark } from "./useSettings";
 
 const props = defineProps<{
@@ -107,7 +108,7 @@ const broken = computed(() => entries.current.value?.broken ?? false);
 const untouched = computed(() => !project.value && doc.file.value.name === null && code.value === NEW_SCREEN);
 
 /** 横に並べられない幅か。コード、プレビュー、リファレンスを1つずつ表示する */
-const narrow = useMediaQuery("(width < 768px)");
+const narrow = useNarrow();
 
 // 狭いときは重ねて出すため、自動では開かない
 const showsList = () => project.value !== null && !narrow.value;

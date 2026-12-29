@@ -71,3 +71,15 @@ for (const width of [320, 390]) {
     }
   });
 }
+
+test("サンプルは一覧だけを出し、押すとすぐ開く", async ({ app, page }) => {
+  await app.button("新規").tap();
+  const dialog = app.dialog("新規作成");
+  await dialog.getByRole("tab", { name: "サンプル" }).tap();
+  await expect(dialog.getByRole("region", { name: "サンプルの表示" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "開く", exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("ダブルクリック")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "設定画面" }).tap();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(app.code).toContainText('name="設定"');
+});

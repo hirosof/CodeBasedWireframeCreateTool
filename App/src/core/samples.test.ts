@@ -3,7 +3,13 @@ import { exportScreen } from "./exchange";
 import { formatXml } from "./format";
 import { parseScreen } from "./parse";
 import { createProjectParser, splitProject } from "./project";
-import { SAMPLES } from "./samples";
+import { SAMPLES, isProjectSample, sampleScreens } from "./samples";
+
+it("サンプルの画面を、書いた順に返す", () => {
+  const names = (title: string) => sampleScreens(SAMPLES.find((sample) => sample.title === title)!).map(({ name }) => name);
+  expect(names("一覧画面")).toEqual(["ユーザー一覧"]);
+  expect(names("複数の画面と共通部品")).toEqual(["ホーム", "ユーザー一覧"]);
+});
 
 describe.each(SAMPLES)("サンプル「$title」", ({ code }) => {
   it("エラーや警告がない", () => {
@@ -21,7 +27,7 @@ describe.each(SAMPLES)("サンプル「$title」", ({ code }) => {
   });
 });
 
-describe.each(SAMPLES.filter(({ code }) => code.startsWith("<project")))("プロジェクトのサンプル「$title」", ({ code }) => {
+describe.each(SAMPLES.filter(isProjectSample))("プロジェクトのサンプル「$title」", ({ code }) => {
   it("画面を .wfdata に書き出しても、同じ表示になる", () => {
     const split = splitProject(code);
     if ("errors" in split) throw new Error(split.errors[0].message);

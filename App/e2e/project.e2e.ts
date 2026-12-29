@@ -204,7 +204,7 @@ test.describe("新規作成", () => {
     await code.fill(screenWith("貼った文字"));
     expect(await size()).toEqual(before);
     await tab("サンプル").click();
-    await expect(dialog.getByRole("button", { name: "一覧画面" })).toBeVisible();
+    await expect(dialog.getByRole("option", { name: "一覧画面" })).toBeVisible();
     expect(await size()).toEqual(before);
     await tab("コードを貼り付け").click();
     await expect(code).toHaveValue(screenWith("貼った文字"));
@@ -247,9 +247,47 @@ test.describe("新規作成", () => {
     await page.getByRole("button", { name: "サンプルを開く" }).click();
     const dialog = app.dialog("新規作成");
     await expect(dialog.getByRole("tab", { name: "サンプル" })).toHaveAttribute("aria-selected", "true");
-    await dialog.getByRole("button", { name: "複数の画面と共通部品" }).click();
+    await expect(dialog.getByText("ダブルクリックでも開けます")).toBeVisible();
+    await dialog.getByRole("option", { name: "複数の画面と共通部品" }).dblclick();
     await expect(entries(app).first()).toHaveText("ホーム");
     await expect(app.problems).toContainText("問題はありません");
+  });
+
+  test("サンプルの中身を見て選び、開く", async ({ app, page }) => {
+    await app.button("新規").click();
+    const dialog = app.dialog("新規作成");
+    await dialog.getByRole("tab", { name: "サンプル" }).click();
+    const option = (name: string) => dialog.getByRole("option", { name, exact: true });
+    const shown = dialog.getByRole("region", { name: "サンプルの表示" });
+    await expect(option("一覧画面")).toHaveAttribute("aria-selected", "true");
+    await expect(shown.getByText("ユーザー一覧").first()).toBeVisible();
+
+    // 押しただけでは開かない。プロジェクトは、画面を切り替えられる
+    await option("値を渡す共通部品とくり返し").click();
+    const second = dialog.getByRole("button", { name: "商品一覧", exact: true });
+    await expect(second).toHaveAttribute("aria-pressed", "false");
+    await expect(shown.getByText("商品5", { exact: true })).toHaveCount(0);
+    await second.click();
+    await expect(shown.getByText("商品5", { exact: true })).toBeAttached();
+    // 幅640の画面も、横にはみ出さない
+    expect(await shown.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    await dialog.getByRole("button", { name: "開く", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(entries(app).first()).toHaveText("おすすめ");
+  });
+
+  test("サンプルを、矢印キーで選んで Enter で開く", async ({ app, page }) => {
+    await page.getByRole("button", { name: "サンプルを開く" }).click();
+    const dialog = app.dialog("新規作成");
+    await expect(dialog.getByRole("listbox", { name: "サンプル" })).toBeFocused();
+    // 一番上より前には動かない
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowDown");
+    await expect(dialog.getByRole("option", { name: "スマートフォンの画面" })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(app.code).toContainText('name="ホーム"');
   });
 });
 
