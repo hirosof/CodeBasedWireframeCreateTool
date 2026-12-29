@@ -1620,6 +1620,7 @@ XML は、描画しやすい画面データに変換してから使います。�
 
 - インストーラー版と zip 版で共有します。zip のフォルダーには保存しません。
 - 場所は `tauri.conf.json` の `appDirectoriesOverride` で決めます。
+- 開発版（`npm run tauri dev`）は、入れてあるアプリの設定や自動保存の内容に触れないよう、フォルダーの名前を `CodeBasedWireframeCreateTool-dev` に変えます。見分けられるよう、ウィンドウの題名にも「（開発版）」を付けます。どちらも `src-tauri/src/lib.rs` で決めます。
 - `settings.json` がないときや壊れているときは、初期値で起動します。
 - アプリの識別子は、保有するドメインに合わせて `dev.hirosof.codebasedwireframecreatetool` とします。
 - アンインストールでは、利用者が選んだときだけ、これらを消します。`hirosof` フォルダーは、空の場合だけ消します。
