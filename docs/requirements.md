@@ -82,6 +82,7 @@
   - [10.5 リファレンスのデータ](requirements/development.md#105-リファレンスのデータ)
   - [10.6 公開と配布](requirements/development.md#106-公開と配布)
   - [10.7 AI 用の説明ファイル](requirements/development.md#107-ai-用の説明ファイル)
+  - [10.8 画面の自動確認](requirements/development.md#108-画面の自動確認)
 - [11. 開発段階](requirements/development.md#11-開発段階)
   - [11.1 段階3の順番](requirements/development.md#111-段階3の順番)
   - [11.2 段階3.5の順番](requirements/development.md#112-段階35の順番)

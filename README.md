@@ -103,6 +103,7 @@ npm test             # テスト
 npm run build        # ブラウザ版をビルド
 npm run tauri dev    # Windows 版を開発用に起動
 npm run tauri build  # Windows 版をビルド
+npm run e2e          # 画面の動きを、ビルドした画面で確かめる（Microsoft Edge が必要）
 npm run ai-guide     # AI 用の説明を作り直す（ビルドでも最初に実行する）
 npm run licenses     # ライブラリのライセンス一覧を作り直す（Rust が必要）
 ```

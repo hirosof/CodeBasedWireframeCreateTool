@@ -8,6 +8,7 @@
     "build": "npm run ai-guide && vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "e2e": "playwright test",
     "licenses": "node scripts/licenses.mjs",
     "ai-guide": "node scripts/ai-guide.mjs",
     "tauri": "tauri"
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.169",
+    "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "^2",
     "@vitejs/plugin-vue": "^6.0.7",
     "typescript": "~6.0.3",
