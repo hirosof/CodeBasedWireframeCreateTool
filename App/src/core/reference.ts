@@ -1007,6 +1007,67 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
     ],
   },
+  for: {
+    summary: "同じ形のくり返し",
+    keywords: ["くり返し", "繰り返し", "ループ", "格子", "グリッド", "番号", "連番", "カウンター", "repeat", "loop", "grid"],
+    attrs: {
+      count: {
+        summary: "くり返す回数。中身をその回数だけ書いたのと同じで、並ぶ向きと間隔は親に従う",
+        omitted: "`columns` と `rows` を使う。どれもなければ警告し、1回だけ描く",
+      },
+      columns: {
+        summary: "格子で並べるときの列数。`rows` と一緒に書く。`count` とは一緒に使えない",
+        omitted: "`count` で並べる。`rows` だけを書いたときは警告し、1列にする",
+      },
+      rows: {
+        summary: "格子で並べるときの段数。`columns` と一緒に書く",
+        omitted: "`count` で並べる。`columns` だけを書いたときは警告し、1段にする",
+      },
+      lastColumns: {
+        summary: "格子の、最後の段に並べる数。`columns` までの数を書く。右側の余りは空け、列の幅は変えない",
+        omitted: "最後の段も、すべて埋める",
+      },
+      gap: { summary: "格子の、列と段の両方の間隔", omitted: "0" },
+      counter: {
+        summary: '通し番号の名前。`counter="n"` と書くと、中の `{n}` が番号になる',
+        omitted: "通し番号を使わない",
+      },
+      start: { summary: "`counter` の最初の番号", omitted: "1" },
+      rowCounter: {
+        summary: "格子の段の番号の名前。常に1から数える",
+        omitted: "段の番号を使わない",
+      },
+      columnCounter: {
+        summary: "格子の列の番号の名前。常に1から数える",
+        omitted: "列の番号を使わない",
+      },
+    },
+    notes: [
+      "`count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。",
+      "格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>` の中では `count` を使います。",
+      "番号は、文字と属性の値に使えます。計算はできません。",
+      "入れ子にすると、外側の番号を内側でも使えます。共通部品には、`<set>` の `value` に書いて渡します。",
+      "回ごとに違う内容にしたいときは、`<for>` を使わず、値を渡せる共通部品を並べます。",
+      "くり返しは、1画面で合計1000回までです。格子で空けたマスも数えます。",
+    ],
+    examples: [
+      {
+        xml: `<for columns="3" rows="2" lastColumns="2" gap="8" counter="n">
+    <box title="商品{n}" padding="8">
+        <text>説明</text>
+    </box>
+</for>`,
+      },
+      {
+        xml: `<table>
+    <tr><th>番号</th><th>名前</th></tr>
+    <for count="3" counter="n" start="101">
+        <tr><td>{n}</td><td>利用者{n}</td></tr>
+    </for>
+</table>`,
+      },
+    ],
+  },
   param: {
     summary: "共通部品に渡せる値の宣言",
     keywords: ["値", "変数", "引数", "パラメーター", "パラメータ", "プロパティ", "差し込み"],
@@ -1270,6 +1331,7 @@ export const GROUPS: readonly { title: string; names: readonly ElementName[] }[]
   { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "switch", "slider", "button"] },
   { title: "表示", names: ["image", "badge", "progress", "list", "table", "menu", "tabs"] },
   { title: "重ね表示", names: ["dialog"] },
+  { title: "くり返し", names: ["for"] },
   { title: "画面と項目", names: ["screen", "item", "tr", "th", "td"] },
   { title: "プロジェクト", names: ["project", "component", "use", "param", "set"] },
 ];
@@ -1294,6 +1356,8 @@ function describeValues(spec: AttrSpec): string {
       return "数値";
     case "signed":
       return "数値（負の数も使える）";
+    case "integer":
+      return spec.min === 0 ? "整数（0以上）" : "整数（1以上）";
     case "screenHeight":
       return "数値（px） / `auto`";
     case "size":
@@ -1330,6 +1394,7 @@ export function describeParents(element: ElementName): string {
 
 /** 中に書けるもの */
 export function describeChildren(element: ElementName): string {
+  if (element === "for") return "外側の要素に書けるもの（`<dialog>` を除く）";
   const { attrs, children } = ALL_ELEMENTS[element];
   const hasText = Object.hasOwn(attrs, "text") || element === "th" || element === "td";
   const text = hasText ? ["文字"] : [];

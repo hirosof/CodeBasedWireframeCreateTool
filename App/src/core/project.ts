@@ -223,7 +223,7 @@ export function createProjectParser() {
 
     /** 値を渡せる形にする。渡した値ごとに、中身を作り直す */
     function createCallable(code: string, find: FindComponent): CallableComponent | "broken" {
-      const { content, params, diagnostics } = parseComponent(code, find);
+      const { content, params, turns, diagnostics } = parseComponent(code, find);
       if (!content) return "broken";
       const isKnown = (problem: Diagnostic) =>
         diagnostics.some(({ from, to, message }) => from === problem.from && to === problem.to && message === problem.message);
@@ -231,13 +231,14 @@ export function createProjectParser() {
       return {
         params,
         call(passed) {
-          if (passed.size === 0) return { content, problems: [] };
+          if (passed.size === 0) return { content, turns, problems: [] };
           const key = JSON.stringify([...passed]);
           let result = called.get(key);
           if (!result) {
             const parsed = parseComponent(code, find, passed);
             // 既定の値でも出る誤りは、共通部品の側に出す
-            result = { content: parsed.content!, problems: parsed.diagnostics.filter((d) => !isKnown(d)) };
+            const problems = parsed.diagnostics.filter((d) => !isKnown(d));
+            result = { content: parsed.content!, turns: parsed.turns, problems };
             called.set(key, result);
           }
           return result;

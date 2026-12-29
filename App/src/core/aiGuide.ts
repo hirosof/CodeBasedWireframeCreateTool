@@ -71,6 +71,7 @@ const GROUP_FILES: Record<string, string> = {
   入力: "input.md",
   表示: "display.md",
   重ね表示: "dialog.md",
+  くり返し: "repeat.md",
   画面と項目: "structure.md",
   プロジェクト: "project.md",
 };

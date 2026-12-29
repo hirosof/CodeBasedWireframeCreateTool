@@ -43,6 +43,15 @@ function unusableInItem(state: EditorState, pos: number): string[] {
   return ["list", "<list", "menu", "<menu", "open"];
 }
 
+/** for の中の候補のうち、外側の要素に書けないもの */
+function unusableInFor(state: EditorState, pos: number): string[] {
+  const names = enclosingNames(state, pos);
+  const owner = names.find((name) => name !== "for");
+  if (names[0] !== "for" || owner === undefined || !Object.hasOwn(ALL_ELEMENTS, owner)) return [];
+  const usable = ALL_ELEMENTS[owner].children;
+  return ALL_ELEMENTS.for.children.filter((name) => !usable.includes(name)).flatMap((name) => [name, `<${name}`]);
+}
+
 const tagOf = (element: SyntaxNode) => element.getChild("OpenTag") ?? element.getChild("SelfClosingTag");
 
 /** 要素の属性の値。書かれていないか、書きかけなら空文字 */
@@ -136,7 +145,7 @@ export function createCompletionSource({ root, components }: CompletionScope): C
       if (setNames.length === 0) return null;
       found = { ...found, options: setNames };
     }
-    const unusable = unusableInItem(context.state, context.pos);
+    const unusable = [...unusableInItem(context.state, context.pos), ...unusableInFor(context.state, context.pos)];
     const result = found && {
       ...found,
       options: found.options.filter(({ label }) => !unusable.includes(label)),

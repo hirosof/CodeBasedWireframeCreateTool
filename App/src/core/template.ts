@@ -1,11 +1,13 @@
-import type { Span } from "./model";
-import { ALL_ELEMENTS, LAYOUT } from "./spec";
-import { parseXml } from "./xml";
-import type { XmlAttr, XmlElement } from "./xml";
+import { checkAttrs } from "./attrs";
+import type { Warn } from "./attrs";
+import type { Diagnostic, Span } from "./model";
+import { ALL_ELEMENTS, LAYOUT, STRUCTURE_SPECS } from "./spec";
+import type { XmlAttr, XmlElement, XmlText } from "./xml";
 
 /*
- * 共通部品に渡す値。<param> で宣言した名前を、{名前} と書いた所に入れる。
- * 表示では要素の木を、書き出しではコードの文字を書き換える。
+ * 共通部品に渡す値と、くり返し。
+ * <param> と <for> で宣言した名前を、{名前} と書いた所に入れ、<for> を普通の部品の並びに展開する。
+ * ここでは表示のために要素の木を書き換える。書き出しでは expandSource.ts がコードを書き換える。
  */
 
 /** 入れる値。渡されず、既定の値もなければ decided は false で、{名前} のまま表示する */
@@ -25,8 +27,7 @@ export interface Param {
 /** 名前ごとの、宣言した値。書いた順に並べる */
 export type Params = ReadonlyMap<string, Param>;
 
-type Warn = (span: Span, message: string) => void;
-const ignore: Warn = () => {};
+export const ignore: Warn = () => {};
 
 const NAME = /^[^\s{}]+$/;
 const PLACEHOLDER = /\{([^\s{}]+)\}/g;
@@ -81,7 +82,7 @@ export const bindValues = (params: Params, passed: Values): Values =>
   );
 
 /** {名前} を値に置き換える。入れた値の中は、もう一度は置き換えない */
-function fill(text: string, values: Values) {
+export function fill(text: string, values: Values) {
   const unknown = new Set<string>();
   let changed = false;
   let decided = true;
@@ -99,9 +100,12 @@ function fill(text: string, values: Values) {
   return { text: filled, changed, decided, unknown };
 }
 
+const COUNTERS: readonly string[] = ["counter", "rowCounter", "columnCounter"];
+
 /** 値を入れない属性。名前など、固定で書くもの */
 function isFixed(element: string, attr: string): boolean {
   if (element === "component") return !Object.hasOwn(LAYOUT, attr);
+  if (element === "for") return COUNTERS.includes(attr);
   return element === "param" || (element === "use" && attr === "component") || (element === "set" && attr === "name");
 }
 
@@ -112,7 +116,7 @@ function needsDecided(element: string, attr: string): boolean {
 }
 
 /** 値を入れた属性。省略したのと同じになるときは null */
-function fillAttr(element: string, attr: XmlAttr, values: Values): { attr: XmlAttr | null; unknown: Set<string> } {
+export function fillAttr(element: string, attr: XmlAttr, values: Values): { attr: XmlAttr | null; unknown: Set<string> } {
   if (isFixed(element, attr.name)) return { attr, unknown: new Set() };
   const { text, changed, decided, unknown } = fill(attr.value, values);
   if (!changed && decided) return { attr, unknown };
@@ -123,10 +127,10 @@ function fillAttr(element: string, attr: XmlAttr, values: Values): { attr: XmlAt
   return { attr: omitted ? null : filled, unknown };
 }
 
-const isCdata = (source: string, { from }: Span) => source.startsWith("<![CDATA[", from);
+export const isCdata = (source: string, { from }: Span) => source.startsWith("<![CDATA[", from);
 
 /** `&amp;` などで分かれた、ひと続きの文字をつなげる。名前に記号があっても見つけられるようにする */
-function joinTexts(source: string, children: XmlElement["children"]): XmlElement["children"] {
+export function joinTexts(source: string, children: XmlElement["children"]): XmlElement["children"] {
   const joined: XmlElement["children"] = [];
   for (const child of children) {
     const last = joined.at(-1);
@@ -149,78 +153,282 @@ function joinTexts(source: string, children: XmlElement["children"]): XmlElement
   return joined;
 }
 
-/** 要素の中のすべての {名前} に値を入れる。位置は、元のコードのまま変えない */
-export function fillElement(source: string, root: XmlElement, values: Values, warn: Warn): XmlElement {
-  const report = (names: Set<string>, span: Span) => {
+/** 1画面でくり返せる回数の合計 */
+export const MAX_TURNS = 1000;
+
+/** くり返した回数 */
+export interface Budget {
+  used: number;
+}
+
+/** <for> の並べ方 */
+export interface Repeat {
+  /** 格子で並べるときの形。count で並べるときは null */
+  grid: { columns: number; rows: number; lastColumns: number; gap: string | null } | null;
+  count: number;
+  start: number;
+  counter: string | null;
+  rowCounter: string | null;
+  columnCounter: string | null;
+}
+
+/** 値を入れた後の <for> を読む。original は、値を入れる前のもの */
+export function readRepeat(element: XmlElement, original: XmlElement, warn: Warn = ignore): Repeat {
+  const attrs = checkAttrs(element, STRUCTURE_SPECS.for, warn);
+  const spanOf = (name: string) => findAttr(element, name)?.span ?? element.nameSpan;
+  const isWritten = (name: string) => findAttr(original, name) !== undefined;
+  const number = (name: string) => (attrs.has(name) ? Number(attrs.get(name)) : null);
+
+  const names = new Set<string>();
+  const readName = (attr: string) => {
+    const name = attrs.get(attr)?.trim();
+    if (name === undefined) return null;
+    if (!NAME.test(name)) warn(spanOf(attr), "番号の名前は、空白と「{」「}」を使わずに書いてください");
+    else if (names.has(name)) warn(spanOf(attr), `「${name}」という番号が、ほかにもあります。最初のものを使います`);
+    else {
+      names.add(name);
+      return name;
+    }
+    return null;
+  };
+  const common = { counter: readName("counter"), start: number("start") ?? 1 };
+  if (isWritten("start") && !isWritten("counter")) warn(spanOf("start"), "「start」は、「counter」を書いたときだけ使えます");
+
+  const count = number("count");
+  const columns = number("columns");
+  const rows = number("rows");
+  if (count !== null || (columns === null && rows === null)) {
+    const shape = ["columns", "rows"].find((name) => attrs.has(name));
+    if (shape) warn(spanOf(shape), "「columns」と「rows」は、「count」と一緒には使えません。「count」だけを使います");
+    for (const name of ["lastColumns", "gap", "rowCounter", "columnCounter"]) {
+      if (attrs.has(name)) warn(spanOf(name), `「${name}」は、「columns」と「rows」で並べるときだけ使えます`);
+    }
+    // 値の誤りか、値が決まらないために使えないときは、重ねて警告しない
+    if (!["count", "columns", "rows"].some(isWritten)) {
+      warn(element.nameSpan, "「count」か、「columns」と「rows」を書いてください。1回だけ描きます");
+    }
+    return { ...common, grid: null, count: count ?? 1, rowCounter: null, columnCounter: null };
+  }
+
+  for (const [name, value, unit] of [["columns", columns, "列"], ["rows", rows, "段"]] as const) {
+    if (value === null && !isWritten(name)) warn(element.nameSpan, `「${name}」がないため、1${unit}として描きます`);
+  }
+  const width = columns ?? 1;
+  let lastColumns = number("lastColumns") ?? width;
+  if (lastColumns > width) {
+    warn(spanOf("lastColumns"), `「lastColumns」に「${lastColumns}」は指定できません。1〜${width}の整数で指定してください`);
+    lastColumns = width;
+  }
+  return {
+    ...common,
+    grid: { columns: width, rows: rows ?? 1, lastColumns, gap: attrs.get("gap") ?? null },
+    count: width * ((rows ?? 1) - 1) + lastColumns,
+    rowCounter: readName("rowCounter"),
+    columnCounter: readName("columnCounter"),
+  };
+}
+
+/**
+ * くり返しを実行し、段ごとに並べる。格子でなければ1段にまとめる。blanks は、最後の段の右側に空けるマスの数。
+ * 空けるマスも描くため、回数に数える。上限に達したら、そこで止めて cut を true にする。
+ */
+export function runRepeat<T>(
+  { grid, count, start, counter, rowCounter, columnCounter }: Repeat,
+  budget: Budget,
+  turn: (counters: Values, index: number) => T,
+): { rows: T[][]; blanks: number; cut: boolean } {
+  const rows: T[][] = [];
+  for (let i = 0; i < count; i++) {
+    if (budget.used >= MAX_TURNS) return { rows, blanks: 0, cut: true };
+    const column = grid ? i % grid.columns : i;
+    if (column === 0) rows.push([]);
+    const counters = new Map<string, Value>();
+    const add = (name: string | null, value: number) => {
+      if (name !== null) counters.set(name, { text: String(value), decided: true });
+    };
+    add(counter, start + i);
+    add(rowCounter, rows.length);
+    add(columnCounter, column + 1);
+    const { used } = budget;
+    rows.at(-1)!.push(turn(counters, i + 1));
+    // 入れ子は掛け合わせて数える。内側でくり返していれば、外側の分は足さない
+    if (budget.used === used) budget.used++;
+  }
+  const wanted = grid ? grid.columns - grid.lastColumns : 0;
+  const blanks = Math.min(wanted, MAX_TURNS - budget.used);
+  budget.used += blanks;
+  return { rows, blanks, cut: blanks < wanted };
+}
+
+const childrenOf = (name: string): readonly string[] => ALL_ELEMENTS[name]?.children ?? [];
+/** <for> を書ける要素か */
+export const acceptsRepeat = (parent: string) => childrenOf(parent).includes("for");
+/** 格子で並べられる要素か */
+export const acceptsGrid = (parent: string) => childrenOf(parent).includes("column");
+
+/** 何回目のくり返しか */
+export interface Turn {
+  /** 何番目か。入れ子では、外側から順に並べる */
+  path: readonly number[];
+  /** 同じ場所を、全部で何回描いたか */
+  visits: { count: number };
+}
+/** くり返しの中の要素の位置には、何回目かを添える */
+export const turnOf = (span: Span): Turn | undefined => (span as Span & { turn?: Turn }).turn;
+
+/** くり返しのために同じ場所に出た指摘を、1つにまとめる */
+export function mergeTurns(found: readonly (Diagnostic & { turn?: Turn })[]): Diagnostic[] {
+  const merged: { diagnostic: Diagnostic; turn?: Turn; times: number }[] = [];
+  const groups = new Map<string, (typeof merged)[number]>();
+  /** 同じ回の、同じ場所での何個目か */
+  const seen = new Map<string, number>();
+  for (const { turn, ...diagnostic } of found) {
+    const place = `${diagnostic.from}-${diagnostic.to}`;
+    const own = `${place} ${turn?.path.join("-")}`;
+    const order = seen.get(own) ?? 0;
+    seen.set(own, order + 1);
+    const group = turn && groups.get(`${place} ${order}`);
+    if (group) {
+      group.times++;
+      continue;
+    }
+    const added = { diagnostic, turn, times: 1 };
+    merged.push(added);
+    if (turn) groups.set(`${place} ${order}`, added);
+  }
+  return merged.map(({ diagnostic, turn, times }) => {
+    if (!turn || times === turn.visits.count) return diagnostic;
+    const first = turn.path.map((index) => `${index}番目`).join("の");
+    const note = times > 1 ? `${first}など、${times}回` : first;
+    return { ...diagnostic, message: `${diagnostic.message}（${note}）` };
+  });
+}
+
+interface Scope {
+  values: Values;
+  /** 使える名前の種類。見つからないときの説明に使う */
+  kinds: readonly string[];
+  path: readonly number[];
+}
+
+/**
+ * 要素の中のすべての {名前} に値を入れ、<for> を展開する。
+ * 位置は元のコードのまま変えず、くり返しの中では、何回目かを添える。
+ */
+export function expandElement(
+  source: string,
+  root: XmlElement,
+  values: Values,
+  warn: Warn,
+): { root: XmlElement; turns: number } {
+  const budget: Budget = { used: 0 };
+  const visits = new Map<number, Turn["visits"]>();
+  let cutReported = false;
+
+  /** くり返しの中なら、位置に何回目かを添える関数を作る */
+  function marker({ from }: Span, { path }: Scope) {
+    if (path.length === 0) return (span: Span) => span;
+    const visit = visits.get(from) ?? { count: 0 };
+    visit.count++;
+    visits.set(from, visit);
+    const turn: Turn = { path, visits: visit };
+    return (span: Span): Span => ({ ...span, turn }) as Span;
+  }
+
+  function report(names: Set<string>, span: Span, { kinds }: Scope) {
     for (const name of names) {
       const from = source.indexOf(`{${name}}`, span.from);
       const found = from >= 0 && from < span.to;
-      const at = found ? { from, to: from + name.length + 2 } : span;
-      warn(at, `「{${name}}」に当たる <param> はありません。そのまま表示します`);
+      const at = found ? { ...span, from, to: from + name.length + 2 } : span;
+      warn(at, `「{${name}}」に当たる${kinds.join("や")}はありません。そのまま表示します`);
     }
-  };
-  const visit = (element: XmlElement): XmlElement => ({
-    ...element,
-    attrs: element.attrs.flatMap((original) => {
-      const { attr, unknown } = fillAttr(element.name, original, values);
-      report(unknown, original.valueSpan);
-      return attr ? [attr] : [];
-    }),
-    children: joinTexts(source, element.children).map((child) => {
-      if (child.kind === "element") return visit(child);
-      const { text, unknown } = fill(child.text, values);
-      report(unknown, child.span);
-      return { ...child, text };
-    }),
-  });
-  return visit(root);
-}
+  }
 
-const ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&apos;",
-  "\n": "&#10;",
-  "\r": "&#13;",
-  "\t": "&#9;",
-};
-const escapeWith = (pattern: RegExp) => (text: string) => text.replace(pattern, (char) => ESCAPES[char]);
-const escapeValue = escapeWith(/[&<>"'\n\r\t]/g);
-const escapeText = escapeWith(/[&<>]/g);
+  function visitText(text: XmlText, scope: Scope): XmlText {
+    const span = marker(text.span, scope)(text.span);
+    if (scope.values.size === 0) return { ...text, span };
+    const filled = fill(text.text, scope.values);
+    report(filled.unknown, span, scope);
+    return { ...text, span, text: filled.text };
+  }
 
-/** 共通部品のコードに値を入れ、<param> を除く */
-export function fillSource(source: string, values: Values): string {
-  const edits: (Span & { text: string })[] = [];
-  /** 前の空白ごと除く */
-  const remove = ({ from, to }: Span) => {
-    const space = /[ \t\r\n]*$/.exec(source.slice(0, from))![0];
-    edits.push({ from: from - space.length, to, text: "" });
-  };
-  const visit = (element: XmlElement) => {
-    for (const original of element.attrs) {
-      const { attr } = fillAttr(element.name, original, values);
-      if (!attr) remove(original.span);
-      else if (attr !== original) edits.push({ ...original.valueSpan, text: escapeValue(attr.value) });
+  /** 要素自身の属性に値を入れる。中はまだ変えない */
+  function visitTag(element: XmlElement, scope: Scope): XmlElement {
+    const mark = marker(element.span, scope);
+    return {
+      ...element,
+      span: mark(element.span),
+      nameSpan: mark(element.nameSpan),
+      attrs: element.attrs.flatMap((original) => {
+        const marked = { ...original, span: mark(original.span), valueSpan: mark(original.valueSpan) };
+        if (scope.values.size === 0) return [marked];
+        const { attr, unknown } = fillAttr(element.name, marked, scope.values);
+        report(unknown, marked.valueSpan, scope);
+        return attr ? [attr] : [];
+      }),
+    };
+  }
+
+  /** parent は、展開した後に外側になる要素の名前 */
+  function visitChildren(children: XmlElement["children"], parent: string, scope: Scope): XmlElement["children"] {
+    const joined = scope.values.size > 0 ? joinTexts(source, children) : children;
+    return joined.flatMap((child): XmlElement["children"] => {
+      if (child.kind === "text") return [visitText(child, scope)];
+      const tag = visitTag(child, scope);
+      if (child.name === "for" && acceptsRepeat(parent)) return visitRepeat(child, tag, parent, scope);
+      return [{ ...tag, children: visitChildren(child.children, child.name, scope) }];
+    });
+  }
+
+  function visitRepeat(original: XmlElement, tag: XmlElement, parent: string, scope: Scope): XmlElement["children"] {
+    const repeat = readRepeat(tag, original, warn);
+    const { grid } = repeat;
+    if (grid && !acceptsGrid(parent)) {
+      warn(tag.nameSpan, `<${parent}> の中では、「columns」と「rows」で並べられません。「count」を使ってください`);
+      return [];
     }
-    for (const child of joinTexts(source, element.children)) {
-      if (child.kind === "element") {
-        visit(child);
-        continue;
-      }
-      const { text, changed } = fill(child.text, values);
-      if (!changed) continue;
-      const cdata = `<![CDATA[${text.replaceAll("]]>", "]]]]><![CDATA[>")}]]>`;
-      edits.push({ ...child.span, text: isCdata(source, child.span) ? cdata : escapeText(text) });
+    for (const attr of COUNTERS) {
+      const name = repeat[attr as "counter" | "rowCounter" | "columnCounter"];
+      if (name === null || !scope.values.has(name)) continue;
+      const { span } = findAttr(tag, attr)!;
+      warn(span, `「${name}」は、外側の番号か <param> と同じ名前です。この <for> の中では、内側の番号を使います`);
     }
-  };
-  const root = parseXml(source, "component").root!;
-  const params = childrenNamed(root, "param");
-  for (const { span } of params) remove(span);
-  visit({ ...root, children: root.children.filter((child) => !params.includes(child as XmlElement)) });
 
-  // 後ろから書き換え、前の位置をずらさない
-  edits.sort((a, b) => b.from - a.from);
-  return edits.reduce((text, edit) => text.slice(0, edit.from) + edit.text + text.slice(edit.to), source);
+    const { rows, blanks, cut } = runRepeat(repeat, budget, (counters, index) => {
+      const inner: Scope = {
+        values: counters.size > 0 ? new Map([...scope.values, ...counters]) : scope.values,
+        kinds: counters.size > 0 ? [...new Set([...scope.kinds, "番号"])] : scope.kinds,
+        path: [...scope.path, index],
+      };
+      return visitChildren(original.children, grid ? "column" : parent, inner).filter((child) => {
+        if (child.kind === "text" || child.name !== "dialog") return true;
+        warn(child.nameSpan, "<for> の中に <dialog> は書けません");
+        return false;
+      });
+    });
+    if (cut && !cutReported) {
+      cutReported = true;
+      warn(tag.nameSpan, `くり返しは、1画面で合計${MAX_TURNS}回までです。超えた分は表示されません`);
+    }
+    if (!grid) return rows.flat(2);
+
+    const build = (name: string, attrs: Record<string, string | null>, children: XmlElement["children"]): XmlElement => ({
+      ...tag,
+      name,
+      attrs: Object.entries(attrs).flatMap(([attr, value]) =>
+        value === null ? [] : [{ name: attr, value, span: tag.nameSpan, valueSpan: tag.nameSpan }],
+      ),
+      children,
+    });
+    const cell = (children: XmlElement["children"]) => build("column", { width: "fill" }, children);
+    const lines = rows.map((cells, i) => {
+      const empty = Array.from({ length: i === rows.length - 1 ? blanks : 0 }, () => cell([]));
+      return build("row", { gap: grid.gap }, [...cells.map(cell), ...empty]);
+    });
+    return [build("column", { width: "fill", gap: grid.gap }, lines)];
+  }
+
+  const scope: Scope = { values, kinds: values.size > 0 ? [" <param> "] : [], path: [] };
+  const tag = visitTag(root, scope);
+  return { root: { ...tag, children: visitChildren(root.children, root.name, scope) }, turns: budget.used };
 }

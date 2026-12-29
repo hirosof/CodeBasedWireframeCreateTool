@@ -96,13 +96,14 @@ it("共通部品と画面に分けた例は、組み合わせて表示する", (
 });
 
 it("書ける場所と、中に書けるものを定義から作る", () => {
-  expect(describeParents("item")).toBe("`<select>`・`<list>`・`<menu>`・`<tabs>`");
+  expect(describeParents("item")).toBe("`<select>`・`<list>`・`<menu>`・`<tabs>`・`<for>`");
   expect(describeParents("screen")).toBe("最上位・`<project>`");
   expect(describeParents("project")).toBe("最上位");
   expect(describeChildren("project")).toBe("`<screen>`・`<component>`");
-  expect(describeChildren("screen")).toBe("すべての部品・`<dialog>`・`<use>`");
-  expect(describeChildren("td")).toBe("文字・すべての部品・`<use>`");
-  expect(describeChildren("tr")).toBe("`<th>`・`<td>`");
+  expect(describeChildren("screen")).toBe("すべての部品・`<dialog>`・`<for>`・`<use>`");
+  expect(describeChildren("td")).toBe("文字・すべての部品・`<for>`・`<use>`");
+  expect(describeChildren("tr")).toBe("`<th>`・`<td>`・`<for>`");
+  expect(describeChildren("for")).toBe("外側の要素に書けるもの（`<dialog>` を除く）");
   expect(describeChildren("button")).toBe("文字");
   expect(describeChildren("item")).toBe("文字・`<list>`・`<menu>`");
   expect(describeChildren("input")).toBe("なし");

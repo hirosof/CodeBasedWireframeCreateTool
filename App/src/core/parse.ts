@@ -1,10 +1,11 @@
+import { AUTO, NO_EDGES, checkAttrs, parseEdges, parseSize } from "./attrs";
+import type { Attrs } from "./attrs";
 import type {
   Align,
   Choices,
   ComponentContent,
   Diagnostic,
   Dialog,
-  Edges,
   Justify,
   Layout,
   ListContent,
@@ -13,7 +14,6 @@ import type {
   PreviewSize,
   Screen,
   ScreenFrame,
-  Size,
   Span,
   TableCell,
   TextAlign,
@@ -22,9 +22,18 @@ import type {
 } from "./model";
 import { findItems, hasSelectable, selectItem } from "./selectItem";
 import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
-import type { AttrSpec, ElementSpec } from "./spec";
-import { bindValues, childrenNamed, fillElement, readParams, readSets } from "./template";
-import type { Params, Values } from "./template";
+import type { ElementSpec } from "./spec";
+import {
+  MAX_TURNS,
+  bindValues,
+  childrenNamed,
+  expandElement,
+  mergeTurns,
+  readParams,
+  readSets,
+  turnOf,
+} from "./template";
+import type { Params, Turn, Values } from "./template";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -36,50 +45,6 @@ const OMITTED_SIZE: Partial<Record<PartName, { width?: string; height?: string }
   main: { width: "fill", height: "fill" },
   sidebar: { width: "200" },
 };
-type Attrs = Map<string, string>;
-
-const NUMBER = /^\d+(?:\.\d+)?$/;
-const SIGNED_NUMBER = /^-?\d+(?:\.\d+)?$/;
-const AUTO: Size = { kind: "auto" };
-const NO_EDGES: Edges = { top: 0, right: 0, bottom: 0, left: 0 };
-
-function parseSize(value: string): Size | null {
-  if (value === "auto") return AUTO;
-  if (value === "fill") return { kind: "fr", value: 1 };
-  if (NUMBER.test(value)) return { kind: "px", value: Number(value) };
-  const ratio = /^(\d+(?:\.\d+)?)fr$/.exec(value);
-  return ratio && Number(ratio[1]) > 0 ? { kind: "fr", value: Number(ratio[1]) } : null;
-}
-
-/** CSS と同じ順（上、右、下、左）で読む */
-function parseEdges(value: string): Edges | null {
-  const parts = value.trim().split(/\s+/);
-  if (![1, 2, 4].includes(parts.length) || !parts.every((part) => NUMBER.test(part))) return null;
-  const [top, right = top, bottom = top, left = right] = parts.map(Number);
-  return { top, right, bottom, left };
-}
-
-function describeProblem(spec: AttrSpec, value: string): string | null {
-  switch (spec.kind) {
-    case "string":
-      return null;
-    case "number":
-      return NUMBER.test(value) ? null : "0以上の数値で指定してください";
-    case "amount":
-      return NUMBER.test(value) ? null : "0以上の数値で指定してください";
-    case "signed":
-      return SIGNED_NUMBER.test(value) ? null : "数値で指定してください";
-    case "screenHeight":
-      return value === "auto" || NUMBER.test(value) ? null : "0以上の数値か auto で指定してください";
-    case "size":
-      return parseSize(value) ? null : "数値、auto、fill、2fr のような比率のいずれかで指定してください";
-    case "edges":
-      return parseEdges(value) ? null : "0以上の数値を、空白区切りで1つ、2つ、4つのいずれかで指定してください";
-    case "enum":
-      return spec.values.includes(value) ? null : `使える値は ${spec.values.join("、")} です`;
-  }
-}
-
 function isPart(name: string): name is PartName {
   return Object.hasOwn(PART_SPECS, name);
 }
@@ -104,6 +69,8 @@ function describeMisplaced(name: string): string {
     case "th":
     case "td":
       return `<${name}> は <tr> の中にだけ書けます`;
+    case "for":
+      return "<for> は、部品を並べられる所と、<list>、<menu>、<tabs>、<select>、<table>、<tr> の中にだけ書けます";
     default:
       return `<${name}> はここには書けません`;
   }
@@ -119,8 +86,8 @@ export type FindComponent = (name: string) => CallableComponent | "unknown" | "b
 
 export interface CallableComponent {
   params: Params;
-  /** 値を渡したときの中身と、渡したために出る誤り */
-  call(passed: Values): { content: ComponentContent; problems: Diagnostic[] };
+  /** 値を渡したときの中身、中のくり返しの回数、渡したために出る誤り */
+  call(passed: Values): { content: ComponentContent; turns: number; problems: Diagnostic[] };
 }
 
 export const COMPONENT_PROBLEMS = {
@@ -174,15 +141,21 @@ export function parseComponent(
   source: string,
   find: FindComponent,
   passed: Values = new Map(),
-): { content: ComponentContent | null; params: Params; preview: PreviewSize; diagnostics: Diagnostic[] } {
-  const { root, attrs, content, params, diagnostics } = parseRoot(source, "component", find, passed);
+): {
+  content: ComponentContent | null;
+  params: Params;
+  turns: number;
+  preview: PreviewSize;
+  diagnostics: Diagnostic[];
+} {
+  const { root, attrs, content, params, turns, diagnostics } = parseRoot(source, "component", find, passed);
   const width = attrs?.get("previewWidth");
   const height = attrs?.get("previewHeight") ?? "auto";
   const preview = {
     width: width === undefined ? null : Number(width),
     height: height === "auto" ? null : Number(height),
   };
-  return { content: root && content, params, preview, diagnostics };
+  return { content: root && content, params, turns, preview, diagnostics };
 }
 
 /** 読み取った <item> */
@@ -194,7 +167,7 @@ interface ItemSource {
   open: boolean;
 }
 
-type RootResult = { params: Params; diagnostics: Diagnostic[] } & (
+type RootResult = { params: Params; turns: number; diagnostics: Diagnostic[] } & (
   | { root: null; attrs: null; content: null }
   | { root: XmlElement; attrs: Attrs; content: ComponentContent }
 );
@@ -207,52 +180,34 @@ function parseRoot(
 ): RootResult {
   const { root: written, errors } = parseXml(source, rootName);
   const failed = (diagnostics: Diagnostic[]) =>
-    ({ root: null, attrs: null, content: null, params: new Map(), diagnostics }) as const;
+    ({ root: null, attrs: null, content: null, params: new Map(), turns: 0, diagnostics }) as const;
   if (!written) return failed(errors);
   if (written.name !== rootName) {
     const message = `最上位の要素は <${rootName}> にしてください（現在は <${written.name}>）`;
     return failed([{ ...written.nameSpan, severity: "error", message }]);
   }
 
-  const diagnostics: Diagnostic[] = [];
-  const warn = (span: Span, message: string) => {
-    diagnostics.push({ from: span.from, to: span.to, severity: "warning", message });
+  const found: (Diagnostic & { turn?: Turn })[] = [];
+  const add = (severity: Diagnostic["severity"]) => (span: Span, message: string) => {
+    found.push({ from: span.from, to: span.to, severity, message, turn: turnOf(span) });
   };
-  const fail = (span: Span, message: string) => {
-    diagnostics.push({ from: span.from, to: span.to, severity: "error", message });
-  };
+  const warn = add("warning");
+  const fail = add("error");
+  /** くり返した回数。呼び出した共通部品の中の分も足す */
+  let turns = 0;
 
-  /** 共通部品の param を読み、中の {名前} に値を入れる。param は部品ではないため除く */
-  function applyParams(component: XmlElement): { root: XmlElement; params: Params } {
+  /** 共通部品の param を読む。param は部品ではないため除く */
+  function takeParams(component: XmlElement): { root: XmlElement; params: Params } {
     const elements = childrenNamed(component, "param");
-    if (elements.length === 0) return { root: component, params: new Map() };
     for (const param of elements) {
       readAttrs(param, PROJECT_SPECS.param);
       warnContent(param);
     }
-    const params = readParams(component, warn);
     const children = component.children.filter((child) => !elements.includes(child as XmlElement));
-    const root = { ...component, children };
-    return { root: params.size > 0 ? fillElement(source, root, bindValues(params, passed), warn) : root, params };
+    return { root: { ...component, children }, params: readParams(component, warn) };
   }
 
-  /** 正しい属性だけを取り出す。誤りは警告し、省略と同じ扱いにする */
-  function readAttrs(element: XmlElement, spec: ElementSpec): Attrs {
-    const values: Attrs = new Map();
-    for (const attr of element.attrs) {
-      if (!Object.hasOwn(spec.attrs, attr.name)) {
-        warn(attr.span, `<${element.name}> に「${attr.name}」という属性はありません`);
-        continue;
-      }
-      const problem = describeProblem(spec.attrs[attr.name], attr.value);
-      if (problem) {
-        warn(attr.span, `「${attr.name}」に「${attr.value}」は指定できません。${problem}`);
-      } else {
-        values.set(attr.name, attr.value);
-      }
-    }
-    return values;
-  }
+  const readAttrs = (element: XmlElement, spec: ElementSpec): Attrs => checkAttrs(element, spec, warn);
 
   const attrSpan = (element: XmlElement, name: string): Span =>
     element.attrs.find((attr) => attr.name === name)?.span ?? element.nameSpan;
@@ -317,7 +272,12 @@ function parseRoot(
         warn(span, `「${name}」の「${param}」に、<set> で値を渡してください`);
       }
     }
-    const { content, problems } = component.call(passed);
+    const { content, problems, ...called } = component.call(passed);
+    if (called.turns > 0 && turns + called.turns > MAX_TURNS) {
+      warn(span, `くり返しが、1画面の上限（合計${MAX_TURNS}回）を超えるため、「${name}」は表示されません`);
+      return null;
+    }
+    turns += called.turns;
     if (problems.length > 0) {
       const rest = problems.length > 1 ? `（ほか${problems.length - 1}件）` : "";
       warn(span, `「${name}」に渡した値で、中に誤りが出ます。${problems[0].message}${rest}`);
@@ -794,7 +754,9 @@ function parseRoot(
         places.push(child.nameSpan);
       } else if (child.kind === "element" && child.name === "use") {
         const use = readUse(child);
-        if (use && use.content.dialogs.length > 0) {
+        if (use && use.content.dialogs.length > 0 && turnOf(child.span)) {
+          warn(attrSpan(child, "component"), `「${use.name}」は <dialog> を入れた共通部品のため、<for> の中には書けません`);
+        } else if (use && use.content.dialogs.length > 0) {
           for (const name of ["width", "height", "margin"]) {
             if (!use.attrs.has(name)) continue;
             warn(attrSpan(child, name), `<dialog> を入れた共通部品の呼び出しでは、「${name}」は使えません`);
@@ -839,7 +801,11 @@ function parseRoot(
     };
   }
 
-  const { root, params } = rootName === "component" ? applyParams(written) : { root: written, params: new Map() };
+  const { root: body, params } =
+    rootName === "component" ? takeParams(written) : { root: written, params: new Map() };
+  const expanded = expandElement(source, body, bindValues(params, passed), warn);
+  const { root } = expanded;
+  turns = expanded.turns;
   const attrs = readAttrs(root, { ...STRUCTURE_SPECS, ...PROJECT_SPECS }[rootName]);
   const { children, places, ...layers } = readLayers(root);
   let { dialogs } = layers;
@@ -850,6 +816,6 @@ function parseRoot(
     dialogs = [];
   }
   const content = { ...readLayout(attrs), children, dialogs };
-  diagnostics.sort((a, b) => a.from - b.from);
-  return { root, attrs, content, params, diagnostics };
+  const diagnostics = mergeTurns(found).sort((a, b) => a.from - b.from);
+  return { root, attrs, content, params, turns, diagnostics };
 }

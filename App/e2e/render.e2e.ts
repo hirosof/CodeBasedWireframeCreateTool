@@ -138,3 +138,40 @@ test("書き足した dialog は、すぐに表示する", async ({ app }) => {
   await expect(app.preview.getByText("書き足した文字")).toBeVisible();
   await expect(app.preview.getByRole("combobox", { name: "表示するダイアログ" })).toHaveText("追加");
 });
+
+test("for の格子は、文字の長さによらず列の幅をそろえ、最後の段の右側を空ける", async ({ app }) => {
+  await app.write(
+    `<screen version="1" name="格子" width="620" height="auto">
+    <for columns="3" rows="2" lastColumns="2" gap="10" counter="n">
+        <box title="商品{n}" padding="8"><text>説明{n}</text></box>
+    </for>
+    <for columns="2" rows="1" counter="n"><text>とても長い文字とても長い文字とても長い文字とても長い文字とても長い文字とても長い文字{n}</text></for>
+</screen>`,
+  );
+  await expect(app.problems).toContainText("問題はありません");
+  const boxes = [];
+  for (const n of [1, 2, 3, 4, 5]) boxes.push(await boxOf(app.preview.getByText(`説明${n}`, { exact: true })));
+  await expect(app.preview.getByText("説明6")).toHaveCount(0);
+
+  const step = boxes[1].x - boxes[0].x;
+  expect(step).toBeGreaterThan(100);
+  expect(boxes[2].x - boxes[1].x).toBeCloseTo(step, 0);
+  expect(boxes[1].y).toBeCloseTo(boxes[0].y, 0);
+  // 2段目は、1段目の1列目と2列目の真下に並ぶ
+  expect(boxes[3].x).toBeCloseTo(boxes[0].x, 0);
+  expect(boxes[4].x).toBeCloseTo(boxes[1].x, 0);
+  expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
+});
+
+test("for で、一覧の項目と表の行をくり返す", async ({ app }) => {
+  await app.write(
+    `<screen version="1" name="項目" width="400" height="auto">
+    <list><for count="3" counter="n"><item>お知らせ{n}</item></for></list>
+    <table><tr><th>番号</th></tr><for count="2" counter="n" start="101"><tr><td>{n}</td></tr></for></table>
+</screen>`,
+  );
+  await expect(app.problems).toContainText("問題はありません");
+  for (const text of ["お知らせ1", "お知らせ3", "101", "102"]) {
+    await expect(app.preview.getByText(text, { exact: true })).toBeVisible();
+  }
+});

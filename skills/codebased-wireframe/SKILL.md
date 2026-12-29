@@ -209,6 +209,10 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 - `<dialog>`：画面の中央か端に重ねる領域
 
+### くり返し：[reference/repeat.md](reference/repeat.md)
+
+- `<for>`：同じ形のくり返し
+
 ### 画面と項目：[reference/structure.md](reference/structure.md)
 
 - `<screen>`：1つの画面。最上位に書く

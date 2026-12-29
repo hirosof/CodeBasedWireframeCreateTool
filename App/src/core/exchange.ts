@@ -1,4 +1,5 @@
 import type { ComponentContent, Span } from "./model";
+import { REPEATED, expandSource, indentLike, innerOf, trimLines } from "./expandSource";
 import { COMPONENT_PROBLEMS, parseComponent, parseScreen } from "./parse";
 import type { EntryKind, EntrySource, ProjectEntry } from "./project";
 import { nameOf, normalize, splitProject } from "./project";
@@ -6,7 +7,8 @@ import { takeImported } from "./projectEdit";
 import { findItems } from "./selectItem";
 import type { ItemPlace } from "./selectItem";
 import { LAYOUT, PROJECT_SPECS } from "./spec";
-import { bindValues, childrenNamed as childrenOf, fillSource, readParams, readSets } from "./template";
+import { MAX_TURNS, bindValues, childrenNamed as childrenOf, readParams, readSets } from "./template";
+import type { Values } from "./template";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -44,32 +46,6 @@ export function readImportFile(
 }
 
 class ExpandError extends Error {}
-
-/** 開始タグと終了タグの間。中身がなければ空文字 */
-function innerOf(source: string, element: XmlElement): string {
-  const raw = source.slice(element.span.from, element.span.to);
-  const end = raw.lastIndexOf("</");
-  // 引用符の中の > は、タグの終わりではない
-  const open = /^<(?:"[^"]*"|'[^']*'|[^>"'])*>/.exec(raw)![0];
-  return open.endsWith("/>") ? "" : raw.slice(open.length, end);
-}
-
-/** 2行目以降の字下げを、最初の行に合わせて減らす */
-function trimLines(inner: string): string {
-  const indent = /^[ \t]*(?=\S)/m.exec(inner)?.[0] ?? "";
-  return inner
-    .split("\n")
-    .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line))
-    .join("\n")
-    .trim();
-}
-
-/** もとの場所の字下げを、2行目以降に付ける */
-function indentLike(text: string, source: string, position: number): string {
-  const line = source.slice(source.lastIndexOf("\n", position - 1) + 1, position);
-  const indent = /^[ \t]*/.exec(line)![0];
-  return text.replace(/\n(?=[^\n])/g, `\n${indent}`);
-}
 
 const pickAttrs = (source: string, element: XmlElement, names: readonly string[]) =>
   element.attrs
@@ -138,6 +114,8 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
     code: string;
     root: XmlElement;
     content: ComponentContent;
+    /** 中でくり返した回数 */
+    turns: number;
   }
   const cache = new Map<string, Component>();
 
@@ -153,9 +131,10 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
     const key = JSON.stringify([name, ...passed]);
     const cached = cache.get(key);
     if (cached) return cached;
-    const code = expand(fillSource(original, bindValues(params, passed)), "component", [...callers, name]);
+    const { code, turns } = expand(original, "component", [...callers, name], bindValues(params, passed));
     const component: Component = {
       code,
+      turns,
       root: parseXml(code, "component").root!,
       // 展開した後なので、ほかの共通部品は呼び出していない
       content: parseComponent(code, () => "unknown").content!,
@@ -164,10 +143,19 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
     return component;
   }
 
-  function replaceUse(source: string, use: XmlElement, callers: readonly string[]): string {
+  /** used は、これまでにくり返した回数 */
+  function replaceUse(
+    source: string,
+    use: XmlElement,
+    callers: readonly string[],
+    used: number,
+  ): { text: string; turns: number } {
     const name = normalize(use.attrs.find((attr) => attr.name === "component")?.value ?? "");
     if (name === "") throw new ExpandError("「component」のない <use> があります");
-    const { content, ...component } = resolve(name, use, callers);
+    const { content, turns, ...component } = resolve(name, use, callers);
+    const isRepeated = use.attrs.some((attr) => attr.name === REPEATED);
+    // 画面でも表示しないもの
+    if ((turns > 0 && used + turns > MAX_TURNS) || (isRepeated && content.dialogs.length > 0)) return { text: "", turns: 0 };
     let { code, root } = component;
     const selected = use.attrs.find((attr) => attr.name === "selected");
     const place = selected && findItems(content, normalize(selected.value))[0];
@@ -176,32 +164,43 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
       root = parseXml(code, "component").root!;
     }
     const inner = innerOf(code, root);
-    if (content.dialogs.length > 0) return indentLike(trimLines(inner), source, use.span.from);
+    if (content.dialogs.length > 0) {
+      return { text: indentLike(trimLines(inner), source, use.span.from), turns };
+    }
     const tag = `<column${pickAttrs(source, use, SIZE_ATTRS)}${pickAttrs(code, root, LAYOUT_ATTRS)}`;
     const column = inner.trim() === "" ? `${tag} />` : `${tag}>${inner}</column>`;
-    return indentLike(column, source, use.span.from);
+    return { text: indentLike(column, source, use.span.from), turns };
   }
 
-  /** 中の use を、すべて置き換える */
-  function expand(source: string, kind: "screen" | "component", callers: readonly string[]): string {
+  /** 値を入れ、くり返しを展開してから、中の use をすべて置き換える */
+  function expand(
+    original: string,
+    kind: "screen" | "component",
+    callers: readonly string[],
+    values?: Values,
+  ): { code: string; turns: number } {
+    const { code: source, ...expanded } = expandSource(original, kind, values);
+    let { turns } = expanded;
     let result = "";
     let position = 0;
     const visit = (element: XmlElement) => {
       if (element.name === "use") {
-        result += source.slice(position, element.span.from) + replaceUse(source, element, callers);
+        const replaced = replaceUse(source, element, callers, turns);
+        turns += replaced.turns;
+        result += source.slice(position, element.span.from) + replaced.text;
         position = element.span.to;
         return;
       }
       for (const child of element.children) if (child.kind === "element") visit(child);
     };
     visit(parseXml(source, kind).root!);
-    return result + source.slice(position);
+    return { code: result + source.slice(position), turns };
   }
 
   const { code } = entries.find((entry) => entry.id === id)!;
   if (!parseScreen(code).screen) return { error: "XML に誤りがあります" };
   try {
-    const source = expand(code, "screen", []);
+    const { code: source } = expand(code, "screen", []);
     const root = parseXml(source).root!;
     const version = root.attrs.some(({ name }) => name === "version") ? "" : ' version="1"';
     const { to } = root.nameSpan;

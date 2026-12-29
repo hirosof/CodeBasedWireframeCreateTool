@@ -47,7 +47,7 @@ describe("use", () => {
 
   it("1画面のファイルと、部品を置けない場所では出さない", () => {
     expect(complete("<screen><|</screen>", FILE)).not.toContain("use");
-    expect(complete("<list><|</list>", SCREEN)).toEqual(["item"]);
+    expect(complete("<list><|</list>", SCREEN)).toEqual(["item", "for"]);
   });
 
   it("共通部品の名前を、記号を置き換えて候補に出す", () => {
@@ -57,6 +57,17 @@ describe("use", () => {
     ]);
     expect(complete('<component><use component="|"/></component>', COMPONENT)).toEqual([]);
   });
+});
+
+it("for の中では、外側の要素に書けるものだけを出す", () => {
+  expect(complete("<screen><list><for><|</for></list></screen>", SCREEN)).toEqual(["item", "for"]);
+  expect(complete("<screen><table><tr><for><|</for></tr></table></screen>", SCREEN)).toEqual(["th", "td", "for"]);
+  const inScreen = complete("<screen><for><for><|</for></for></screen>", SCREEN);
+  expect(inScreen).toEqual(expect.arrayContaining(["box", "use", "for"]));
+  expect(inScreen).not.toContain("item");
+  expect(inScreen).not.toContain("dialog");
+  expect(complete("<screen><for><|</for></screen>", FILE)).not.toContain("use");
+  expect(complete("<screen><for |></for></screen>", SCREEN)).toContain("lastColumns");
 });
 
 it("param は共通部品の直下、set は use の中だけに出す", () => {

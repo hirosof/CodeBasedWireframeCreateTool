@@ -10,6 +10,8 @@ export type AttrSpec =
   | { kind: "signed" }
   /** 大きさ（px）ではない、0以上の数値 */
   | { kind: "amount" }
+  /** min 以上の整数 */
+  | { kind: "integer"; min: 0 | 1 }
   | { kind: "size" }
   /** 画面の高さ。数値か auto */
   | { kind: "screenHeight" }
@@ -87,18 +89,18 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
 export const PART_NAMES = Object.keys(PART_ATTRS) as WfNode["type"][];
 
 const PART_CHILDREN: Partial<Record<WfNode["type"], readonly string[]>> = {
-  row: PART_NAMES,
-  column: PART_NAMES,
-  header: PART_NAMES,
-  footer: PART_NAMES,
-  main: PART_NAMES,
-  sidebar: PART_NAMES,
-  box: PART_NAMES,
-  select: ["item"],
-  list: ["item"],
-  menu: ["item"],
-  tabs: ["item"],
-  table: ["tr"],
+  row: [...PART_NAMES, "for"],
+  column: [...PART_NAMES, "for"],
+  header: [...PART_NAMES, "for"],
+  footer: [...PART_NAMES, "for"],
+  main: [...PART_NAMES, "for"],
+  sidebar: [...PART_NAMES, "for"],
+  box: [...PART_NAMES, "for"],
+  select: ["item", "for"],
+  list: ["item", "for"],
+  menu: ["item", "for"],
+  tabs: ["item", "for"],
+  table: ["tr", "for"],
 };
 
 export const PART_SPECS = Object.fromEntries(
@@ -114,7 +116,7 @@ export const DEVICES = {
   desktop: { width: 1280, height: 800 },
 } as const;
 
-const CELL: ElementSpec = { attrs: { width: NUMBER, textAlign: TEXT_ALIGN }, children: PART_NAMES };
+const CELL: ElementSpec = { attrs: { width: NUMBER, textAlign: TEXT_ALIGN }, children: [...PART_NAMES, "for"] };
 
 /** 部品以外の要素 */
 export const STRUCTURE_SPECS = {
@@ -131,7 +133,7 @@ export const STRUCTURE_SPECS = {
       url: STRING,
       ...LAYOUT,
     },
-    children: [...PART_NAMES, "dialog"],
+    children: [...PART_NAMES, "dialog", "for"],
   },
   dialog: {
     attrs: {
@@ -143,13 +145,28 @@ export const STRUCTURE_SPECS = {
       ...SIZE,
       ...LAYOUT,
     },
-    children: [...PART_NAMES, "dialog"],
+    children: [...PART_NAMES, "dialog", "for"],
   },
   // 内側に書けるのは、項目を持つ部品と同じものだけ。解析で確かめる
   item: { attrs: { name: STRING, text: STRING, open: BOOLEAN }, children: ["list", "menu"] },
-  tr: { attrs: {}, children: ["th", "td"] },
+  tr: { attrs: {}, children: ["th", "td", "for"] },
   th: CELL,
   td: CELL,
+  // 中に書けるのは、外側の要素に書けるものだけ。展開した後に、外側の要素として確かめる
+  for: {
+    attrs: {
+      count: { kind: "integer", min: 0 },
+      columns: { kind: "integer", min: 1 },
+      rows: { kind: "integer", min: 1 },
+      lastColumns: { kind: "integer", min: 1 },
+      gap: NUMBER,
+      counter: STRING,
+      start: { kind: "integer", min: 0 },
+      rowCounter: STRING,
+      columnCounter: STRING,
+    },
+    children: [...PART_NAMES, "item", "tr", "th", "td", "for"],
+  },
 } satisfies Record<string, ElementSpec>;
 
 export const ELEMENTS: Record<string, ElementSpec> = { ...STRUCTURE_SPECS, ...PART_SPECS };
@@ -168,7 +185,7 @@ export const PROJECT_SPECS = {
       previewHeight: { kind: "screenHeight" },
       ...LAYOUT,
     },
-    children: ["param", ...PART_NAMES, "dialog", "use"],
+    children: ["param", ...PART_NAMES, "dialog", "use", "for"],
   },
   use: { attrs: { component: STRING, selected: STRING, ...COMMON }, children: ["set"] },
   param: { attrs: { name: STRING, default: STRING, description: STRING }, children: [] },
