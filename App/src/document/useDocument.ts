@@ -2,7 +2,6 @@ import { computed, ref, shallowRef } from "vue";
 import { DEFAULT_FORMAT, decodeText, encodeText, suggestFileName } from "../core/textFile";
 import type { TextFormat } from "../core/textFile";
 import { newFileCode } from "../core/newFile";
-import type { NewFile } from "../core/newFile";
 import { guessFileTitle, joinProject, projectFileTitle, splitProject } from "../core/project";
 import type { Project } from "../core/project";
 import { firstElementName } from "../core/xml";
@@ -28,17 +27,20 @@ export interface DocumentState {
   format: TextFormat;
 }
 
+/** 新しいファイルとして開くコード */
+export interface StartingFile {
+  code: string;
+  /** 貼り付けたものか */
+  pasted: boolean;
+}
+
 export interface DocumentDialogs {
   /** 未保存の変更をどうするか */
   confirmUnsaved(name: string): Promise<"save" | "discard" | "cancel">;
   /** ほかで変更されたファイルをどうするか */
   confirmOverwrite(name: string): Promise<"overwrite" | "saveAs" | "cancel">;
-  /** 新しいファイルの種類、名前、サイズ。取り消されたら null。sample と paste は、続けてサンプルかコードを聞く */
-  askNewFile(): Promise<NewFile | "sample" | "paste" | null>;
-  /** サンプルを選んで、そのコードを返す */
-  askSample(): Promise<string | null>;
-  /** 貼り付けたコードを返す */
-  askPaste(): Promise<string | null>;
+  /** 新しいファイルを、作る、サンプルから選ぶ、貼り付ける、のどれかで始める。取り消されたら null */
+  askNewFile(tab: "form" | "sample"): Promise<StartingFile | null>;
   notify(kind: "success" | "error", message: string): void;
 }
 
@@ -207,24 +209,14 @@ export function useDocument(options: {
     return answer === "discard";
   }
 
-  async function createNew() {
+  /** tab は、最初に見せる始め方 */
+  async function createNew(tab: "form" | "sample" = "form") {
     if (!(await canLeave())) return;
-    const file = await dialogs.askNewFile();
-    if (!file) return;
-    if (file === "paste") {
-      const source = await dialogs.askPaste();
-      // 貼ったものは開き直せないため、未保存として扱う。捨てたときは、最小の画面に戻る
-      if (source !== null) load({ ...createState(source), savedCode: NEW_SCREEN });
-      return;
-    }
-    const source = file === "sample" ? await dialogs.askSample() : newFileCode(file);
-    if (source !== null) load(createState(source));
-  }
-
-  /** 選んだサンプルを、新しいファイルとして開く */
-  async function openSample() {
-    const source = await dialogs.askSample();
-    if (source !== null && (await canLeave())) load(createState(source));
+    const start = await dialogs.askNewFile(tab);
+    if (!start) return;
+    const state = createState(start.code);
+    // 貼ったものは開き直せないため、未保存として扱う。捨てたときは、最小の画面に戻る
+    load(start.pasted ? { ...state, savedCode: NEW_SCREEN } : state);
   }
 
   /** ファイルを選んで、文字として読む。取り消されたときや、読めなければ null */
@@ -322,7 +314,6 @@ export function useDocument(options: {
     load,
     revert,
     createNew: exclusive(createNew),
-    openSample: exclusive(openSample),
     open: exclusive(open),
     pickImport: exclusive(pickImport),
     buildScreen,

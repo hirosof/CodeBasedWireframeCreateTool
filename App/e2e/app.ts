@@ -51,8 +51,9 @@ export class App {
   /** 新しいファイルとして開く、貼り付けの画面を出す */
   async openPaste() {
     await this.button("新規").click();
-    await this.dialog("新規作成").getByRole("button", { name: "コードを貼り付け" }).click();
-    return this.dialog("コードを貼り付け");
+    const dialog = this.dialog("新規作成");
+    await dialog.getByRole("tab", { name: "コードを貼り付け" }).click();
+    return dialog;
   }
 
   /** コードを貼り付けて、新しいファイルとして開く */

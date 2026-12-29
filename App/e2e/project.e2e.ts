@@ -181,6 +181,78 @@ test.describe("コードの貼り付け", () => {
   });
 });
 
+test.describe("新規作成", () => {
+  test("始め方をタブで選び、切り替えても入力と大きさが変わらない", async ({ app }) => {
+    await app.button("新規").click();
+    const dialog = app.dialog("新規作成");
+    const tab = (name: string) => dialog.getByRole("tab", { name, exact: true });
+    const name = dialog.getByRole("textbox", { name: "名前" });
+    const code = dialog.getByRole("textbox", { name: "コード" });
+    await expect(tab("新しく作る")).toHaveAttribute("aria-selected", "true");
+    await expect(name).toBeFocused();
+    await name.fill("下書き");
+    const size = async () => {
+      const { width, height } = (await dialog.boundingBox())!;
+      return { width, height };
+    };
+    // 開くときの動きが終わるのを待つ
+    await expect.poll(async () => (await size()).width % 1).toBe(0);
+    const before = await size();
+
+    await tab("コードを貼り付け").click();
+    await expect(code).toBeFocused();
+    await code.fill(screenWith("貼った文字"));
+    expect(await size()).toEqual(before);
+    await tab("サンプル").click();
+    await expect(dialog.getByRole("button", { name: "一覧画面" })).toBeVisible();
+    expect(await size()).toEqual(before);
+    await tab("コードを貼り付け").click();
+    await expect(code).toHaveValue(screenWith("貼った文字"));
+    await tab("新しく作る").click();
+    await expect(name).toHaveValue("下書き");
+
+    // 取り消すと、次は最初から始める
+    await dialog.getByRole("button", { name: "キャンセル" }).click();
+    await expect(dialog).toHaveCount(0);
+    await app.button("新規").click();
+    await expect(name).toHaveValue("無題");
+    await name.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(app.code).toContainText('name="無題"');
+  });
+
+  test("矢印キーで移り、Enter で選ぶ", async ({ app, page }) => {
+    await app.button("新規").click();
+    const dialog = app.dialog("新規作成");
+    await dialog.getByRole("tab", { name: "新しく作る" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    const paste = dialog.getByRole("tab", { name: "コードを貼り付け" });
+    await expect(paste).toBeFocused();
+    await expect(paste).toHaveAttribute("aria-selected", "false");
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByRole("textbox", { name: "コード" })).toBeFocused();
+  });
+
+  test("画面1つを選んでいる間だけ、プロジェクトに変えられることを添える", async ({ app }) => {
+    await app.button("新規").click();
+    const dialog = app.dialog("新規作成");
+    const note = dialog.getByText("プロジェクトに変えられます");
+    await expect(note).toBeVisible();
+    await dialog.getByRole("radio", { name: "プロジェクト" }).click();
+    await expect(note).toHaveCount(0);
+  });
+
+  test("案内の「サンプルを開く」は、サンプルのタブで始める", async ({ app, page }) => {
+    await page.getByRole("button", { name: "サンプルを開く" }).click();
+    const dialog = app.dialog("新規作成");
+    await expect(dialog.getByRole("tab", { name: "サンプル" })).toHaveAttribute("aria-selected", "true");
+    await dialog.getByRole("button", { name: "複数の画面と共通部品" }).click();
+    await expect(entries(app).first()).toHaveText("ホーム");
+    await expect(app.problems).toContainText("問題はありません");
+  });
+});
+
 /** 閉じる途中の表示を1コマずつ控える。閉じ終わったら、開いていたときの表示と一緒に返す */
 async function recordClosing(page: Page, close: () => Promise<void>) {
   const opened = await page.evaluateHandle(() => {

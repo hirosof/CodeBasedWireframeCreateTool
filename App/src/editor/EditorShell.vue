@@ -37,7 +37,6 @@ import type { PngImages, PngScope, PngStyle } from "./PngDialog.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
-import SampleDialog from "./SampleDialog.vue";
 import SampleGuide from "./SampleGuide.vue";
 import SettingsDialog from "./SettingsDialog.vue";
 import { EVEN, clampRatio } from "./splitRatio";
@@ -49,8 +48,7 @@ import { useEntryActions } from "./useEntryActions";
 import { importRequest } from "./useImportPrompt";
 import { nameRequest } from "./useNamePrompt";
 import { askNewFile, newRequest } from "./useNewPrompt";
-import { askPaste, pasteRequest } from "./usePastePrompt";
-import { askSample, sampleRequest } from "./useSamplePrompt";
+import { pasteRequest } from "./usePastePrompt";
 import type { CompletionScope } from "./schema";
 import type { Params } from "../core/template";
 import { useReference } from "./useReference";
@@ -94,8 +92,6 @@ const doc = useDocument({
         ],
       )) ?? "cancel",
     askNewFile,
-    askSample,
-    askPaste,
     notify: (kind, message) => {
       toast.add({ title: message, color: kind, duration: kind === "error" ? 8000 : 2500 });
     },
@@ -443,7 +439,6 @@ const covered = computed(
     confirmRequest.value !== null ||
     nameRequest.value !== null ||
     newRequest.value !== null ||
-    sampleRequest.value !== null ||
     pasteRequest.value !== null ||
     importRequest.value !== null ||
     projectCodeOpen.value ||
@@ -515,7 +510,7 @@ watch(
         {{ text }}
       </button>
     </nav>
-    <SampleGuide v-if="narrow && untouched && pane !== 'reference'" @open="doc.openSample()" />
+    <SampleGuide v-if="narrow && untouched && pane !== 'reference'" @open="doc.createNew('sample')" />
     <div class="body">
       <div v-if="narrow && listOpen && !unsplit" class="backdrop" @click="listOpen = false"></div>
       <EntryList
@@ -670,7 +665,7 @@ watch(
           <SampleGuide
             v-if="untouched && !narrow"
             v-show="!referenceVisible"
-            @open="doc.openSample()"
+            @open="doc.createNew('sample')"
           />
           <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
             <!-- 縮めても元の大きさの場所を取るため、外側で縮めた後の大きさにする -->
@@ -743,7 +738,6 @@ watch(
     <ConfirmDialog />
     <NameDialog />
     <NewDialog />
-    <SampleDialog />
     <PasteDialog />
     <ImportDialog />
   </div>

@@ -10,15 +10,16 @@ export interface PasteAnswer {
 }
 
 interface PasteRequest {
-  /** 入れる先のプロジェクト。新しいファイルとして開くなら null */
-  project: Project | null;
+  /** 入れる先のプロジェクト */
+  project: Project;
   resolve: (answer: PasteAnswer | null) => void;
 }
 
 export const pasteRequest = shallowRef<PasteRequest | null>(null);
 
-function request(project: Project | null): Promise<PasteAnswer | null> {
-  return new Promise((resolve) => {
+/** 今のプロジェクトに入れるコードを貼ってもらう。取り消されたら null */
+export const askPasteInto = (project: Project) =>
+  new Promise<PasteAnswer | null>((resolve) => {
     pasteRequest.value = {
       project,
       resolve: (answer) => {
@@ -27,10 +28,3 @@ function request(project: Project | null): Promise<PasteAnswer | null> {
       },
     };
   });
-}
-
-/** 新しいファイルとして開くコードを貼ってもらう。取り消されたら null */
-export const askPaste = async () => (await request(null))?.pasted.code ?? null;
-
-/** 今のプロジェクトに入れるコードを貼ってもらう。取り消されたら null */
-export const askPasteInto = (project: Project) => request(project);

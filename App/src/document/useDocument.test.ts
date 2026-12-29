@@ -3,6 +3,7 @@ import { toBytes } from "../platform/types";
 import type { FilePlatform } from "../platform/types";
 import { NEW_SCREEN, createState, useDocument } from "./useDocument";
 import type { DocumentDialogs } from "./useDocument";
+import { newFileCode } from "../core/newFile";
 import { splitProject } from "../core/project";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -41,12 +42,7 @@ beforeEach(() => {
   dialogs = {
     confirmUnsaved: vi.fn(async () => "cancel" as const),
     confirmOverwrite: vi.fn(async () => "cancel" as const),
-    askNewFile: vi.fn(async () => ({
-      project: null,
-      screen: { name: "A", size: { device: "phone" as const }, frame: null },
-    })),
-    askSample: vi.fn(async () => "サンプル"),
-    askPaste: vi.fn(async () => "<screen/>"),
+    askNewFile: vi.fn(async () => ({ code: '<screen version="1" name="A" device="phone">\n\n</screen>\n', pasted: false })),
     notify: vi.fn(),
   };
 });
@@ -294,10 +290,11 @@ describe("未保存の変更", () => {
 
   it("新規作成でプロジェクトを選ぶと、最初の画面を編集する", async () => {
     const doc = setup();
-    dialogs.askNewFile.mockResolvedValue({
+    const code = newFileCode({
       project: "P",
       screen: { name: "A", size: { width: 600, height: null }, frame: null },
     });
+    dialogs.askNewFile.mockResolvedValue({ code, pasted: false });
     await doc.createNew();
     expect(doc.code.value).toBe('<screen name="A" width="600" height="auto">\n\n</screen>');
     await doc.saveAs();
@@ -305,28 +302,24 @@ describe("未保存の変更", () => {
   });
 
   it("サンプルを、保存先のない新しいファイルとして開く", async () => {
-    dialogs.askNewFile.mockResolvedValue("sample");
+    dialogs.askNewFile.mockResolvedValue({ code: "サンプル", pasted: false });
     const doc = setup();
     await doc.open();
-    await doc.createNew();
+    await doc.createNew("sample");
     expect([doc.code.value, doc.dirty.value, doc.file.value.fileRef]).toEqual(["サンプル", false, null]);
+    expect(dialogs.askNewFile).toHaveBeenLastCalledWith("sample");
 
+    // 未保存の確認で取り消すと、始め方を聞かない
     doc.code.value = "変更";
-    await doc.openSample();
-    expect([doc.code.value, dialogs.confirmUnsaved.mock.calls.length]).toEqual(["変更", 1]);
+    await doc.createNew("sample");
+    expect([doc.code.value, dialogs.askNewFile.mock.calls.length]).toEqual(["変更", 1]);
     dialogs.confirmUnsaved.mockResolvedValue("discard");
-    await doc.openSample();
+    await doc.createNew("sample");
     expect(doc.code.value).toBe("サンプル");
-
-    dialogs.askSample.mockResolvedValue(null as never);
-    doc.code.value = "変更";
-    await doc.openSample();
-    await doc.createNew();
-    expect(doc.code.value).toBe("変更");
   });
 
   it("貼り付けたコードを、保存先のない、未保存の新しいファイルとして開く", async () => {
-    dialogs.askNewFile.mockResolvedValue("paste");
+    dialogs.askNewFile.mockResolvedValue({ code: "<screen/>", pasted: true });
     const doc = setup();
     await doc.open();
     await doc.createNew();
@@ -334,14 +327,14 @@ describe("未保存の変更", () => {
 
     // 確認で取り消すと、貼った内容が残る
     await doc.createNew();
-    expect([doc.code.value, dialogs.askPaste.mock.calls.length]).toEqual(["<screen/>", 1]);
+    expect([doc.code.value, dialogs.askNewFile.mock.calls.length]).toEqual(["<screen/>", 1]);
 
     dialogs.confirmUnsaved.mockResolvedValue("discard");
-    dialogs.askPaste.mockResolvedValue('<project><screen name="a"/></project>');
+    dialogs.askNewFile.mockResolvedValue({ code: '<project><screen name="a"/></project>', pasted: true });
     await doc.createNew();
     expect([doc.code.value, doc.project.value?.entries.length]).toEqual(['<screen name="a"/>', 1]);
 
-    dialogs.askPaste.mockResolvedValue(null as never);
+    dialogs.askNewFile.mockResolvedValue(null as never);
     await doc.createNew();
     expect(doc.code.value).toBe('<screen name="a"/>');
 
@@ -363,8 +356,7 @@ describe("未保存の変更", () => {
 
   it("誤りのあるプロジェクトを貼ると、全体を1つのコードとして開き、.wfproj で保存する", async () => {
     const broken = '<project name="P"><screen></project>';
-    dialogs.askNewFile.mockResolvedValue("paste");
-    dialogs.askPaste.mockResolvedValue(broken);
+    dialogs.askNewFile.mockResolvedValue({ code: broken, pasted: true });
     const doc = setup();
     await doc.createNew();
     expect([doc.code.value, doc.unsplit.value]).toEqual([broken, true]);
@@ -378,7 +370,7 @@ describe("未保存の変更", () => {
 
   it("新規作成を取り消すと、保存しないを選んでいても、変更を保つ", async () => {
     dialogs.confirmUnsaved.mockResolvedValue("discard");
-    dialogs.askNewFile.mockResolvedValue(null);
+    dialogs.askNewFile.mockResolvedValue(null as never);
     const doc = setup();
     doc.code.value = "変更";
     await doc.createNew();

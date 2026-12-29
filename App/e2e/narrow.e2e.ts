@@ -53,3 +53,21 @@ test("ツールバーのボタンが、はみ出さず、文字も潰れない",
     expect(crushed).toEqual([]);
   }
 });
+
+for (const width of [320, 390]) {
+  test(`新規作成のタブと下のボタンが、幅${width}でも1行に収まる`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await app.button("新規").tap();
+    const dialog = app.dialog("新規作成");
+    const tabs = dialog.getByRole("tab");
+    await expect(tabs).toHaveCount(3);
+    for (const tab of await tabs.all()) {
+      await tab.tap();
+      const crushed = await tab.locator("span").evaluate((span) => span.scrollWidth > span.clientWidth);
+      expect(crushed, "潰れた文字").toBe(false);
+      const buttons = await dialog.getByRole("button", { name: /^(キャンセル|作成|開く)$/ }).all();
+      const tops = await Promise.all(buttons.map(async (button) => (await button.boundingBox())!.y));
+      expect(new Set(tops.map(Math.round)).size).toBe(1);
+    }
+  });
+}
