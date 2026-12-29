@@ -58,7 +58,7 @@ ChatGPT や Claude などの AI に、このツールで開けるコードを書
 
 | AI | 渡すもの | 渡し方 |
 |---|---|---|
-| Claude のアプリ | [Releases](https://github.com/hirosof/CodeBasedWireframeCreateTool/releases) の `ai-skill.zip` | 展開せずに、プラグインとしてアップロードする。一度入れれば、プロジェクトごとに置かなくてよい |
+| スキルをアップロードできる AI のアプリ（Claude、ChatGPT、Gemini で確認） | [Releases](https://github.com/hirosof/CodeBasedWireframeCreateTool/releases) の `ai-skill.zip` | 展開せずに、スキルかプラグインとしてアップロードする。一度入れれば、頼むたびに渡さなくてよい |
 | Claude Code など、スキルを読む AI | Releases の `ai-skill.zip` | 展開してできる `codebased-wireframe` フォルダーを、使うプロジェクトの `.claude/skills/` に置く |
 | そのほかの AI | Releases の `ai-guide.md` | ファイルを添付する。URL を読める AI には、[公開ページの説明](https://hirosof.github.io/CodeBasedWireframeCreateTool/ai-guide.md)の URL を渡してもよい |
 
@@ -66,7 +66,7 @@ ChatGPT や Claude などの AI に、このツールで開けるコードを書
 
 - 使っているアプリと同じバージョンの説明を渡してください。公開ページの説明は、常に最新のブラウザ版に合わせています。
 - アップロードしたものは、自動では更新されません。アプリを更新したら、新しい `ai-skill.zip` を入れ直してください。
-- プラグインと `.claude/skills/` は、どちらか1つにしてください。両方に入れると2つ並び、どちらが使われるか決まらないため、古いほうの説明で書かれることがあります。
+- Claude では、アップロードと `.claude/skills/` は、どちらか1つにしてください。両方に入れると2つ並び、どちらが使われるか決まらないため、古いほうの説明で書かれることがあります。
 - 誤りがあると、アプリに行番号と理由が表示されます。その文を AI に伝えて、直してもらってください。
 
 書いたワイヤーフレームを元に、HTML を作らせることもできます。同じ説明と一緒に `.wfdata` か `.wfproj` を渡して、「HTML 化をお願いします」のように頼みます。
