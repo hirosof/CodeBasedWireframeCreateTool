@@ -124,6 +124,30 @@ ${" ".repeat(12)}
   await expect(app.problems).toContainText("問題はありません");
 });
 
+test("{ を書くと使える名前を補完し、置き換わる所に色を付ける", async ({ app, page }) => {
+  await app.write(`<screen version="1" name="番号" width="400" height="300">
+    <for count="2" counter="番号">
+        <text text="" />
+        <text>{なし}</text>
+    </for>
+</screen>`);
+  const options = page.locator(".cm-tooltip-autocomplete li");
+  const colored = app.code.locator(".cm-filledName");
+  await expect(colored).toHaveCount(0);
+
+  await app.code.getByText('text=""').click();
+  await page.keyboard.press("End");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("商品{");
+  await expect(options).toHaveText([/番号.*通し番号/]);
+  // 出た直後のキーは、候補に渡らない（上のテストと同じ）
+  await page.waitForTimeout(200);
+  await page.keyboard.press("Tab");
+  await expect(app.code).toContainText('<text text="商品{番号}" />');
+  await expect(colored).toHaveText(["{番号}"]);
+  await expect(app.preview.getByText("商品2", { exact: true })).toBeVisible();
+});
+
 test.describe("コードの貼り付け", () => {
   test("前後に文章があっても、コードだけを新しいファイルとして開く", async ({ app, page }) => {
     await app.paste(`次のコードです。\n\n\`\`\`xml\n${screenWith("貼った文字")}\`\`\`\n\n以上です。`);

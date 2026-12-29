@@ -26,6 +26,7 @@ import type { Diagnostic, Span } from "../core/model";
 import { completeDialogButtons } from "./dialogButtons";
 import { diffLines } from "./diffLines";
 import { lineWrap } from "./lineWrap";
+import { completePlaceholder, placeholderColors } from "./placeholders";
 import { createCompletionSource } from "./schema";
 import type { CompletionScope } from "./schema";
 
@@ -110,6 +111,8 @@ const createState = (doc: string) =>
       autoCloseTags,
       xmlLanguage.data.of({ autocomplete: completeXml }),
       xmlLanguage.data.of({ autocomplete: completeDialogButtons }),
+      xmlLanguage.data.of({ autocomplete: completePlaceholder }),
+      placeholderColors,
       lintGutter(),
       indentUnit.of(INDENT),
       // Esc の直後の Tab は CodeMirror が処理せず、コード欄の外へ移動できる

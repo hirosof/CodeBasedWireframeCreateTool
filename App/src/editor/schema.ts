@@ -7,9 +7,10 @@ import { escapeAttr } from "../core/newFile";
 import { ELEMENT_DOCS, findAttrDoc, isElementName, plainText } from "../core/reference";
 import { ALL_ELEMENTS, ELEMENTS } from "../core/spec";
 import type { AttrSpec } from "../core/spec";
-import type { Param, Params } from "../core/template";
-import { parseXml } from "../core/xml";
+import type { Params } from "../core/template";
 import type { SyntaxNode } from "@lezer/common";
+import { describeParam } from "./describeParam";
+import { closest, isElement, nameOf, readAttr } from "./xmlNodes";
 
 /** 補完の候補を決めるための、コード欄に表示しているものの情報 */
 export interface CompletionScope {
@@ -52,58 +53,27 @@ function unusableInFor(state: EditorState, pos: number): string[] {
   return ALL_ELEMENTS.for.children.filter((name) => !usable.includes(name)).flatMap((name) => [name, `<${name}`]);
 }
 
-const tagOf = (element: SyntaxNode) => element.getChild("OpenTag") ?? element.getChild("SelfClosingTag");
-
-/** 要素の属性の値。書かれていないか、書きかけなら空文字 */
-function readAttr(state: EditorState, element: SyntaxNode, name: string): string {
-  const slice = ({ from, to }: SyntaxNode) => state.sliceDoc(from, to);
-  for (const attr of tagOf(element)?.getChildren("Attribute") ?? []) {
-    const key = attr.getChild("AttributeName");
-    if (!key || slice(key) !== name) continue;
-    // 「&amp;」などを文字に戻す
-    return parseXml(`<a ${slice(attr)} />`).root?.attrs[0].value.trim() ?? "";
-  }
-  return "";
-}
-
-/** 補完に添える説明。長い既定の値は途中までにする */
-function describeParam({ initial, description }: Param): string {
-  const value = initial?.replace(/\s+/g, " ").trim() ?? "";
-  const short = value.length > 20 ? `${value.slice(0, 20)}…` : value;
-  const usage = initial === null ? "必須" : `既定：${short || "空"}`;
-  return description ? `${description}（${usage}）` : usage;
-}
-
 /** カーソルが set の name の値にあるときの、渡せる値の候補。ほかの場所では null */
 function listSetNames(
   state: EditorState,
   pos: number,
   components: ReadonlyMap<string, Params>,
 ): Completion[] | null {
-  const nameOf = (element: SyntaxNode) => {
-    const name = tagOf(element)?.getChild("TagName");
-    return name ? state.sliceDoc(name.from, name.to) : "";
-  };
-  const closest = (from: SyntaxNode | null, matches: (node: SyntaxNode) => boolean) => {
-    let node = from;
-    while (node && !matches(node)) node = node.parent;
-    return node;
-  };
-  const isUse = (node: SyntaxNode) => node.name === "Element" && nameOf(node) === "use";
+  const isUse = (node: SyntaxNode) => isElement(node) && nameOf(state, node) === "use";
 
   const inner = syntaxTree(state).resolveInner(pos, -1);
   const attr = closest(inner, ({ name }) => name === "Attribute")?.getChild("AttributeName");
-  const set = closest(inner, ({ name }) => name === "Element");
-  if (!attr || state.sliceDoc(attr.from, attr.to) !== "name" || !set || nameOf(set) !== "set") return null;
+  const set = closest(inner, isElement);
+  if (!attr || state.sliceDoc(attr.from, attr.to) !== "name" || !set || nameOf(state, set) !== "set") return null;
   const use = closest(set.parent, isUse);
-  const params = use && components.get(readAttr(state, use, "component").replace(/\s+/g, " "));
+  const params = use && components.get((readAttr(state, use, "component") ?? "").replace(/\s+/g, " ").trim());
   if (!params) return [];
 
   // 書きかけの set が閉じていないと、後ろの set はその中にあるように読まれるため、深さによらず集める
   const written = new Set<string>();
   use.cursor().iterate(({ node }) => {
-    if (node.name !== "Element" || node.from === set.from || nameOf(node) !== "set") return;
-    if (closest(node.parent, isUse)?.from === use.from) written.add(readAttr(state, node, "name"));
+    if (!isElement(node) || node.from === set.from || nameOf(state, node) !== "set") return;
+    if (closest(node.parent, isUse)?.from === use.from) written.add(readAttr(state, node, "name")?.trim() ?? "");
   });
   return [...params]
     .filter(([name]) => !written.has(name))

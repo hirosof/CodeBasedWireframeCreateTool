@@ -29,7 +29,8 @@ export type Params = ReadonlyMap<string, Param>;
 
 export const ignore: Warn = () => {};
 
-const NAME = /^[^\s{}]+$/;
+/** 値と番号の名前に使える文字 */
+export const NAME = /^[^\s{}]+$/;
 const PLACEHOLDER = /\{([^\s{}]+)\}/g;
 
 const findAttr = (element: XmlElement, name: string) => element.attrs.find((attr) => attr.name === name);
@@ -103,7 +104,7 @@ export function fill(text: string, values: Values) {
 const COUNTERS: readonly string[] = ["counter", "rowCounter", "columnCounter"];
 
 /** 値を入れない属性。名前など、固定で書くもの */
-function isFixed(element: string, attr: string): boolean {
+export function isFixed(element: string, attr: string): boolean {
   if (element === "component") return !Object.hasOwn(LAYOUT, attr);
   if (element === "for") return COUNTERS.includes(attr);
   return element === "param" || (element === "use" && attr === "component") || (element === "set" && attr === "name");

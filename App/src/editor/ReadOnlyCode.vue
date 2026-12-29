@@ -5,6 +5,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView, basicSetup } from "codemirror";
 import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
 import { lineWrap } from "./lineWrap";
+import { placeholderColors } from "./placeholders";
 
 /** 表示している間に内容や設定は変わらない前提で、作るときに1回だけ読む */
 const props = defineProps<{ code: string; dark: boolean; wrap: boolean; label: string }>();
@@ -21,6 +22,7 @@ onMounted(() => {
         props.dark ? oneDark : [],
         props.wrap ? lineWrap : [],
         xmlLanguage,
+        placeholderColors,
         // 入力はできないが、カーソルを置いて選択やコピーができる
         EditorState.readOnly.of(true),
         EditorView.contentAttributes.of({ "aria-label": props.label, "aria-readonly": "true" }),
