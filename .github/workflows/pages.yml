@@ -1,4 +1,4 @@
-# main にプッシュすると、ブラウザ版を GitHub Pages に公開する
+# main にプッシュすると、テストと画面の確認の後に、ブラウザ版を GitHub Pages に公開する
 name: ブラウザ版の公開
 
 on:
@@ -34,8 +34,34 @@ jobs:
         with:
           path: App/dist
 
+  # 画面の確認。ビルドと並行して動かし、失敗したら公開しない
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: App
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      # 用意されている Chrome を使うため、ブラウザは入れない
+      - run: npm run e2e
+      # 原因を調べられるよう、操作の記録を残す
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: App/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
   deploy:
-    needs: build
+    needs: [build, e2e]
     runs-on: ubuntu-latest
     permissions:
       pages: write
