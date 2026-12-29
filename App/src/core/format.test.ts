@@ -142,6 +142,18 @@ it("100文字を超える表の行は、セルごとに改行する", () => {
   );
 });
 
+it("set は、属性の数によらず1行に1つずつ書く", () => {
+  check(
+    '<screen><use component="a"><set name="x" value="1"/><set name="y" value="2"/></use></screen>',
+    `<screen>
+    <use component="a">
+        <set name="x" value="1" />
+        <set name="y" value="2" />
+    </use>
+</screen>`,
+  );
+});
+
 it("長い属性や文章は折り返さない", () => {
   const text = "長い文章。".repeat(50);
   check(`<screen><text>${text}</text></screen>`, `<screen>\n    <text>${text}</text>\n</screen>`);

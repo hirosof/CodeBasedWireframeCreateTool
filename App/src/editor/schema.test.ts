@@ -17,9 +17,17 @@ const complete = (source: string, scope: CompletionScope): string[] =>
   open(source, scope)?.options.map(({ label }) => label) ?? [];
 
 const FILE: CompletionScope = { root: "screen", components: null };
-const SCREEN: CompletionScope = { root: "screen", components: ["上部", 'a&"b'] };
-const COMPONENT: CompletionScope = { root: "component", components: [] };
-const PROJECT: CompletionScope = { root: "project", components: [] };
+const param = (initial: string | null, description = "") => ({ initial, description });
+const PARAMS = new Map([
+  ["title", param("情報", "見出し")],
+  ["subname", param("情報")],
+  ["content", param(null, "本文")],
+  ['a&"b', param("", "空の値")],
+  ["long", param("とても長い既定の値を書いたときの、途中まで")],
+]);
+const SCREEN: CompletionScope = { root: "screen", components: new Map([["上部", new Map()], ['a&"b', PARAMS]]) };
+const COMPONENT: CompletionScope = { root: "component", components: new Map() };
+const PROJECT: CompletionScope = { root: "project", components: new Map() };
 
 describe("最上位の要素", () => {
   it.each([
@@ -48,6 +56,58 @@ describe("use", () => {
       '"a&amp;&quot;b"',
     ]);
     expect(complete('<component><use component="|"/></component>', COMPONENT)).toEqual([]);
+  });
+});
+
+it("param は共通部品の直下、set は use の中だけに出す", () => {
+  expect(complete("<component><|</component>", COMPONENT)).toContain("param");
+  expect(complete("<component><row><|</row></component>", COMPONENT)).not.toContain("param");
+  expect(complete("<screen><use><|</use></screen>", SCREEN)).toEqual(["set"]);
+  expect(complete("<screen><|</screen>", SCREEN)).not.toContain("set");
+});
+
+describe("set の name", () => {
+  const inUse = (inner: string) => `<screen><use component="a&amp;&quot;b">${inner}</use></screen>`;
+
+  it("呼び出している共通部品の値を、説明を添えて宣言した順に出す", () => {
+    const result = open(inUse('<set name="|" />'), SCREEN)!;
+    expect(result.options.map(({ label, detail }) => [label, detail])).toEqual([
+      ['"title"', "見出し（既定：情報）"],
+      ['"subname"', "既定：情報"],
+      ['"content"', "本文（必須）"],
+      ['"a&amp;&quot;b"', "空の値（既定：空）"],
+      ['"long"', "既定：とても長い既定の値を書いたときの、途中ま…"],
+    ]);
+    expect(result.options.map(({ boost }) => boost)).toEqual([0, -1, -2, -3, -4].map((n) => expect.closeTo(n)));
+  });
+
+  it("ほかの set に書いた名前は除き、書き直している名前は残す", () => {
+    const written = '<set name="title" value="1" />';
+    const others = ['"subname"', '"content"', '"a&amp;&quot;b"', '"long"'];
+    expect(complete(inUse(`${written}\n<set name="|" />`), SCREEN)).toEqual(others);
+    expect(complete(inUse(`<set name="|" />\n${written}`), SCREEN)).toEqual(others);
+    expect(complete(inUse(`<set name="|"\n${written}`), SCREEN)).toEqual(others);
+    expect(complete(inUse(`<set name="|">\n${written}`), SCREEN)).toEqual(others);
+    expect(complete(inUse(`<set name="title|" />\n<set name="a&amp;&quot;b" value="" />`), SCREEN)).toEqual([
+      '"title"',
+      '"subname"',
+      '"content"',
+      '"long"',
+    ]);
+  });
+
+  it("別の use に書いた名前は除かない", () => {
+    const other = '<use component="上部"><set name="title" value="1" /></use>';
+    expect(complete(`<screen>${inUse('<set name="|"')}${other}</screen>`, SCREEN)).toHaveLength(5);
+    expect(complete(`<screen>${other}${inUse('<set name="|" />')}</screen>`, SCREEN)).toHaveLength(5);
+  });
+
+  it("共通部品が決まらないときや、ほかの属性では出さない", () => {
+    expect(complete('<screen><use><set name="|" /></use></screen>', SCREEN)).toEqual([]);
+    expect(complete('<screen><use component="なし"><set name="|" /></use></screen>', SCREEN)).toEqual([]);
+    expect(complete('<screen><use component="上部"><set name="|" /></use></screen>', SCREEN)).toEqual([]);
+    expect(complete(inUse('<set value="|" />'), SCREEN)).toEqual([]);
+    expect(complete(inUse("<set |/>"), SCREEN)).toEqual(["name", "value"]);
   });
 });
 

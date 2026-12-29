@@ -3,6 +3,7 @@ import { computed, shallowRef, watch } from "vue";
 import type { Diagnostic, Screen } from "../core/model";
 import { createProjectParser, splitProject } from "../core/project";
 import type { EntryKind, EntrySource } from "../core/project";
+import type { Params } from "../core/template";
 import type { useDocument } from "../document/useDocument";
 
 /** 一覧、プレビュー、エラー表示に出す、1つの画面か共通部品 */
@@ -17,6 +18,8 @@ export interface EntryView {
   /** XML として壊れている間は、直前の正常な内容。なければ null */
   screen: Screen | null;
   broken: boolean;
+  /** 共通部品に渡せる値 */
+  params: Params;
   diagnostics: Diagnostic[];
 }
 
@@ -42,7 +45,7 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
     const sources = listSources();
     const results = parse(sources);
     items.value = sources.map(({ id, kind, code: source }) => {
-      const { name, fileTitle, screen, diagnostics } = results.get(id)!;
+      const { name, fileTitle, screen, params, diagnostics } = results.get(id)!;
       return {
         id,
         kind,
@@ -51,6 +54,7 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
         code: source,
         screen: screen ?? previous.get(id) ?? null,
         broken: screen === null,
+        params,
         diagnostics,
       };
     });

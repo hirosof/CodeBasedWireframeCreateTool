@@ -2,8 +2,10 @@ import type { SyntaxNode } from "@lezer/common";
 import { parser } from "@lezer/xml";
 import type { Diagnostic, Screen } from "./model";
 import { parseComponent, parseScreen } from "./parse";
-import type { FindComponent } from "./parse";
+import type { CallableComponent, FindComponent } from "./parse";
 import { DEVICES } from "./spec";
+import { readParams } from "./template";
+import type { Params } from "./template";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -137,6 +139,8 @@ export interface EntryResult {
   fileTitle: string;
   /** XML として壊れている場合は null。共通部品は、単独で表示するための画面にする */
   screen: Screen | null;
+  /** 共通部品に渡せる値。壊れている間は、直前の正常な内容から読む */
+  params: Params;
   diagnostics: Diagnostic[];
 }
 
@@ -217,7 +221,31 @@ export function createProjectParser() {
       return found;
     }
 
-    const contents = new Map<string, ReturnType<FindComponent>>();
+    /** 値を渡せる形にする。渡した値ごとに、中身を作り直す */
+    function createCallable(code: string, find: FindComponent): CallableComponent | "broken" {
+      const { content, params, diagnostics } = parseComponent(code, find);
+      if (!content) return "broken";
+      const isKnown = (problem: Diagnostic) =>
+        diagnostics.some(({ from, to, message }) => from === problem.from && to === problem.to && message === problem.message);
+      const called = new Map<string, ReturnType<CallableComponent["call"]>>();
+      return {
+        params,
+        call(passed) {
+          if (passed.size === 0) return { content, problems: [] };
+          const key = JSON.stringify([...passed]);
+          let result = called.get(key);
+          if (!result) {
+            const parsed = parseComponent(code, find, passed);
+            // 既定の値でも出る誤りは、共通部品の側に出す
+            result = { content: parsed.content!, problems: parsed.diagnostics.filter((d) => !isKnown(d)) };
+            called.set(key, result);
+          }
+          return result;
+        },
+      };
+    }
+
+    const callables = new Map<string, ReturnType<FindComponent>>();
     /** from は、呼び出す側の共通部品の名前。画面から呼び出すときは null */
     const findFrom =
       (from: string | null): FindComponent =>
@@ -226,12 +254,12 @@ export function createProjectParser() {
         if (component === undefined) return "unknown";
         if (component === null) return "broken";
         if (from !== null && from !== "" && reach([name]).has(from)) return "cycle";
-        let content = contents.get(name);
-        if (content === undefined) {
-          content = parseComponent(component.code, findFrom(name)).content ?? "broken";
-          contents.set(name, content);
+        let callable = callables.get(name);
+        if (callable === undefined) {
+          callable = createCallable(component.code, findFrom(name));
+          callables.set(name, callable);
         }
-        return content;
+        return callable;
       };
 
     const screens = entries
@@ -250,7 +278,7 @@ export function createProjectParser() {
       entries.map(({ id, kind, code }) => {
         const name = names.get(id)!;
         const root = roots.get(id);
-        let result: Omit<EntryResult, "name" | "fileTitle">;
+        let result: Omit<EntryResult, "name" | "fileTitle" | "params">;
         if (kind === "screen") {
           result = parseScreen(code, findFrom(null));
         } else {
@@ -282,7 +310,9 @@ export function createProjectParser() {
         }
         seen.add(key);
         const exportName = root ? readAttr(root, "exportName") : guessAttr(code, "exportName");
-        return [id, { name, fileTitle: exportName || name, ...result }];
+        const good = kind === "component" ? lastGood.get(id) : undefined;
+        const params: Params = good ? readParams(good.root) : new Map();
+        return [id, { name, fileTitle: exportName || name, params, ...result }];
       }),
     );
   };

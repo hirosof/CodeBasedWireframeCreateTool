@@ -23,6 +23,8 @@ import type {
 import { findItems, hasSelectable, selectItem } from "./selectItem";
 import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 import type { AttrSpec, ElementSpec } from "./spec";
+import { bindValues, childrenNamed, fillElement, readParams, readSets } from "./template";
+import type { Params, Values } from "./template";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -85,6 +87,8 @@ function isPart(name: string): name is PartName {
 /** 本来の場所以外に書かれた要素への説明 */
 function describeMisplaced(name: string): string {
   if (name === "use") return "<use> はここには書けません";
+  if (name === "param") return "<param> は <component> の直下にだけ書けます";
+  if (name === "set") return "<set> は <use> の中にだけ書けます";
   if (name === "project") return "<project> は .wfproj の最上位にだけ書けます";
   if (name === "component") return "<component> は <project> の直下にだけ書けます";
   if (!Object.hasOwn(ELEMENTS, name)) return `<${name}> という要素はありません`;
@@ -111,7 +115,13 @@ const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
  * 共通部品を名前で探す。使えないときは理由を返す。
  * unknown は定義がない、broken は XML が壊れている、cycle は呼び出しが循環する。
  */
-export type FindComponent = (name: string) => ComponentContent | "unknown" | "broken" | "cycle";
+export type FindComponent = (name: string) => CallableComponent | "unknown" | "broken" | "cycle";
+
+export interface CallableComponent {
+  params: Params;
+  /** 値を渡したときの中身と、渡したために出る誤り */
+  call(passed: Values): { content: ComponentContent; problems: Diagnostic[] };
+}
 
 export const COMPONENT_PROBLEMS = {
   unknown: "という共通部品はありません",
@@ -163,15 +173,16 @@ function readFrame(
 export function parseComponent(
   source: string,
   find: FindComponent,
-): { content: ComponentContent | null; preview: PreviewSize; diagnostics: Diagnostic[] } {
-  const { root, attrs, content, diagnostics } = parseRoot(source, "component", find);
+  passed: Values = new Map(),
+): { content: ComponentContent | null; params: Params; preview: PreviewSize; diagnostics: Diagnostic[] } {
+  const { root, attrs, content, params, diagnostics } = parseRoot(source, "component", find, passed);
   const width = attrs?.get("previewWidth");
   const height = attrs?.get("previewHeight") ?? "auto";
   const preview = {
     width: width === undefined ? null : Number(width),
     height: height === "auto" ? null : Number(height),
   };
-  return { content: root && content, preview, diagnostics };
+  return { content: root && content, params, preview, diagnostics };
 }
 
 /** 読み取った <item> */
@@ -183,19 +194,24 @@ interface ItemSource {
   open: boolean;
 }
 
-type RootResult = { diagnostics: Diagnostic[] } & (
+type RootResult = { params: Params; diagnostics: Diagnostic[] } & (
   | { root: null; attrs: null; content: null }
   | { root: XmlElement; attrs: Attrs; content: ComponentContent }
 );
 
-function parseRoot(source: string, rootName: "screen" | "component", find: FindComponent): RootResult {
-  const { root, errors } = parseXml(source, rootName);
+function parseRoot(
+  source: string,
+  rootName: "screen" | "component",
+  find: FindComponent,
+  passed: Values = new Map(),
+): RootResult {
+  const { root: written, errors } = parseXml(source, rootName);
   const failed = (diagnostics: Diagnostic[]) =>
-    ({ root: null, attrs: null, content: null, diagnostics }) as const;
-  if (!root) return failed(errors);
-  if (root.name !== rootName) {
-    const message = `最上位の要素は <${rootName}> にしてください（現在は <${root.name}>）`;
-    return failed([{ ...root.nameSpan, severity: "error", message }]);
+    ({ root: null, attrs: null, content: null, params: new Map(), diagnostics }) as const;
+  if (!written) return failed(errors);
+  if (written.name !== rootName) {
+    const message = `最上位の要素は <${rootName}> にしてください（現在は <${written.name}>）`;
+    return failed([{ ...written.nameSpan, severity: "error", message }]);
   }
 
   const diagnostics: Diagnostic[] = [];
@@ -205,6 +221,20 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
   const fail = (span: Span, message: string) => {
     diagnostics.push({ from: span.from, to: span.to, severity: "error", message });
   };
+
+  /** 共通部品の param を読み、中の {名前} に値を入れる。param は部品ではないため除く */
+  function applyParams(component: XmlElement): { root: XmlElement; params: Params } {
+    const elements = childrenNamed(component, "param");
+    if (elements.length === 0) return { root: component, params: new Map() };
+    for (const param of elements) {
+      readAttrs(param, PROJECT_SPECS.param);
+      warnContent(param);
+    }
+    const params = readParams(component, warn);
+    const children = component.children.filter((child) => !elements.includes(child as XmlElement));
+    const root = { ...component, children };
+    return { root: params.size > 0 ? fillElement(source, root, bindValues(params, passed), warn) : root, params };
+  }
 
   /** 正しい属性だけを取り出す。誤りは警告し、省略と同じ扱いにする */
   function readAttrs(element: XmlElement, spec: ElementSpec): Attrs {
@@ -262,16 +292,35 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
   /** use が呼び出す共通部品。使えなければ null */
   function readUse(element: XmlElement) {
     const attrs = readAttrs(element, PROJECT_SPECS.use);
-    warnContent(element);
+    for (const child of element.children) {
+      if (child.kind === "element" && child.name === "set") {
+        readAttrs(child, PROJECT_SPECS.set);
+        warnContent(child);
+      } else if (child.kind === "element" || child.text.trim() !== "") {
+        warn(child.kind === "element" ? child.nameSpan : child.span, "<use> の中に書けるのは <set> だけです");
+      }
+    }
     const name = normalize(attrs.get("component") ?? "");
     if (name === "") {
       fail(element.nameSpan, "「component」に、共通部品の名前を書いてください");
       return null;
     }
-    const content = find(name);
-    if (typeof content === "string") {
-      fail(attrSpan(element, "component"), `「${name}」${COMPONENT_PROBLEMS[content]}`);
+    const span = attrSpan(element, "component");
+    const component = find(name);
+    if (typeof component === "string") {
+      fail(span, `「${name}」${COMPONENT_PROBLEMS[component]}`);
       return null;
+    }
+    const passed = readSets(element, name, component.params, warn);
+    for (const [param, { initial }] of component.params) {
+      if (initial === null && !passed.has(param)) {
+        warn(span, `「${name}」の「${param}」に、<set> で値を渡してください`);
+      }
+    }
+    const { content, problems } = component.call(passed);
+    if (problems.length > 0) {
+      const rest = problems.length > 1 ? `（ほか${problems.length - 1}件）` : "";
+      warn(span, `「${name}」に渡した値で、中に誤りが出ます。${problems[0].message}${rest}`);
     }
     return { name, attrs, content: applySelected(element, attrs, name, content) };
   }
@@ -790,6 +839,7 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
     };
   }
 
+  const { root, params } = rootName === "component" ? applyParams(written) : { root: written, params: new Map() };
   const attrs = readAttrs(root, { ...STRUCTURE_SPECS, ...PROJECT_SPECS }[rootName]);
   const { children, places, ...layers } = readLayers(root);
   let { dialogs } = layers;
@@ -801,5 +851,5 @@ function parseRoot(source: string, rootName: "screen" | "component", find: FindC
   }
   const content = { ...readLayout(attrs), children, dialogs };
   diagnostics.sort((a, b) => a.from - b.from);
-  return { root, attrs, content, diagnostics };
+  return { root, attrs, content, params, diagnostics };
 }

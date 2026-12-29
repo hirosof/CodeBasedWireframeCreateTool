@@ -64,6 +64,66 @@ test.describe("プロジェクト", () => {
   });
 });
 
+test("渡した値を表示し、誤りは呼び出した画面に出す", async ({ app }) => {
+  await app.paste(`<project version="1" name="値">
+    <component name="カード">
+        <param name="名前" default="買い物" />
+        <param name="種類" default="" />
+        <box title="{名前}"><badge variant="{種類}">{名前}用</badge></box>
+    </component>
+    <screen name="一覧" width="400" height="300">
+        <use component="カード" />
+        <use component="カード"><set name="名前" value="旅行" /><set name="種類" value="primary" /></use>
+    </screen>
+</project>`);
+  await expect(app.preview.getByText("買い物用")).toBeVisible();
+  await expect(app.preview.getByText("旅行用")).toBeVisible();
+  await expect(app.problems).toContainText("問題はありません");
+
+  await app.write(`<screen name="一覧" width="400" height="300">
+    <use component="カード"><set name="種類" value="赤" /></use>
+</screen>`);
+  await expect(app.problems).toContainText("「カード」に渡した値で、中に誤りが出ます");
+  await expect(app.preview.getByText("買い物用")).toBeVisible();
+
+  // 共通部品だけなら、既定の値で表示する
+  await entries(app).filter({ hasText: "カード" }).click();
+  await expect(app.code).toContainText("{名前}用");
+  await expect(app.preview.getByText("買い物用")).toBeVisible();
+});
+
+test("set の name に、渡せる値を補完で選べる", async ({ app, page }) => {
+  await app.paste(`<project version="1" name="値">
+    <component name="確認">
+        <param name="title" default="情報" description="見出し" />
+        <param name="subname" default="情報" />
+        <param name="content" />
+        <dialog name="確認_{subname}" title="{title}"><text>{content}</text></dialog>
+    </component>
+    <screen name="一覧" width="400" height="300">
+        <use component="確認">
+            <set name="title" value="例" />
+${" ".repeat(12)}
+        </use>
+    </screen>
+</project>`);
+  const options = page.locator(".cm-tooltip-autocomplete li");
+  await app.code.getByText('value="例"').click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.type('<set name="');
+  await expect(options).toHaveText([/subname.*既定：情報/, /content.*必須/]);
+
+  // 出た直後のキーは、誤操作を防ぐため候補に渡らない（CodeMirror の interactionDelay、75ミリ秒）
+  await page.waitForTimeout(200);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(' value="本文" />');
+  await expect(app.code).toContainText('<set name="content" value="本文" />');
+  await expect(app.problems).toContainText("問題はありません");
+});
+
 test.describe("コードの貼り付け", () => {
   test("前後に文章があっても、コードだけを新しいファイルとして開く", async ({ app, page }) => {
     await app.paste(`次のコードです。\n\n\`\`\`xml\n${screenWith("貼った文字")}\`\`\`\n\n以上です。`);

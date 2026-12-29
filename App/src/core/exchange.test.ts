@@ -150,11 +150,58 @@ describe("書き出し", () => {
     });
   });
 
+  it("渡した値を埋め込み、param と set を残さない", () => {
+    expect(
+      exportLast(`<project>
+  <component name="カード">
+    <param name="名前" default="買い物" description="リストの名前" />
+    <param name="種類" default="" />
+    <box title="{名前}" padding="8">
+      <badge variant="{種類}">{名前}用</badge>
+    </box>
+  </component>
+  <screen>
+    <use component="カード" width="fill">
+      <set name="名前" value="A &amp; &quot;B&quot;" />
+      <set name="種類" value="primary" />
+    </use>
+    <use component="カード" />
+  </screen>
+</project>`),
+    ).toEqual({
+      source: `<screen version="1">
+  <column width="fill">
+    <box title="A &amp; &quot;B&quot;" padding="8">
+      <badge variant="primary">A &amp; "B"用</badge>
+    </box>
+  </column>
+  <column>
+    <box title="買い物" padding="8">
+      <badge>買い物用</badge>
+    </box>
+  </column>
+</screen>
+`,
+    });
+  });
+
   it.each([
     ["さまざまな呼び出し", SOURCE],
     [
       "use の selected",
       '<project><component name="m"><tabs selected="c"><item>c</item><item>d</item></tabs><menu selected="a"><item>a</item><item open="false">b<menu><item>e</item></menu></item></menu></component><component name="n"><use component="m" selected="e"/></component><component name="d"><dialog><tabs><item>a</item><item>b</item></tabs></dialog></component><screen><use component="m" selected="d"/><use component="m" selected="e"/><use component="n"/><use component="n" selected="a"/><use component="n" selected="なし"/><use component="d" selected="b"/></screen></project>',
+    ],
+    [
+      "値を渡す",
+      `<project><component name="b"><param name="文" default="既定"/><param name="幅"/><text width="{幅}">{文}!{なし}</text><input value='"{文}"' label="{文}" textAlign="{幅}"/></component><component name="a" gap="{間}"><!-- 注 -->
+        <param name="間" default="4"/><param name="x" default=""/> <param name="a&amp;b" default="&lt;"/>
+        <text>{x}/{a&amp;b}/<![CDATA[<{x}>]]></text><button variant="{x}">{ x }</button><tabs selected="{x}"><item>p</item><item>q</item></tabs>
+        <use component="b"><set name="文" value="{x}と{a&amp;b}"/><set name="幅" value="{間}"/></use><use component="b" width="{間}"/></component>
+        <screen><use component="a"/><use component="a"><set name="x" value="q"/><set name="間" value="9"/></use><use component="a"><set name="x" value="&quot;'&lt;&amp;{間}]]&gt;&#10;"/></use></screen></project>`,
+    ],
+    [
+      "値を渡す dialog",
+      '<project><component name="d"><param name="題"/><dialog title="{題}"><text>{題}</text></dialog></component><screen><use component="d"><set name="題" value="削除"/></use><use component="d"><set name="題" value="公開"/></use><use component="d"/></screen></project>',
     ],
     [
       "属性の中の >",

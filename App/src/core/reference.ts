@@ -928,6 +928,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "`<dialog>` を入れると、同じダイアログを複数の画面で使い回せます。1つの共通部品に、`<dialog>` とほかの部品は混ぜられません。",
       "置いたときの大きさは、`<use>` の `width` と `height` で決めます。`previewWidth` と `previewHeight` は、共通部品を選んでいるときのプレビューと、その画像の書き出しだけに使います。",
       "一覧で名前を変えると、呼び出している `<use>` も書き換わります。",
+      "文字や値だけが違う部品は、`<param>` を使うと1つにまとめられます。",
     ],
     examples: [
       {
@@ -972,6 +973,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "`<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。",
       "共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。",
       "`<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。",
+      "中の文字や値を変えるには、`<set>` で値を渡します。",
     ],
     examples: [
       {
@@ -1001,6 +1003,97 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
             <heading>設定</heading>
         </main>
     </row>
+</screen>`,
+      },
+    ],
+  },
+  param: {
+    summary: "共通部品に渡せる値の宣言",
+    keywords: ["値", "変数", "引数", "パラメーター", "パラメータ", "プロパティ", "差し込み"],
+    attrs: {
+      name: {
+        summary: "値の名前。使う所に `{名前}` のように書く。空白と `{`・`}` は使えない",
+        omitted: "省略できない。警告し、使わない",
+      },
+      default: {
+        summary: "渡さなかったときの値。共通部品だけを表示するときにも使う",
+        omitted: "必ず渡す値になる。渡さないと警告し、`{名前}` のまま表示する",
+      },
+      description: {
+        summary: "値の簡単な説明。`<set>` の `name` の補完に出す。画面には表示しない",
+        omitted: "説明なし",
+      },
+    },
+    notes: [
+      "文字と、属性の値に使えます。`商品{番号}` のように、前後に文字を付けられます。",
+      "`<component>` 自身では、`gap`・`padding`・`align`・`justify` に使えます。`<use>` の `component` には使えません。",
+      "値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にします。",
+      "`<param>` にない `{名前}` は、そのまま表示して警告します。`<param>` のない共通部品では、`{ }` は普通の文字です。",
+      "中で別の共通部品を呼び出すときは、`<set>` で渡し直します。自動では伝わりません。",
+    ],
+    examples: [
+      {
+        component: `<component name="カード" previewWidth="200">
+    <param name="名前" default="買い物" />
+    <param name="状態" default="進行中" />
+    <param name="種類" default="" description="完了なら primary" />
+    <box padding="8" gap="8">
+        <text>{名前}のリスト</text>
+        <badge variant="{種類}">{状態}</badge>
+    </box>
+</component>`,
+        xml: `<screen name="一覧" width="400" height="120" padding="16">
+    <row gap="16">
+        <use component="カード" width="fill" />
+        <use component="カード" width="fill">
+            <set name="名前" value="旅行" />
+            <set name="状態" value="完了" />
+            <set name="種類" value="primary" />
+        </use>
+    </row>
+</screen>`,
+      },
+    ],
+  },
+  set: {
+    summary: "共通部品に値を渡す",
+    keywords: ["値", "変数", "引数", "渡す", "差し替え"],
+    attrs: {
+      name: {
+        summary: "渡す先の `<param>` の名前",
+        omitted: "省略できない。警告し、渡さない",
+      },
+      value: {
+        summary: "渡す値。空の値も渡せる",
+        omitted: "省略できない。警告し、渡さない",
+      },
+    },
+    notes: [
+      "`name` の値は、補完で、呼び出している共通部品の `<param>` から選べます。",
+      "渡さなかった値は、`<param>` の `default` になります。",
+      "渡した値のせいで中の属性が誤りになると、`<use>` の場所に警告が出ます。",
+      "文言だけが違うダイアログも、1つの共通部品にまとめられます。",
+    ],
+    examples: [
+      {
+        component: `<component name="確認">
+    <param name="見出し" default="確認" />
+    <param name="質問" />
+    <param name="ボタン" default="OK" />
+    <dialog title="{見出し}" width="240" padding="16" gap="16">
+        <text>{質問}</text>
+        <row justify="end">
+            <button variant="primary">{ボタン}</button>
+        </row>
+    </dialog>
+</component>`,
+        xml: `<screen name="商品" width="400" height="200" padding="16">
+    <text>背景の画面</text>
+    <use component="確認">
+        <set name="見出し" value="商品の削除" />
+        <set name="質問" value="削除しますか？" />
+        <set name="ボタン" value="削除する" />
+    </use>
 </screen>`,
       },
     ],
@@ -1178,7 +1271,7 @@ export const GROUPS: readonly { title: string; names: readonly ElementName[] }[]
   { title: "表示", names: ["image", "badge", "progress", "list", "table", "menu", "tabs"] },
   { title: "重ね表示", names: ["dialog"] },
   { title: "画面と項目", names: ["screen", "item", "tr", "th", "td"] },
-  { title: "プロジェクト", names: ["project", "component", "use"] },
+  { title: "プロジェクト", names: ["project", "component", "use", "param", "set"] },
 ];
 const ELEMENT_NAMES = GROUPS.flatMap((group) => group.names);
 

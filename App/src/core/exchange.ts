@@ -6,6 +6,7 @@ import { takeImported } from "./projectEdit";
 import { findItems } from "./selectItem";
 import type { ItemPlace } from "./selectItem";
 import { LAYOUT, PROJECT_SPECS } from "./spec";
+import { bindValues, childrenNamed as childrenOf, fillSource, readParams, readSets } from "./template";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -81,9 +82,6 @@ const SIZE_ATTRS = Object.keys(PROJECT_SPECS.use.attrs).filter(
   (name) => name !== "component" && name !== "selected",
 );
 
-const childrenOf = (element: XmlElement, name: string) =>
-  element.children.filter((child): child is XmlElement => child.kind === "element" && child.name === name);
-
 function findBySpan(element: XmlElement, { from, to }: Span): XmlElement | null {
   if (element.span.from === from && element.span.to === to) return element;
   for (const child of element.children) {
@@ -143,29 +141,33 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
   }
   const cache = new Map<string, Component>();
 
-  function resolve(name: string, callers: readonly string[]): Component {
+  /** use が呼び出す共通部品に値を入れ、中の use も展開する */
+  function resolve(name: string, use: XmlElement, callers: readonly string[]): Component {
     if (callers.includes(name)) throw new ExpandError(`「${name}」${COMPONENT_PROBLEMS.cycle}`);
-    const cached = cache.get(name);
-    if (cached) return cached;
     const original = components.get(name);
     if (original === undefined) {
       throw new ExpandError(`「${name}」という共通部品がないか、XML に誤りがあります`);
     }
-    const code = expand(original, "component", [...callers, name]);
+    const params = readParams(parseXml(original, "component").root!);
+    const passed = readSets(use, name, params);
+    const key = JSON.stringify([name, ...passed]);
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const code = expand(fillSource(original, bindValues(params, passed)), "component", [...callers, name]);
     const component: Component = {
       code,
       root: parseXml(code, "component").root!,
       // 展開した後なので、ほかの共通部品は呼び出していない
       content: parseComponent(code, () => "unknown").content!,
     };
-    cache.set(name, component);
+    cache.set(key, component);
     return component;
   }
 
   function replaceUse(source: string, use: XmlElement, callers: readonly string[]): string {
     const name = normalize(use.attrs.find((attr) => attr.name === "component")?.value ?? "");
     if (name === "") throw new ExpandError("「component」のない <use> があります");
-    const { content, ...component } = resolve(name, callers);
+    const { content, ...component } = resolve(name, use, callers);
     let { code, root } = component;
     const selected = use.attrs.find((attr) => attr.name === "selected");
     const place = selected && findItems(content, normalize(selected.value))[0];

@@ -52,6 +52,7 @@ import { askNewFile, newRequest } from "./useNewPrompt";
 import { askPaste, pasteRequest } from "./usePastePrompt";
 import { askSample, sampleRequest } from "./useSamplePrompt";
 import type { CompletionScope } from "./schema";
+import type { Params } from "../core/template";
 import { useReference } from "./useReference";
 import { colorMode, settings, wireframeDark } from "./useSettings";
 
@@ -133,13 +134,16 @@ const problems = computed(() =>
 );
 
 const completionScope = computed((): CompletionScope => {
-  if (unsplit.value) return { root: "project", components: [] };
+  if (unsplit.value) return { root: "project", components: new Map() };
   if (!project.value) return { root: "screen", components: null };
   // 自分自身を呼び出すと循環するため、候補から除く
-  const names = entries.items.value
-    .filter(({ kind, id, name }) => kind === "component" && id !== selected.value && name !== "")
-    .map(({ name }) => name);
-  return { root: entries.current.value?.kind ?? "screen", components: [...new Set(names)] };
+  const components = new Map<string, Params>();
+  for (const { kind, id, name, params } of entries.items.value) {
+    if (kind === "component" && id !== selected.value && name !== "" && !components.has(name)) {
+      components.set(name, params);
+    }
+  }
+  return { root: entries.current.value?.kind ?? "screen", components };
 });
 
 function confirmExport({ id, name, fileTitle }: EntryView) {

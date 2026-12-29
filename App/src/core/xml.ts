@@ -7,6 +7,8 @@ export interface XmlAttr {
   value: string;
   span: Span;
   valueSpan: Span;
+  /** 入れる値が決まっていない {名前} を含むか。template.ts で付ける */
+  undecided?: boolean;
 }
 
 export interface XmlText {

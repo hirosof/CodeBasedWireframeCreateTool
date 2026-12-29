@@ -168,9 +168,11 @@ export const PROJECT_SPECS = {
       previewHeight: { kind: "screenHeight" },
       ...LAYOUT,
     },
-    children: [...PART_NAMES, "dialog", "use"],
+    children: ["param", ...PART_NAMES, "dialog", "use"],
   },
-  use: { attrs: { component: STRING, selected: STRING, ...COMMON }, children: [] },
+  use: { attrs: { component: STRING, selected: STRING, ...COMMON }, children: ["set"] },
+  param: { attrs: { name: STRING, default: STRING, description: STRING }, children: [] },
+  set: { attrs: { name: STRING, value: STRING }, children: [] },
 } satisfies Record<string, ElementSpec>;
 
 /** 普通の部品を置ける場所には、use も書ける */

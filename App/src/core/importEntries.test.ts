@@ -146,3 +146,22 @@ it("加えた最初の画面を示す。画面がなければ最初の共通部�
   expect(result.project.entries.find((entry) => entry.id === id)?.kind).toBe("screen");
   expect(setup("", source, "a").id).not.toBeNull();
 });
+
+it("名前が重なって付け直しても、param と set はそのまま写す", () => {
+  const read = (source: string) => {
+    const result = splitProject(source);
+    if ("errors" in result) throw new Error(result.errors[0].message);
+    return result.project;
+  };
+  const component = (initial: string) => `<component name="a"><param name="x" default="${initial}"/><text>{x}</text></component>`;
+  const current = read(`<project>${component("1")}</project>`);
+  const { entries } = read(
+    `<project>${component("2")}<screen name="s"><use component="a"><set name="x" value="a"/></use></screen></project>`,
+  );
+  const { project } = importEntries(current, entries, new Set([entries[1].id]));
+  expect(project.entries.map(({ code }) => code)).toEqual([
+    component("1"),
+    component("2").replace('"a"', '"a (2)"'),
+    '<screen name="s"><use component="a (2)"><set name="x" value="a"/></use></screen>',
+  ]);
+});

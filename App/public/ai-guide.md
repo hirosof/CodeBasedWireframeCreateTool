@@ -2,7 +2,7 @@
 
 CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを描画するツールです。この説明は、AI がこのツールで開けるコードを書くためのものです。コードを元に HTML などを作るときは、「実装に使うとき」に従ってください。
 
-- この説明は、バージョン 1.2.0 のアプリに合わせたものです
+- この説明は、バージョン 1.3.0-dev のアプリに合わせたものです
 - ブラウザ版: https://hirosof.github.io/CodeBasedWireframeCreateTool/
 - 部品と属性の説明は、この文書の「共通の話題」から後にあります。**書く前に、使う部品の説明を読んでください。** 説明にない要素と属性は使えません。
 - 説明の例の多くは、`<screen>` の中に書く部分だけを示しています。
@@ -1336,12 +1336,13 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 共通部品。複数の画面で使い回す部品をまとめる。
 
 - 書ける場所：`<project>`
-- 中に書けるもの：すべての部品・`<dialog>`・`<use>`
+- 中に書けるもの：すべての部品・`<param>`・`<dialog>`・`<use>`
 - `.wfproj` で使えます。一覧の「共通部品」の「＋」で追加できます。
 - 中の部品は縦に並びます。別の共通部品も呼び出せますが、互いに呼び出し合うとエラーになります。
 - `<dialog>` を入れると、同じダイアログを複数の画面で使い回せます。1つの共通部品に、`<dialog>` とほかの部品は混ぜられません。
 - 置いたときの大きさは、`<use>` の `width` と `height` で決めます。`previewWidth` と `previewHeight` は、共通部品を選んでいるときのプレビューと、その画像の書き出しだけに使います。
 - 一覧で名前を変えると、呼び出している `<use>` も書き換わります。
+- 文字や値だけが違う部品は、`<param>` を使うと1つにまとめられます。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
@@ -1396,12 +1397,13 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 共通部品を呼び出して置く。
 
 - 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<screen>`・`<th>`・`<td>`・`<component>`
-- 中に書けるもの：なし
+- 中に書けるもの：`<set>`
 - `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
 - 中身を入れた `<column>` と同じように並びます。
 - `<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。
 - 共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。
 - `<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。
+- 中の文字や値を変えるには、`<set>` で値を渡します。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
@@ -1453,6 +1455,98 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
             <heading>設定</heading>
         </main>
     </row>
+</screen>
+```
+
+### param
+
+共通部品に渡せる値の宣言。
+
+- 書ける場所：`<component>`
+- 中に書けるもの：なし
+- 文字と、属性の値に使えます。`商品{番号}` のように、前後に文字を付けられます。
+- `<component>` 自身では、`gap`・`padding`・`align`・`justify` に使えます。`<use>` の `component` には使えません。
+- 値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にします。
+- `<param>` にない `{名前}` は、そのまま表示して警告します。`<param>` のない共通部品では、`{ }` は普通の文字です。
+- 中で別の共通部品を呼び出すときは、`<set>` で渡し直します。自動では伝わりません。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `name` | 値の名前。使う所に `{名前}` のように書く。空白と `{`・`}` は使えない | 文字 | 省略できない。警告し、使わない |
+| `default` | 渡さなかったときの値。共通部品だけを表示するときにも使う | 文字 | 必ず渡す値になる。渡さないと警告し、`{名前}` のまま表示する |
+| `description` | 値の簡単な説明。`<set>` の `name` の補完に出す。画面には表示しない | 文字 | 説明なし |
+
+共通部品：
+
+```xml
+<component name="カード" previewWidth="200">
+    <param name="名前" default="買い物" />
+    <param name="状態" default="進行中" />
+    <param name="種類" default="" description="完了なら primary" />
+    <box padding="8" gap="8">
+        <text>{名前}のリスト</text>
+        <badge variant="{種類}">{状態}</badge>
+    </box>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="一覧" width="400" height="120" padding="16">
+    <row gap="16">
+        <use component="カード" width="fill" />
+        <use component="カード" width="fill">
+            <set name="名前" value="旅行" />
+            <set name="状態" value="完了" />
+            <set name="種類" value="primary" />
+        </use>
+    </row>
+</screen>
+```
+
+### set
+
+共通部品に値を渡す。
+
+- 書ける場所：`<use>`
+- 中に書けるもの：なし
+- `name` の値は、補完で、呼び出している共通部品の `<param>` から選べます。
+- 渡さなかった値は、`<param>` の `default` になります。
+- 渡した値のせいで中の属性が誤りになると、`<use>` の場所に警告が出ます。
+- 文言だけが違うダイアログも、1つの共通部品にまとめられます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `name` | 渡す先の `<param>` の名前 | 文字 | 省略できない。警告し、渡さない |
+| `value` | 渡す値。空の値も渡せる | 文字 | 省略できない。警告し、渡さない |
+
+共通部品：
+
+```xml
+<component name="確認">
+    <param name="見出し" default="確認" />
+    <param name="質問" />
+    <param name="ボタン" default="OK" />
+    <dialog title="{見出し}" width="240" padding="16" gap="16">
+        <text>{質問}</text>
+        <row justify="end">
+            <button variant="primary">{ボタン}</button>
+        </row>
+    </dialog>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="商品" width="400" height="200" padding="16">
+    <text>背景の画面</text>
+    <use component="確認">
+        <set name="見出し" value="商品の削除" />
+        <set name="質問" value="削除しますか？" />
+        <set name="ボタン" value="削除する" />
+    </use>
 </screen>
 ```
 
