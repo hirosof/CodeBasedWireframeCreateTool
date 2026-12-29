@@ -10,6 +10,7 @@ import { computed, nextTick, reactive, useTemplateRef, watch } from "vue";
 import { SIZE_PRESETS, parseLength } from "../core/newFile";
 import type { NewScreen, NewScreenSize } from "../core/newFile";
 import { DEVICES } from "../core/spec";
+import { useLastRequest } from "./useLastRequest";
 import { newRequest } from "./useNewPrompt";
 
 const KIND_ITEMS = [
@@ -63,7 +64,8 @@ watch(
   },
 );
 
-const isFile = computed(() => newRequest.value?.target === "file");
+const request = useLastRequest(newRequest);
+const isFile = computed(() => request.value?.target === "file");
 const isProject = computed(() => isFile.value && form.kind === "project");
 
 const trim = (text: string) => text.replace(/\s+/g, " ").trim();
