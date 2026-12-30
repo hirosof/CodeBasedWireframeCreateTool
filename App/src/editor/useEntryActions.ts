@@ -1,4 +1,5 @@
 import type { ImportKind } from "../core/exchange";
+import { groupByFolder } from "../core/folders";
 import { importEntries } from "../core/importEntries";
 import { newComponentCode, newScreenCode } from "../core/newFile";
 import type { EntryKind, Project, ProjectEntry } from "../core/project";
@@ -9,8 +10,11 @@ import {
   duplicateEntry,
   hasComment,
   moveEntry,
+  moveToFolder,
+  raiseFolder,
   removeEntry,
   renameEntry,
+  renameFolder as renameFolderOf,
   readName,
   renameProject,
   setName,
@@ -18,6 +22,7 @@ import {
   uniqueName,
   wrapScreen,
 } from "../core/projectEdit";
+import type { Folder } from "../core/projectEdit";
 import type { useDocument } from "../document/useDocument";
 import { ask } from "./useConfirm";
 import type { EntryView, useEntries } from "./useEntries";
@@ -40,6 +45,16 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
 
   const validateFor = (kind: EntryKind, except?: number) => (name: string) =>
     namesOf(kind, except).includes(name) ? `「${name}」という${KIND_LABELS[kind]}は、すでにあります` : null;
+
+  /** 今あるフォルダーを、一覧の順に並べる */
+  const foldersOf = (kind: EntryKind): Folder[] =>
+    groupByFolder(items.value.filter((item) => item.kind === kind)).folders.map(({ name, items: inside }) => ({
+      name,
+      ids: inside.map(({ id }) => id),
+    }));
+  const findFolder = (kind: EntryKind, name: string): Folder =>
+    foldersOf(kind).find((folder) => folder.name === name) ?? { name, ids: [] };
+  const folderOf = (id: number) => items.value.find((item) => item.id === id)?.folder ?? "";
 
   function apply(project: Project, id = doc.selected.value) {
     doc.updateProject(project, id);
@@ -118,10 +133,15 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     return answer === "convert";
   }
 
-  function addCode(kind: EntryKind, code: string) {
+  function addCode(kind: EntryKind, code: string, folder?: string) {
     // 名前の入力やファイルの選択を取り消したときは、.wfdata のまま残す
     if (!doc.project.value) doc.convert(wrapScreen(doc.code.value));
-    const { project, id } = addEntry(doc.project.value!, kind, code);
+    const { project, id } = addEntry(
+      doc.project.value!,
+      kind,
+      code,
+      folder === undefined ? undefined : findFolder(kind, folder),
+    );
     apply(project, id);
   }
 
@@ -137,10 +157,11 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     if (selected) importInto(base, entries, selected);
   }
 
-  async function add(kind: EntryKind) {
+  /** folder を渡すと、そのフォルダーの中に加える */
+  async function add(kind: EntryKind, folder?: string) {
     if (!(await confirmConvert(kind))) return;
     const code = await askCode(kind);
-    if (code !== null) addCode(kind, code);
+    if (code !== null) addCode(kind, code, folder);
   }
 
   /** ファイルから取り込む。.wfdata なら、その画面をすぐに加える */
@@ -189,7 +210,45 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
   }
 
   const move = (item: EntryView, direction: -1 | 1) =>
-    apply(moveEntry(doc.project.value!, item.id, direction));
+    apply(moveEntry(doc.project.value!, item.id, direction, folderOf));
+
+  /** 新しいフォルダーの名前を聞く。取り消されたら null */
+  const askFolder = (kind: EntryKind, title: string, action: string, initial: string) => {
+    const others = foldersOf(kind).map(({ name }) => name).filter((name) => name !== initial);
+    return askName({
+      title,
+      action,
+      initial: initial || uniqueName("フォルダー", others),
+      validate: (name) => {
+        if (name.includes("/")) return "「/」は使えません。フォルダーの中に、フォルダーは作れません";
+        return others.includes(name) ? `「${name}」というフォルダーは、すでにあります` : null;
+      },
+    });
+  };
+
+  /** フォルダーに移す。空文字ならフォルダーから出し、null なら新しいフォルダーの名前を聞く */
+  async function moveTo({ id, kind }: EntryView, folder: string | null) {
+    const name = folder ?? (await askFolder(kind, "新しいフォルダー", "移動", ""));
+    if (name !== null) apply(moveToFolder(doc.project.value!, [id], findFolder(kind, name)));
+  }
+
+  async function renameFolder(kind: EntryKind, folder: string) {
+    const name = await askFolder(kind, "フォルダーの名前の変更", "変更", folder);
+    if (name !== null && name !== folder) {
+      apply(renameFolderOf(doc.project.value!, findFolder(kind, folder), name));
+    }
+  }
+
+  function moveFolder(kind: EntryKind, name: string, direction: -1 | 1) {
+    const folders = foldersOf(kind);
+    const index = folders.findIndex((folder) => folder.name === name);
+    const [above, below] = [folders[Math.min(index, index + direction)], folders[Math.max(index, index + direction)]];
+    if (above && below) apply(raiseFolder(doc.project.value!, below, above));
+  }
+
+  /** フォルダーをなくし、中の項目を外に出す */
+  const dissolveFolder = (kind: EntryKind, folder: string) =>
+    apply(moveToFolder(doc.project.value!, findFolder(kind, folder).ids, { name: "", ids: [] }));
 
   async function remove(item: EntryView) {
     const project = doc.project.value!;
@@ -208,9 +267,22 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
       ],
     );
     if (answer !== "remove") return;
-    const { project: removed, next } = removeEntry(doc.project.value!, item.id);
+    const { project: removed, next } = removeEntry(doc.project.value!, item.id, folderOf);
     apply(removed, doc.selected.value === item.id ? next : doc.selected.value);
   }
 
-  return { add, importFile, paste, rename, renameTitle, duplicate, move, remove };
+  return {
+    add,
+    importFile,
+    paste,
+    rename,
+    renameTitle,
+    duplicate,
+    move,
+    moveTo,
+    renameFolder,
+    moveFolder,
+    dissolveFolder,
+    remove,
+  };
 }

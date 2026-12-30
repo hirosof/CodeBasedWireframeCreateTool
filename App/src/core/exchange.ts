@@ -3,7 +3,7 @@ import { REPEATED, expandSource, indentLike, innerOf, trimLines } from "./expand
 import { COMPONENT_PROBLEMS, parseComponent, parseScreen } from "./parse";
 import type { EntryKind, EntrySource, ProjectEntry } from "./project";
 import { nameOf, normalize, splitProject } from "./project";
-import { takeImported } from "./projectEdit";
+import { setFolder, takeImported } from "./projectEdit";
 import { findItems } from "./selectItem";
 import type { ItemPlace } from "./selectItem";
 import { LAYOUT, PROJECT_SPECS } from "./spec";
@@ -200,7 +200,8 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
   const { code } = entries.find((entry) => entry.id === id)!;
   if (!parseScreen(code).screen) return { error: "XML に誤りがあります" };
   try {
-    const { code: source } = expand(code, "screen", []);
+    // フォルダーは、プロジェクトの中だけの分類
+    const { code: source } = expand(setFolder(code, ""), "screen", []);
     const root = parseXml(source).root!;
     const version = root.attrs.some(({ name }) => name === "version") ? "" : ' version="1"';
     const { to } = root.nameSpan;

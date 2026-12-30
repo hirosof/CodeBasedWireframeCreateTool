@@ -42,10 +42,10 @@ export class App {
     });
   }
 
-  /** 「…」や「＋」のメニューから選ぶ */
-  async choose(button: string, item: string) {
+  /** 「…」や「＋」のメニューから選ぶ。続けて渡せば、内側のメニューから選ぶ */
+  async choose(button: string, ...items: string[]) {
     await this.list.getByRole("button", { name: button, exact: true }).click();
-    await this.page.getByRole("menuitem", { name: item, exact: true }).click();
+    for (const item of items) await this.page.getByRole("menuitem", { name: item, exact: true }).click();
   }
 
   /** 新しいファイルとして開く、貼り付けの画面を出す */

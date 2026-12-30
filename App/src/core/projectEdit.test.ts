@@ -7,13 +7,19 @@ import {
   countUses,
   duplicateEntry,
   moveEntry,
+  moveToFolder,
+  raiseFolder,
   removeEntry,
   renameEntry,
+  renameFolder,
   renameProject,
+  setFolder,
   takePasted,
   uniqueName,
   wrapScreen,
 } from "./projectEdit";
+import { groupByFolder } from "./folders";
+import { createProjectParser } from "./project";
 
 function split(source: string): Project {
   const result = splitProject(source);
@@ -181,6 +187,84 @@ describe("並べ替えと削除", () => {
     expect(removeEntry(split(LIST), 2).next).toBe(0);
     expect(removeEntry(split(LIST), 1).next).toBe(0);
     expect(removeEntry(split("<project><screen/></project>"), 0).next).toBeNull();
+  });
+});
+
+describe("フォルダー", () => {
+  /** 番号は、書いた順に 0 から付く */
+  const project = split(`<project>
+  <screen name="a" folder="P"/>
+
+  <component name="x" folder="P"/>
+
+  <!-- b の前 -->
+  <screen name="b"/>
+
+  <screen name="c" folder="Q"/>
+
+  <screen name="d" folder="P"/>
+
+  <screen name="e"/>
+</project>`);
+  const folderOf = (target: Project) => (id: number) => createProjectParser()(target.entries).get(id)!.folder;
+  /** 一覧での並び。「P:a,d」のように、フォルダーごとにまとめる */
+  function list(target: Project, kind = "screen"): string {
+    join(target);
+    const results = createProjectParser()(target.entries);
+    const items = target.entries.filter((entry) => entry.kind === kind).map(({ id }) => results.get(id)!);
+    const { folders, loose } = groupByFolder(items);
+    const names = (group: { name: string }[]) => group.map(({ name }) => name).join(",");
+    return [...folders.map((folder) => `${folder.name}:${names(folder.items)}`), names(loose)].join(" ");
+  }
+  const P = { name: "P", ids: [0, 4] };
+  const Q = { name: "Q", ids: [3] };
+
+  it("folder を name の後に書き、空文字なら除く", () => {
+    expect(setFolder('<screen width="1" name="a" height="2">', 'x&"')).toBe(
+      '<screen width="1" name="a" folder="x&amp;&quot;" height="2">',
+    );
+    expect(setFolder("<screen/>", "P")).toBe('<screen folder="P"/>');
+    expect(setFolder("<screen folder='P' name=\"a\"/>", "Q")).toBe('<screen folder="Q" name="a"/>');
+    expect(setFolder('<screen name="a"\n  folder="P" width="1"/>', "")).toBe('<screen name="a" width="1"/>');
+    expect(setFolder('<screen name="a"><box folder="P"/></screen>', "")).toBe('<screen name="a"><box folder="P"/></screen>');
+  });
+
+  it("同じフォルダーの中だけで並べ替える", () => {
+    expect(list(project)).toBe("P:a,d Q:c b,e");
+    expect(list(moveEntry(project, 4, -1, folderOf(project)))).toBe("P:d,a Q:c b,e");
+    expect(list(moveEntry(project, 5, -1, folderOf(project)))).toBe("P:a,d Q:c e,b");
+    expect(moveEntry(project, 3, -1, folderOf(project))).toBe(project);
+  });
+
+  it("移動先の最後に入れ、共通部品の位置は変えない", () => {
+    expect(list(moveToFolder(project, [2], P))).toBe("P:a,d,b Q:c e");
+    expect(list(moveToFolder(project, [0], Q))).toBe("Q:c,a P:d b,e");
+    const added = moveToFolder(project, [2], { name: "R", ids: [] });
+    expect(list(added)).toBe("P:a,d Q:c R:b e");
+    expect(list(moveToFolder(project, [0], { name: "", ids: [] }))).toBe("Q:c P:d b,e,a");
+    expect(added.entries.findIndex(({ kind }) => kind === "component")).toBe(1);
+    expect(list(added, "component")).toBe("P:x ");
+    expect(join(added)).toContain('  <!-- b の前 -->\n  <screen name="b" folder="R"/>\n</project>');
+  });
+
+  it("フォルダーごと並べ替え、名前の変更と解除ができる", () => {
+    const raised = raiseFolder(project, Q, P);
+    expect(list(raised)).toBe("Q:c P:a,d b,e");
+    expect(list(raiseFolder(raised, P, Q))).toBe("P:a,d Q:c b,e");
+    expect(list(renameFolder(project, P, "管理"))).toBe("管理:a,d Q:c b,e");
+    expect(list(moveToFolder(project, P.ids, { name: "", ids: [] }))).toBe("Q:c b,e,a,d");
+  });
+
+  it("フォルダーを指定して加え、複製は同じフォルダーのすぐ下に置く", () => {
+    expect(list(addEntry(project, "screen", '<screen name="n"/>', P).project)).toBe("P:a,d,n Q:c b,e");
+    expect(list(addEntry(project, "screen", '<screen name="n"/>').project)).toBe("P:a,d Q:c b,e,n");
+    expect(list(duplicateEntry(project, 0, "a (2)").project)).toBe("P:a,a (2),d Q:c b,e");
+  });
+
+  it("消したら、同じフォルダーの隣を選ぶ。なければ、同じ種類の隣を選ぶ", () => {
+    expect(removeEntry(project, 0, folderOf(project)).next).toBe(4);
+    expect(removeEntry(project, 4, folderOf(project)).next).toBe(0);
+    expect(removeEntry(project, 3, folderOf(project)).next).toBe(4);
   });
 });
 

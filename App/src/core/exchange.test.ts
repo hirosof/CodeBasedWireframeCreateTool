@@ -99,6 +99,12 @@ describe("書き出し", () => {
     });
   });
 
+  it("フォルダーは、書き出しに残さない", () => {
+    expect(exportLast('<project><screen name="a" folder="PC" width="1"/></project>')).toEqual({
+      source: '<screen version="1" name="a" width="1"/>\n',
+    });
+  });
+
   it("共通部品だけを表示するときの大きさは、書き出しに残さない", () => {
     const entries = entriesOf(
       '<project><component name="a" previewWidth="240" gap="8" previewHeight="80"><text>1</text></component><screen><use component="a" width="fill"/></screen></project>',

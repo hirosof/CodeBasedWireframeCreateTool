@@ -106,6 +106,64 @@ test.describe("フォルダー", () => {
     await expect(current(app)).toHaveText("詳細●1");
   });
 
+  test("項目を、フォルダーに入れる、出す、新しく作る", async ({ app }) => {
+    await app.choose("設定の操作", "フォルダーへ移動", "PC");
+    await expect(entries(app)).toHaveText(["一覧", "詳細●1", "設定", "小さい一覧", "検索欄"]);
+    await expect(app.code).toContainText('name="設定" folder="PC"');
+
+    await app.choose("設定の操作", "フォルダーへ移動", "新しいフォルダー");
+    const dialog = app.dialog("新しいフォルダー");
+    const name = dialog.getByRole("textbox", { name: "名前" });
+    await name.fill("PC");
+    await expect(dialog).toContainText("「PC」というフォルダーは、すでにあります");
+    await name.fill("PC/管理");
+    await expect(dialog).toContainText("「/」は使えません");
+    await name.fill("管理");
+    await dialog.getByRole("button", { name: "移動", exact: true }).click();
+    await expect(folders(app)).toHaveText(["PC", "スマホ", "管理", "PC"]);
+
+    await app.choose("設定の操作", "フォルダーへ移動", "フォルダーから出す");
+    // 最後の1つを出したフォルダーは、なくなる
+    await expect(folders(app)).toHaveText(["PC", "スマホ", "PC"]);
+    await expect(app.code).not.toContainText("folder");
+  });
+
+  test("フォルダーに追加し、名前の変更、並べ替え、解除ができる", async ({ app }) => {
+    await app.choose("フォルダー「スマホ」の操作", "ここに追加");
+    const dialog = app.dialog("画面の追加");
+    await dialog.getByRole("textbox", { name: "名前" }).fill("新しい一覧");
+    await dialog.getByRole("button", { name: "追加", exact: true }).click();
+    await expect(entries(app)).toHaveText(["一覧", "詳細●1", "小さい一覧", "新しい一覧", "設定", "検索欄"]);
+    await expect(current(app)).toHaveText("新しい一覧");
+
+    await app.choose("フォルダー「スマホ」の操作", "上へ");
+    await expect(folders(app)).toHaveText(["スマホ", "PC", "PC"]);
+
+    await app.choose("フォルダー「スマホ」の操作", "名前の変更");
+    const rename = app.dialog("フォルダーの名前の変更");
+    await rename.getByRole("textbox", { name: "名前" }).fill("携帯");
+    await rename.getByRole("button", { name: "変更", exact: true }).click();
+    await expect(folders(app)).toHaveText(["携帯", "PC", "PC"]);
+    await expect(app.code).toContainText('folder="携帯"');
+
+    await app.choose("フォルダー「携帯」の操作", "フォルダーを解除");
+    await expect(folders(app)).toHaveText(["PC", "PC"]);
+    await expect(entries(app)).toHaveText(["一覧", "詳細●1", "設定", "小さい一覧", "新しい一覧", "検索欄"]);
+  });
+
+  test("XML に誤りがある間は、動かせない", async ({ app, page }) => {
+    await entries(app).filter({ hasText: "小さい一覧" }).click();
+    await app.code.fill('<screen name="小さい一覧" folder="スマホ"><text></screen>');
+    await expect(current(app)).toContainText("●");
+    await app.list.getByRole("button", { name: "小さい一覧の操作" }).click();
+    await expect(page.getByRole("menuitem", { name: "フォルダーへ移動" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await app.list.getByRole("button", { name: "フォルダー「スマホ」の操作" }).click();
+    await expect(page.getByRole("menuitem", { name: "名前の変更" })).toBeDisabled();
+    await expect(page.getByRole("menuitem", { name: "フォルダーを解除" })).toBeDisabled();
+    await expect(page.getByRole("menuitem", { name: "上へ" })).toBeEnabled();
+  });
+
   test("コードに folder を書くと移り、今ある名前を補完で選べる", async ({ app, page }) => {
     await expect(current(app)).toHaveText("設定");
     await app.code.fill('<screen name="設定" folder=></screen>');

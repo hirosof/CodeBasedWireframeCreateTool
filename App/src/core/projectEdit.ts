@@ -40,15 +40,28 @@ function findAttr(source: string, tag: SyntaxNode, name: string) {
   return null;
 }
 
-/** 最初の要素の name を書き換える。なければ足す */
-export function setName(source: string, name: string): string {
+/** 最初の要素の属性を書き換える。なければ、after の後か、要素名の後に足す */
+function setAttr(source: string, name: string, text: string, after?: string): string {
   const tag = listTags(source)[0]?.node;
   if (!tag) return source;
-  const value = `"${escapeAttr(name)}"`;
-  const found = findAttr(source, tag, "name");
+  const value = `"${escapeAttr(text)}"`;
+  const found = findAttr(source, tag, name);
   if (found) return source.slice(0, found.value.from) + value + source.slice(found.value.to);
-  const { to } = tag.getChild("TagName")!;
-  return `${source.slice(0, to)} name=${value}${source.slice(to)}`;
+  const { to } = (after && findAttr(source, tag, after)?.attr) || tag.getChild("TagName")!;
+  return `${source.slice(0, to)} ${name}=${value}${source.slice(to)}`;
+}
+
+const removeAttr = (source: string, { from, to }: SyntaxNode) =>
+  source.slice(0, from).trimEnd() + source.slice(to);
+
+export const setName = (source: string, name: string): string => setAttr(source, "name", name);
+
+/** 最初の要素の folder を書き換える。空文字なら除く */
+export function setFolder(source: string, folder: string): string {
+  if (folder !== "") return setAttr(source, "folder", folder, "name");
+  const tag = listTags(source)[0]?.node;
+  const found = tag && findAttr(source, tag, "folder");
+  return found ? removeAttr(source, found.attr) : source;
 }
 
 /** 共通部品を呼び出している場所（component の値）を、書いた順に並べる */
@@ -141,8 +154,13 @@ function insert(project: Project, index: number, kind: EntryKind, code: string) 
   };
 }
 
-/** 同じ種類の最後に加える。最初の共通部品は、画面より前に置く */
-export function addEntry(project: Project, kind: EntryKind, code: string) {
+/** 同じ種類の最後に加える。最初の共通部品は、画面より前に置く。folder を渡すと、そのフォルダーの最後に入れる */
+export function addEntry(project: Project, kind: EntryKind, code: string, folder?: Folder) {
+  if (folder) {
+    const lastId = folder.ids[folder.ids.length - 1];
+    const place = project.entries.findIndex(({ id }) => id === lastId) + 1;
+    return insert(project, place, kind, setFolder(code, folder.name));
+  }
   const last = project.entries.map((entry) => entry.kind).lastIndexOf(kind);
   const index = last >= 0 ? last + 1 : kind === "component" ? 0 : project.entries.length;
   return insert(project, index, kind, code);
@@ -185,31 +203,94 @@ export function renameProject(project: Project, name: string): Project {
     : { ...project, head: setName(project.head, name) };
 }
 
-/** 同じ種類の中で、前後に動かせる相手の位置。なければ -1 */
-function findNeighbor({ entries }: Project, id: number, direction: -1 | 1): number {
+/** 項目が入っているフォルダー。XML に誤りがある間は、直前のもの。入れていなければ空文字 */
+type FolderOf = (id: number) => string;
+const NO_FOLDERS: FolderOf = () => "";
+
+/** 一覧の1つのフォルダーと、中の項目の番号 */
+export interface Folder {
+  name: string;
+  ids: readonly number[];
+}
+
+/** 同じ種類で同じフォルダーの中の、前後の項目の位置。なければ -1 */
+function findNeighbor({ entries }: Project, id: number, direction: -1 | 1, folderOf: FolderOf): number {
   const index = entries.findIndex((entry) => entry.id === id);
   const { kind } = entries[index];
   for (let i = index + direction; i >= 0 && i < entries.length; i += direction) {
-    if (entries[i].kind === kind) return i;
+    if (entries[i].kind === kind && folderOf(entries[i].id) === folderOf(id)) return i;
   }
   return -1;
 }
 
-/** 同じ種類の中で、1つ前か後と入れ替える */
-export function moveEntry(project: Project, id: number, direction: -1 | 1): Project {
-  const from = project.entries.findIndex((entry) => entry.id === id);
-  const to = findNeighbor(project, id, direction);
-  if (to < 0) return project;
-  const entries = [...project.entries];
-  entries[to] = withLead(project.entries[from], project.entries[to]);
-  entries[from] = withLead(project.entries[to], project.entries[from]);
+const idsOf = ({ entries }: Project, kind: EntryKind) =>
+  entries.filter((entry) => entry.kind === kind).map(({ id }) => id);
+
+/** 同じ種類の項目を、ids の順に並べ替える。ほかの種類の項目の位置は変えない */
+function arrange(project: Project, kind: EntryKind, ids: readonly number[]): Project {
+  const byId = new Map(project.entries.map((entry) => [entry.id, entry]));
+  let next = 0;
+  const entries = project.entries.map((place) =>
+    place.kind === kind ? withLead(byId.get(ids[next++])!, place) : place,
+  );
   return { ...project, entries };
 }
 
+/** 同じ種類で同じフォルダーの中で、1つ前か後と入れ替える */
+export function moveEntry(project: Project, id: number, direction: -1 | 1, folderOf = NO_FOLDERS): Project {
+  const from = project.entries.findIndex((entry) => entry.id === id);
+  const to = findNeighbor(project, id, direction, folderOf);
+  if (to < 0) return project;
+  const { kind } = project.entries[from];
+  const other = project.entries[to].id;
+  const ids = idsOf(project, kind).map((item) => (item === id ? other : item === other ? id : item));
+  return arrange(project, kind, ids);
+}
+
+function writeFolder(project: Project, ids: readonly number[], folder: string): Project {
+  const entries = project.entries.map((entry) =>
+    ids.includes(entry.id) ? { ...entry, code: setFolder(entry.code, folder) } : entry,
+  );
+  return { ...project, entries };
+}
+
+/** フォルダーの名前を変える */
+export const renameFolder = (project: Project, { ids }: Folder, name: string): Project =>
+  writeFolder(project, ids, name);
+
+/**
+ * 同じ種類の項目を、フォルダーの最後に移す。中に項目がなければ、新しいフォルダーとして最後に加える。
+ * 名前が空文字なら、フォルダーの外の最後に出す。
+ */
+export function moveToFolder(project: Project, ids: readonly number[], { name, ids: inside }: Folder): Project {
+  const { kind } = project.entries.find(({ id }) => id === ids[0])!;
+  const rest = idsOf(project, kind).filter((id) => !ids.includes(id));
+  const place = inside.length === 0 ? rest.length : rest.indexOf(inside[inside.length - 1]) + 1;
+  return arrange(writeFolder(project, ids, name), kind, [...rest.slice(0, place), ...ids, ...rest.slice(place)]);
+}
+
+/** フォルダーを、above のすぐ上に移す。離れて書かれた項目は、1か所に集める */
+export function raiseFolder(project: Project, folder: Folder, above: Folder): Project {
+  const { kind } = project.entries.find(({ id }) => id === folder.ids[0])!;
+  const moved = [...folder.ids, ...above.ids];
+  const ids = idsOf(project, kind);
+  const place = ids.findIndex((id) => moved.includes(id));
+  const rest = ids.filter((id) => !moved.includes(id));
+  return arrange(project, kind, [...rest.slice(0, place), ...moved, ...rest.slice(place)]);
+}
+
 /** 消す。付いているコメントも一緒に消える。next は、代わりに選ぶ項目 */
-export function removeEntry(project: Project, id: number): { project: Project; next: number | null } {
+export function removeEntry(
+  project: Project,
+  id: number,
+  folderOf = NO_FOLDERS,
+): { project: Project; next: number | null } {
   const index = project.entries.findIndex((entry) => entry.id === id);
-  const neighbor = Math.max(findNeighbor(project, id, 1), findNeighbor(project, id, -1));
+  const nearest = (folders: FolderOf) =>
+    Math.max(findNeighbor(project, id, 1, folders), findNeighbor(project, id, -1, folders));
+  // 同じフォルダーになければ、同じ種類の隣を選ぶ
+  const inFolder = nearest(folderOf);
+  const neighbor = inFolder >= 0 ? inFolder : nearest(NO_FOLDERS);
   const entries = project.entries.filter((entry) => entry.id !== id);
   if (index === 0 && entries.length > 0) entries[0] = withLead(entries[0], project.entries[0]);
   return {
@@ -227,7 +308,7 @@ export function takeScreen(source: string): string {
   // version は最上位の要素に書く決まりのため、<project> に移す
   const tag = listTags(code)[0];
   const version = tag?.name === "screen" && findAttr(code, tag.node, "version")?.attr;
-  if (version) code = code.slice(0, version.from).trimEnd() + code.slice(version.to);
+  if (version) code = removeAttr(code, version);
   return code;
 }
 

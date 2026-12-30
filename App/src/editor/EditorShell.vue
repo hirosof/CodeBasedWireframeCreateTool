@@ -541,6 +541,10 @@ watch(
         @paste="actions.paste"
         @duplicate="actions.duplicate"
         @move="actions.move"
+        @move-to="actions.moveTo"
+        @rename-folder="actions.renameFolder"
+        @move-folder="actions.moveFolder"
+        @dissolve-folder="actions.dissolveFolder"
         @remove="actions.remove"
       />
       <main
