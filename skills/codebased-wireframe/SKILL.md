@@ -223,6 +223,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 属性の値は、必ず引用符で囲む。`disabled` のように名前だけでは書けない。`disabled="true"` と書く
 - `version="1"` は、一番外側の要素だけに書く。`<project>` の中の `<screen>` には書かない
 - 大きさに `px` や `%` は付けない。`width="200"` や `width="fill"`、比率なら `width="2fr"` と書く
+- `padding` は、`<row>`・`<column>`・`<box>`・`<main>` など、中に部品を並べる要素にだけ書ける。`<tabs>`・`<menu>`・`<table>`・`<button>` などの周りを空けるには、`margin` を使う
 - `<row>`・`<column>`・`<box>`・`<screen>` などに、文字を直接書かない。`<text>` で囲む
 - `<dialog>` は、`<screen>` か `<dialog>` の直下にだけ書く
 - `<component>` と `<use>` は、`.wfproj` でだけ使う。画面の名前どうし、共通部品の名前どうしは重複できない
