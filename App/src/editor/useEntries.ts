@@ -11,6 +11,8 @@ export interface EntryView {
   id: number;
   kind: EntryKind;
   name: string;
+  /** 一覧で入れるフォルダーの名前。入れなければ空文字 */
+  folder: string;
   /** ファイル名に使う名前 */
   fileTitle: string;
   /** 検査した時点のコード */
@@ -43,13 +45,14 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
   function update() {
     const previous = new Map(items.value.map((item) => [item.id, item.screen]));
     const sources = listSources();
-    const results = parse(sources);
+    const results = parse(sources, project.value !== null);
     items.value = sources.map(({ id, kind, code: source }) => {
-      const { name, fileTitle, screen, params, diagnostics } = results.get(id)!;
+      const { name, folder, fileTitle, screen, params, diagnostics } = results.get(id)!;
       return {
         id,
         kind,
         name,
+        folder,
         fileTitle,
         code: source,
         screen: screen ?? previous.get(id) ?? null,

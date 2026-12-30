@@ -135,6 +135,8 @@ export function projectFileTitle(project: Project): string {
 export interface EntryResult {
   /** 一覧に出す名前。書かれていなければ空文字 */
   name: string;
+  /** 一覧で入れるフォルダーの名前。入れなければ空文字 */
+  folder: string;
   /** ファイル名に使う名前。exportName がなければ name */
   fileTitle: string;
   /** XML として壊れている場合は null。共通部品は、単独で表示するための画面にする */
@@ -183,9 +185,12 @@ interface Parsed {
 export function createProjectParser() {
   const lastGood = new Map<number, Parsed>();
   const lastNames = new Map<number, string>();
+  const lastFolders = new Map<number, string>();
 
-  return function parseProject(entries: readonly EntrySource[]): Map<number, EntryResult> {
+  /** 1画面のファイルでは、フォルダーに分けないため、inProject を false にする */
+  return function parseProject(entries: readonly EntrySource[], inProject = true): Map<number, EntryResult> {
     const names = new Map<number, string>();
+    const folders = new Map<number, string>();
     const roots = new Map<number, XmlElement>();
     for (const { id, kind, code } of entries) {
       const { root } = parseXml(code, kind);
@@ -198,6 +203,10 @@ export function createProjectParser() {
         : (guessAttr(code, "name") ?? lastNames.get(id) ?? "");
       names.set(id, name);
       lastNames.set(id, name);
+      // 書きかけの間に項目が動かないよう、直前のフォルダーに置いておく
+      const folder = root ? readAttr(root, "folder") : (lastFolders.get(id) ?? guessAttr(code, "folder") ?? "");
+      folders.set(id, inProject ? folder : "");
+      lastFolders.set(id, folder);
     }
 
     /** 名前で呼び出される共通部品。同じ名前が複数あれば、最初のもの */
@@ -279,7 +288,7 @@ export function createProjectParser() {
       entries.map(({ id, kind, code }) => {
         const name = names.get(id)!;
         const root = roots.get(id);
-        let result: Omit<EntryResult, "name" | "fileTitle" | "params">;
+        let result: Omit<EntryResult, "name" | "folder" | "fileTitle" | "params">;
         if (kind === "screen") {
           result = parseScreen(code, findFrom(null));
         } else {
@@ -298,9 +307,9 @@ export function createProjectParser() {
           result = { screen: screen ?? null, diagnostics };
         }
 
-        const add = (severity: Diagnostic["severity"], message: string) => {
+        const add = (severity: Diagnostic["severity"], message: string, attrName = "name") => {
           if (!root) return;
-          const { from, to } = root.attrs.find((attr) => attr.name === "name")?.span ?? root.nameSpan;
+          const { from, to } = root.attrs.find((attr) => attr.name === attrName)?.span ?? root.nameSpan;
           const added: Diagnostic = { from, to, severity, message };
           const diagnostics = [...result.diagnostics, added].sort((a, b) => a.from - b.from);
           result = { ...result, diagnostics };
@@ -312,10 +321,14 @@ export function createProjectParser() {
           add("warning", "共通部品には「name」を付けてください。名前がないと呼び出せません");
         }
         seen.add(key);
+        const folder = folders.get(id)!;
+        if (folder.includes("/")) {
+          add("warning", "「folder」の名前に「/」は使えません。フォルダーの中に、フォルダーは作れません", "folder");
+        }
         const exportName = root ? readAttr(root, "exportName") : guessAttr(code, "exportName");
         const good = kind === "component" ? lastGood.get(id) : undefined;
         const params: Params = good ? readParams(good.root) : new Map();
-        return [id, { name, fileTitle: exportName || name, params, ...result }];
+        return [id, { name, folder, fileTitle: exportName || name, params, ...result }];
       }),
     );
   };

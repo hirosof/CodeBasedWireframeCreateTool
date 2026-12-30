@@ -18,6 +18,8 @@ export interface CompletionScope {
   root: "screen" | "component" | "project";
   /** 呼び出せる共通部品の名前と、渡せる値。1画面のファイルでは null にし、use を候補に出さない */
   components: ReadonlyMap<string, Params> | null;
+  /** 今あるフォルダーの名前。root と同じ種類のもの */
+  folders: readonly string[];
 }
 
 const describe = (summary: string | undefined) =>
@@ -87,11 +89,12 @@ function listSetNames(
 }
 
 /** 要素と属性の定義から、コード補完の候補を作る */
-export function createCompletionSource({ root, components }: CompletionScope): CompletionSource {
+export function createCompletionSource({ root, components, folders }: CompletionScope): CompletionSource {
   const listValues = (name: string, attr: string, spec: AttrSpec) => {
     if (name === "use" && attr === "component") return components ? [...components.keys()].map(escapeAttr) : [];
     // 実際の候補は、呼び出している共通部品から listSetNames で作る
     if (name === "set" && attr === "name") return [""];
+    if (name === root && attr === "folder") return folders.map(escapeAttr);
     return spec.kind === "enum" ? spec.values : undefined;
   };
   const elements = Object.entries(components === null ? ELEMENTS : ALL_ELEMENTS).map(
@@ -100,11 +103,14 @@ export function createCompletionSource({ root, components }: CompletionScope): C
       top: name === root,
       completion: isElementName(name) ? describe(ELEMENT_DOCS[name].summary) : undefined,
       children: spec.children,
-      attributes: Object.entries(spec.attrs).map(([attr, attrSpec]) => ({
-        name: attr,
-        completion: isElementName(name) ? describe(findAttrDoc(name, attr)?.summary) : undefined,
-        values: listValues(name, attr, attrSpec),
-      })),
+      attributes: Object.entries(spec.attrs)
+        // 1画面のファイルでは、フォルダーに分けない
+        .filter(([attr]) => components !== null || attr !== "folder")
+        .map(([attr, attrSpec]) => ({
+          name: attr,
+          completion: isElementName(name) ? describe(findAttrDoc(name, attr)?.summary) : undefined,
+          values: listValues(name, attr, attrSpec),
+        })),
     }),
   );
   const complete = completeFromSchema(elements, []);

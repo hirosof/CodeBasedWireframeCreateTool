@@ -2,7 +2,7 @@
 
 CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを描画するツールです。この説明は、AI がこのツールで開けるコードを書くためのものです。コードを元に HTML などを作るときは、「実装に使うとき」に従ってください。
 
-- この説明は、バージョン 1.3.1 のアプリに合わせたものです
+- この説明は、バージョン 1.4.0-dev のアプリに合わせたものです
 - ブラウザ版: https://hirosof.github.io/CodeBasedWireframeCreateTool/
 - 部品と属性の説明は、この文書の「共通の話題」から後にあります。**書く前に、使う部品の説明を読んでください。** 説明にない要素と属性は使えません。
 - 説明の例の多くは、`<screen>` の中に書く部分だけを示しています。
@@ -1331,6 +1331,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 | --- | --- | --- | --- |
 | `version` | ファイル形式の版 | `1` | `1` |
 | `name` | 画面の名前。ファイル名にも使う | 文字 | 名前なし |
+| `folder` | 一覧で入れるフォルダーの名前。`.wfproj` の中で使う | 文字 | フォルダーに入れない |
 | `exportName` | ファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
 | `device` | 定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800 | `phone` / `tablet` / `desktop` | `desktop` |
 | `minHeight` | 高さの下限。画面の高さを中身に合わせ、少なくてもこの高さを確保する。数値の `height` とは一緒に使えない | 数値（px） | 100。`maxHeight` のほうが小さければ、その値 |
@@ -1472,6 +1473,8 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 書ける場所：最上位
 - 中に書けるもの：`<screen>`・`<component>`
 - `<screen>` と `<component>` は、どの順番で書いても構いません。
+- 画面や共通部品が多いときは、それぞれに `folder` を書くと、一覧で同じ名前のフォルダーにまとまります。表示や `<use>` の呼び出しは変わりません。
+- フォルダーは1段だけです。画面と共通部品は別々に分かれ、フォルダーが違っても、画面どうし、共通部品どうしで同じ名前は使えません。
 - 普段はツールが書くため、コード欄には表示しません。コード欄には、一覧で選んだ画面か共通部品だけを表示します。
 - 全体のコードは、一覧のプロジェクト名の「…」から表示できます。
 - 別のエディタで書くときや、誤りのある `.wfproj` を直すときに使います。
@@ -1495,6 +1498,22 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 </project>
 ```
 
+```xml
+<project version="1" name="フォルダー分けの例">
+    <component name="検索欄" folder="汎用">
+        <input placeholder="検索" />
+    </component>
+
+    <screen name="一覧" folder="PC" width="320" height="120" padding="16">
+        <use component="検索欄" />
+    </screen>
+
+    <screen name="一覧（スマホ）" folder="スマホ" width="200" height="120" padding="16">
+        <use component="検索欄" />
+    </screen>
+</project>
+```
+
 ### component
 
 共通部品。複数の画面で使い回す部品をまとめる。
@@ -1511,6 +1530,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
 | `name` | 共通部品の名前。`<use>` で呼び出すときに使う | 文字 | 名前なし。呼び出せないため警告する |
+| `folder` | 一覧で入れるフォルダーの名前 | 文字 | フォルダーに入れない |
 | `exportName` | 画像のファイル名に、`name` の代わりに使う名前 | 文字 | `name` を使う |
 | `previewWidth` | 共通部品だけを表示するときの幅。`<use>` で置いたときの幅は変わらない | 数値（px） | 使っている最初の画面の幅。使う画面がなければ1280px |
 | `previewHeight` | 共通部品だけを表示するときの高さ。`<use>` で置いたときの高さは変わらない | 数値（px） / `auto` | `auto`（中身に合わせる） |

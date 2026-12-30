@@ -124,6 +124,7 @@ export const STRUCTURE_SPECS = {
     attrs: {
       version: { kind: "enum", values: ["1"] },
       name: STRING,
+      folder: STRING,
       exportName: STRING,
       device: { kind: "enum", values: Object.keys(DEVICES) },
       width: NUMBER,
@@ -182,6 +183,7 @@ export const PROJECT_SPECS = {
   component: {
     attrs: {
       name: STRING,
+      folder: STRING,
       exportName: STRING,
       previewWidth: NUMBER,
       previewHeight: { kind: "screenHeight" },

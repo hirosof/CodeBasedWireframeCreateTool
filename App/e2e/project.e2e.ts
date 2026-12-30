@@ -64,6 +64,63 @@ test.describe("プロジェクト", () => {
   });
 });
 
+test.describe("フォルダー", () => {
+  const screen = (name: string, folder: string, content = "") =>
+    `<screen name="${name}" ${folder && `folder="${folder}" `}width="300" height="200">${content}</screen>`;
+  const folders = (app: App) => app.list.locator("button[aria-expanded]:not([aria-haspopup])");
+
+  test.beforeEach(async ({ app }) => {
+    await app.paste(`<project version="1" name="分類">
+    ${screen("設定", "")}
+    ${screen("一覧", "PC", "<text>PCの一覧</text>")}
+    ${screen("小さい一覧", "スマホ")}
+    ${screen("詳細", "PC", '<box colour="red" />')}
+    <component name="検索欄" folder="PC"><input /></component>
+</project>`);
+  });
+
+  test("フォルダーを上に並べ、開け閉めできる", async ({ app }) => {
+    await expect(folders(app)).toHaveText(["PC", "スマホ", "PC"]);
+    await expect(entries(app)).toHaveText(["一覧", "詳細●1", "小さい一覧", "設定", "検索欄"]);
+
+    const pc = folders(app).first();
+    await pc.click();
+    await expect(pc).toHaveAttribute("aria-expanded", "false");
+    // 閉じている間は、中の問題の件数を出す。共通部品の同じ名前のフォルダーは閉じない
+    await expect(pc).toHaveText("PC●1");
+    await expect(entries(app)).toHaveText(["小さい一覧", "設定", "検索欄"]);
+    await pc.click();
+    await expect(entries(app)).toHaveCount(5);
+  });
+
+  test("閉じたフォルダーの項目の警告を選ぶと、開く", async ({ app }) => {
+    const pc = folders(app).first();
+    const problem = app.problems.getByText("colour");
+    await pc.click();
+    await problem.click();
+    await expect(current(app)).toHaveText("詳細●1");
+    // 編集中の項目のフォルダーを閉じた後も、同じように開く
+    await pc.click();
+    await expect(current(app)).toHaveCount(0);
+    await problem.click();
+    await expect(current(app)).toHaveText("詳細●1");
+  });
+
+  test("コードに folder を書くと移り、今ある名前を補完で選べる", async ({ app, page }) => {
+    await expect(current(app)).toHaveText("設定");
+    await app.code.fill('<screen name="設定" folder=></screen>');
+    await app.code.press("Control+Home");
+    for (let i = 0; i < '<screen name="設定" folder='.length; i++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.type('"');
+    await expect(page.getByRole("option")).toHaveText([/PC/, /スマホ/]);
+    await page.getByRole("option", { name: "スマホ" }).click();
+    await expect(app.code).toContainText('folder="スマホ"');
+    // ファイルでは「設定」が最初にあるため、「スマホ」が上になる
+    await expect(folders(app)).toHaveText(["スマホ", "PC", "PC"]);
+    await expect(entries(app)).toHaveText(["設定", "小さい一覧", "一覧", "詳細●1", "検索欄"]);
+  });
+});
+
 test("渡した値を表示し、誤りは呼び出した画面に出す", async ({ app }) => {
   await app.paste(`<project version="1" name="値">
     <component name="カード">

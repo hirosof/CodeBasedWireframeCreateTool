@@ -4,6 +4,7 @@ import { useToast } from "@nuxt/ui/composables/useToast";
 import { useElementSize, useEventListener, useStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { imageTitle } from "../core/dialogs";
+import { groupByFolder } from "../core/folders";
 import { fitsContent, planImages } from "../core/images";
 import type { ImagePlan } from "../core/images";
 import type { Diagnostic, Span } from "../core/model";
@@ -41,6 +42,7 @@ import SampleGuide from "./SampleGuide.vue";
 import SettingsDialog from "./SettingsDialog.vue";
 import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
+import { useClosedFolders } from "./useClosedFolders";
 import { useDialogView } from "./useDialogView";
 import { useEntries } from "./useEntries";
 import type { EntryView } from "./useEntries";
@@ -101,6 +103,7 @@ const doc = useDocument({
 const { code, text, project, selected, unsplit, dirty, displayName, revision } = doc;
 const entries = useEntries(doc);
 const actions = useEntryActions(doc, entries);
+const { closed: closedFolders, toggle: toggleFolder, reveal: revealFolder } = useClosedFolders(entries.current, revision);
 const screen = computed(() => entries.current.value?.screen ?? null);
 const broken = computed(() => entries.current.value?.broken ?? false);
 
@@ -131,8 +134,8 @@ const problems = computed(() =>
 );
 
 const completionScope = computed((): CompletionScope => {
-  if (unsplit.value) return { root: "project", components: new Map() };
-  if (!project.value) return { root: "screen", components: null };
+  if (unsplit.value) return { root: "project", components: new Map(), folders: [] };
+  if (!project.value) return { root: "screen", components: null, folders: [] };
   // 自分自身を呼び出すと循環するため、候補から除く
   const components = new Map<string, Params>();
   for (const { kind, id, name, params } of entries.items.value) {
@@ -140,7 +143,11 @@ const completionScope = computed((): CompletionScope => {
       components.set(name, params);
     }
   }
-  return { root: entries.current.value?.kind ?? "screen", components };
+  const root = entries.current.value?.kind ?? "screen";
+  // 編集中の項目だけにある名前は、書きかけのことがあるため除く
+  const others = entries.items.value.filter(({ kind, id }) => kind === root && id !== selected.value);
+  const folders = groupByFolder(others).folders.map(({ name }) => name);
+  return { root, components, folders };
 });
 
 function confirmExport({ id, name, fileTitle }: EntryView) {
@@ -158,6 +165,8 @@ async function saveExport() {
 
 async function openProblem(id: number | null, span: Span) {
   if (project.value) selected.value = id;
+  // 編集中の項目の問題を選んだときも、閉じていれば開く
+  revealFolder();
   if (narrow.value) showPane("code");
   codeHidden.value = false;
   // コード欄が切り替わるのを待つ
@@ -520,6 +529,8 @@ watch(
         :title="project && projectTitle"
         :items="entries.items.value"
         :selected="project ? selected : 0"
+        :closed="closedFolders"
+        @toggle="toggleFolder"
         @select="selectEntry"
         @add="actions.add"
         @import="actions.importFile"

@@ -16,7 +16,7 @@ function open(source: string, scope: CompletionScope) {
 const complete = (source: string, scope: CompletionScope): string[] =>
   open(source, scope)?.options.map(({ label }) => label) ?? [];
 
-const FILE: CompletionScope = { root: "screen", components: null };
+const FILE: CompletionScope = { root: "screen", components: null, folders: [] };
 const param = (initial: string | null, description = "") => ({ initial, description });
 const PARAMS = new Map([
   ["title", param("情報", "見出し")],
@@ -25,9 +25,13 @@ const PARAMS = new Map([
   ['a&"b', param("", "空の値")],
   ["long", param("とても長い既定の値を書いたときの、途中まで")],
 ]);
-const SCREEN: CompletionScope = { root: "screen", components: new Map([["上部", new Map()], ['a&"b', PARAMS]]) };
-const COMPONENT: CompletionScope = { root: "component", components: new Map() };
-const PROJECT: CompletionScope = { root: "project", components: new Map() };
+const SCREEN: CompletionScope = {
+  root: "screen",
+  components: new Map([["上部", new Map()], ['a&"b', PARAMS]]),
+  folders: ["PC", 'a&"b'],
+};
+const COMPONENT: CompletionScope = { root: "component", components: new Map(), folders: [] };
+const PROJECT: CompletionScope = { root: "project", components: new Map(), folders: [] };
 
 describe("最上位の要素", () => {
   it.each([
@@ -56,6 +60,19 @@ describe("use", () => {
       '"a&amp;&quot;b"',
     ]);
     expect(complete('<component><use component="|"/></component>', COMPONENT)).toEqual([]);
+  });
+});
+
+describe("folder", () => {
+  it("今あるフォルダーの名前を、記号を置き換えて候補に出す", () => {
+    expect(complete('<screen folder="|"/>', SCREEN)).toEqual(['"PC"', '"a&amp;&quot;b"']);
+    expect(complete('<component folder="|"/>', COMPONENT)).toEqual([]);
+  });
+
+  it("1画面のファイルでは、属性の候補に出さない", () => {
+    expect(complete("<screen |/>", SCREEN)).toContain("folder");
+    expect(complete("<component |/>", COMPONENT)).toContain("folder");
+    expect(complete("<screen |/>", FILE)).not.toContain("folder");
   });
 });
 

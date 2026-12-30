@@ -745,6 +745,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     attrs: {
       version: { summary: "ファイル形式の版", omitted: "`1`" },
       name: { summary: "画面の名前。ファイル名にも使う", omitted: "名前なし" },
+      folder: { summary: "一覧で入れるフォルダーの名前。`.wfproj` の中で使う", omitted: "フォルダーに入れない" },
       exportName: { summary: "ファイル名に、`name` の代わりに使う名前", omitted: "`name` を使う" },
       device: {
         summary: "定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800",
@@ -894,7 +895,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   project: {
     summary: "複数の画面をまとめる。.wfproj の最上位に書く",
-    keywords: ["プロジェクト", "複数画面", "まとめる"],
+    keywords: ["プロジェクト", "複数画面", "まとめる", "フォルダー", "分類"],
     attrs: {
       version: { summary: "ファイル形式の版", omitted: "`1`" },
       name: { summary: "プロジェクトの名前。ファイル名にも使う", omitted: "名前なし" },
@@ -902,6 +903,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "`<screen>` と `<component>` は、どの順番で書いても構いません。",
+      "画面や共通部品が多いときは、それぞれに `folder` を書くと、一覧で同じ名前のフォルダーにまとまります。表示や `<use>` の呼び出しは変わりません。",
+      "フォルダーは1段だけです。画面と共通部品は別々に分かれ、フォルダーが違っても、画面どうし、共通部品どうしで同じ名前は使えません。",
       "普段はツールが書くため、コード欄には表示しません。コード欄には、一覧で選んだ画面か共通部品だけを表示します。",
       "全体のコードは、一覧のプロジェクト名の「…」から表示できます。",
       "別のエディタで書くときや、誤りのある `.wfproj` を直すときに使います。",
@@ -919,6 +922,21 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     </screen>
 </project>`,
       },
+      {
+        xml: `<project version="1" name="フォルダー分けの例">
+    <component name="検索欄" folder="汎用">
+        <input placeholder="検索" />
+    </component>
+
+    <screen name="一覧" folder="PC" width="320" height="120" padding="16">
+        <use component="検索欄" />
+    </screen>
+
+    <screen name="一覧（スマホ）" folder="スマホ" width="200" height="120" padding="16">
+        <use component="検索欄" />
+    </screen>
+</project>`,
+      },
     ],
   },
   component: {
@@ -929,6 +947,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         summary: "共通部品の名前。`<use>` で呼び出すときに使う",
         omitted: "名前なし。呼び出せないため警告する",
       },
+      folder: { summary: "一覧で入れるフォルダーの名前", omitted: "フォルダーに入れない" },
       exportName: { summary: "画像のファイル名に、`name` の代わりに使う名前", omitted: "`name` を使う" },
       previewWidth: {
         summary: "共通部品だけを表示するときの幅。`<use>` で置いたときの幅は変わらない",

@@ -2,9 +2,13 @@
 import UButton from "@nuxt/ui/components/Button.vue";
 import UContextMenu from "@nuxt/ui/components/ContextMenu.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import { computed } from "vue";
 import type { ImportKind } from "../core/exchange";
+import type { Diagnostic } from "../core/model";
+import { groupByFolder } from "../core/folders";
 import type { EntryKind } from "../core/project";
+import { folderKey } from "./useClosedFolders";
 import type { EntryView } from "./useEntries";
 import { KIND_LABELS } from "./useEntryActions";
 
@@ -13,9 +17,12 @@ const props = defineProps<{
   title: string | null;
   items: EntryView[];
   selected: number | null;
+  /** 閉じているフォルダー */
+  closed: ReadonlySet<string>;
 }>();
 const emit = defineEmits<{
   select: [id: number];
+  toggle: [folder: string];
   add: [kind: EntryKind];
   import: [kind: ImportKind];
   export: [item: EntryView];
@@ -29,12 +36,46 @@ const emit = defineEmits<{
 }>();
 
 const groups = computed(() =>
-  (["screen", "component"] as const).map((kind) => ({
-    kind,
-    label: KIND_LABELS[kind],
-    items: props.items.filter((item) => item.kind === kind),
-  })),
+  (["screen", "component"] as const).map((kind) => {
+    const items = props.items.filter((item) => item.kind === kind);
+    return { kind, label: KIND_LABELS[kind], count: items.length, rows: listRows(items) };
+  }),
 );
+
+interface FolderRow {
+  key: string;
+  name: string;
+  open: boolean;
+  /** 中の項目の問題。閉じているときに件数を出す */
+  diagnostics: Diagnostic[];
+}
+interface ItemRow {
+  key: number;
+  item: EntryView;
+  /** 同じ種類の中での、ファイルに書かれている順番 */
+  index: number;
+  inFolder: boolean;
+}
+
+/** 一覧に出す行。フォルダーを上、入れていない項目を下に並べる */
+function listRows(items: EntryView[]): (FolderRow | ItemRow)[] {
+  const { folders, loose } = groupByFolder(items);
+  const toRow = (item: EntryView, inFolder: boolean): ItemRow => ({
+    key: item.id,
+    item,
+    index: items.indexOf(item),
+    inFolder,
+  });
+  return [
+    ...folders.flatMap(({ name, items: inside }) => {
+      const key = folderKey(inside[0]);
+      const open = !props.closed.has(key);
+      const folder: FolderRow = { key, name, open, diagnostics: inside.flatMap((item) => item.diagnostics) };
+      return [folder, ...(open ? inside.map((item) => toRow(item, true)) : [])];
+    }),
+    ...loose.map((item) => toRow(item, false)),
+  ];
+}
 
 const TITLE_ITEMS = [
   { label: "名前の変更", onSelect: () => emit("renameTitle") },
@@ -81,7 +122,7 @@ function ignoreClickAfterLongPress(event: MouseEvent) {
   event.stopPropagation();
 }
 
-const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity === "error");
+const hasError = (diagnostics: Diagnostic[]) => diagnostics.some((d) => d.severity === "error");
 </script>
 
 <template>
@@ -110,38 +151,53 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
         </div>
       </UContextMenu>
       <ul>
-        <UContextMenu
-          v-for="(item, i) in group.items"
-          :key="item.id"
-          :items="menuOf(item, i, group.items.length)"
-          @update:open="setMenuOpen"
-        >
-          <li :class="['row', { current: item.id === selected }]">
+        <template v-for="row in group.rows" :key="row.key">
+          <li v-if="'name' in row" class="row">
             <button
               type="button"
               class="entry"
-              :title="item.name || '名前なし'"
-              :aria-current="item.id === selected"
-              @click="emit('select', item.id)"
+              :title="row.name"
+              :aria-expanded="row.open"
+              @click="emit('toggle', row.key)"
             >
-              <span :class="['name', { unnamed: item.name === '' }]">{{ item.name || "名前なし" }}</span>
+              <span class="name">{{ row.name }}</span>
               <span
-                v-if="item.diagnostics.length > 0"
-                :class="['count', hasError(item) ? 'error' : 'warning']"
-                :aria-label="`問題 ${item.diagnostics.length}件`"
-                >●{{ item.diagnostics.length }}</span
+                v-if="!row.open && row.diagnostics.length > 0"
+                :class="['count', hasError(row.diagnostics) ? 'error' : 'warning']"
+                :aria-label="`問題 ${row.diagnostics.length}件`"
+                >●{{ row.diagnostics.length }}</span
               >
+              <UIcon :name="row.open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="chevron" />
             </button>
-            <UDropdownMenu :items="menuOf(item, i, group.items.length)">
-              <UButton
-                v-bind="button"
-                icon="i-lucide-ellipsis"
-                :aria-label="`${item.name || '名前なし'}の操作`"
-                title="操作"
-              />
-            </UDropdownMenu>
           </li>
-        </UContextMenu>
+          <UContextMenu v-else :items="menuOf(row.item, row.index, group.count)" @update:open="setMenuOpen">
+            <li :class="['row', { current: row.item.id === selected }]">
+              <button
+                type="button"
+                :class="['entry', { 'in-folder': row.inFolder }]"
+                :title="row.item.name || '名前なし'"
+                :aria-current="row.item.id === selected"
+                @click="emit('select', row.item.id)"
+              >
+                <span :class="['name', { unnamed: row.item.name === '' }]">{{ row.item.name || "名前なし" }}</span>
+                <span
+                  v-if="row.item.diagnostics.length > 0"
+                  :class="['count', hasError(row.item.diagnostics) ? 'error' : 'warning']"
+                  :aria-label="`問題 ${row.item.diagnostics.length}件`"
+                  >●{{ row.item.diagnostics.length }}</span
+                >
+              </button>
+              <UDropdownMenu :items="menuOf(row.item, row.index, group.count)">
+                <UButton
+                  v-bind="button"
+                  icon="i-lucide-ellipsis"
+                  :aria-label="`${row.item.name || '名前なし'}の操作`"
+                  title="操作"
+                />
+              </UDropdownMenu>
+            </li>
+          </UContextMenu>
+        </template>
       </ul>
     </section>
   </nav>
@@ -188,6 +244,16 @@ const hasError = (item: EntryView) => item.diagnostics.some((d) => d.severity ==
   padding: 4px 4px 4px 20px;
   text-align: left;
   cursor: pointer;
+}
+
+.entry.in-folder {
+  padding-left: 36px;
+}
+
+.chevron {
+  flex: none;
+  align-self: center;
+  color: var(--ui-text-muted);
 }
 
 .row:hover,
