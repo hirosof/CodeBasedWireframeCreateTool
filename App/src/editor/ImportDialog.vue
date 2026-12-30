@@ -5,6 +5,7 @@ import UModal from "@nuxt/ui/components/Modal.vue";
 import { computed, ref, shallowRef, watch } from "vue";
 import { countAdded, planImport } from "../core/importEntries";
 import type { ImportItem } from "../core/importEntries";
+import { checkState, listBlocks } from "./checkGroups";
 import { KIND_LABELS } from "./useEntryActions";
 import { importRequest } from "./useImportPrompt";
 
@@ -28,24 +29,22 @@ const plan = computed(() =>
   request.value ? planImport(request.value.project, request.value.entries, selected.value) : [],
 );
 const kind = computed(() => request.value?.kind ?? "both");
+/** まとめて選ぶチェックに要るもの */
+const summarize = (items: ImportItem[]) => ({
+  ids: items.map(({ id }) => id),
+  state: checkState(items.filter(({ included }) => included).length, items.length),
+  /** すべてほかの項目に使われていて、外せないか */
+  locked: items.every(({ usedBy }) => usedBy !== null),
+});
 const groups = computed(() =>
   (["screen", "component"] as const)
     .filter((own) => kind.value === "both" || kind.value === own)
     .map((own) => {
       const items = plan.value.filter((item) => item.kind === own);
-      const count = items.filter(({ included }) => included).length;
-      const state: boolean | "indeterminate" = count === 0 ? false : count === items.length || "indeterminate";
-      return {
-        kind: own,
-        label: KIND_LABELS[own],
-        items,
-        ids: items.map(({ id }) => id),
-        state,
-        /** すべてほかの項目に使われていて、外せないか */
-        locked: items.every(({ usedBy }) => usedBy !== null),
-      };
+      const blocks = listBlocks(items).map((block) => ({ ...block, ...summarize(block.items) }));
+      return { kind: own, label: KIND_LABELS[own], blocks, ...summarize(items) };
     })
-    .filter(({ items }) => items.length > 0),
+    .filter(({ blocks }) => blocks.length > 0),
 );
 /** 画面だけを選ぶときに、一緒に取り込む共通部品 */
 const companions = computed(() =>
@@ -93,18 +92,31 @@ const added = computed(() => countAdded(plan.value));
             :disabled="group.locked"
             @update:model-value="(value) => select(group.ids, value)"
           />
-          <ul class="ml-6 flex flex-col gap-2">
-            <li v-for="item in group.items" :key="item.id">
+          <div class="ml-6 flex flex-col gap-2">
+            <div v-for="block in group.blocks" :key="block.name">
               <UCheckbox
-                :label="nameOf(item)"
-                :description="noteOf(item) || undefined"
-                :model-value="item.included"
-                :disabled="item.usedBy !== null"
-                :ui="{ label: 'break-words font-normal', wrapper: 'min-w-0' }"
-                @update:model-value="(value) => select([item.id], value)"
+                v-if="block.name !== ''"
+                class="mb-2"
+                :label="block.name"
+                :model-value="block.state"
+                :disabled="block.locked"
+                :ui="{ label: 'break-words', wrapper: 'min-w-0' }"
+                @update:model-value="(value) => select(block.ids, value)"
               />
-            </li>
-          </ul>
+              <ul :class="['flex flex-col gap-2', { 'ml-6': block.name !== '' }]" :aria-label="block.name || undefined">
+                <li v-for="item in block.items" :key="item.id">
+                  <UCheckbox
+                    :label="nameOf(item)"
+                    :description="noteOf(item) || undefined"
+                    :model-value="item.included"
+                    :disabled="item.usedBy !== null"
+                    :ui="{ label: 'break-words font-normal', wrapper: 'min-w-0' }"
+                    @update:model-value="(value) => select([item.id], value)"
+                  />
+                </li>
+              </ul>
+            </div>
+          </div>
         </section>
         <section v-if="companions.length > 0" aria-labelledby="import-companions">
           <h3 id="import-companions" class="mb-2 text-sm font-medium text-muted">一緒に取り込む共通部品</h3>

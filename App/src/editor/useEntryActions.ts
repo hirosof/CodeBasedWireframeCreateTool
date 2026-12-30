@@ -15,6 +15,7 @@ import {
   removeEntry,
   renameEntry,
   renameFolder as renameFolderOf,
+  readFolder,
   readName,
   renameProject,
   setName,
@@ -133,15 +134,11 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     return answer === "convert";
   }
 
-  function addCode(kind: EntryKind, code: string, folder?: string) {
+  function addCode(kind: EntryKind, code: string, folder = readFolder(code)) {
     // 名前の入力やファイルの選択を取り消したときは、.wfdata のまま残す
     if (!doc.project.value) doc.convert(wrapScreen(doc.code.value));
-    const { project, id } = addEntry(
-      doc.project.value!,
-      kind,
-      code,
-      folder === undefined ? undefined : findFolder(kind, folder),
-    );
+    const place = folder === "" ? undefined : findFolder(kind, folder);
+    const { project, id } = addEntry(doc.project.value!, kind, code, place);
     apply(project, id);
   }
 

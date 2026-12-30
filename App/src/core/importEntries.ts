@@ -1,5 +1,15 @@
 import type { EntryKind, Project, ProjectEntry } from "./project";
-import { addEntry, isNumbered, listUseNames, readName, renameUses, setName, uniqueName } from "./projectEdit";
+import {
+  addEntry,
+  isNumbered,
+  listUseNames,
+  readFolder,
+  readName,
+  renameUses,
+  setFolder,
+  setName,
+  uniqueName,
+} from "./projectEdit";
 
 /*
  * ほかのプロジェクトの画面と共通部品を、今のプロジェクトに写す。
@@ -12,6 +22,8 @@ export interface ImportItem {
   kind: EntryKind;
   /** 書かれていなければ空文字 */
   name: string;
+  /** 元のプロジェクトで入れているフォルダー。入れていなければ空文字 */
+  folder: string;
   /** 選んだか、選んだものに使われているか */
   included: boolean;
   /** 選んだほかの項目に使われていて外せないとき、使っている項目の名前。それ以外は null */
@@ -55,9 +67,9 @@ function reach(source: Source, components: ReadonlyMap<string, Source>): Set<Sou
   return found;
 }
 
-/** 自分の名前、呼び出している名前、字下げを除いたコード */
+/** 自分の名前、フォルダー、呼び出している名前、字下げを除いたコード */
 function shapeOf({ entry, uses }: Source): string {
-  const code = renameUses(setName(entry.code, ""), new Map(uses.map((use) => [use, ""])));
+  const code = renameUses(setFolder(setName(entry.code, ""), ""), new Map(uses.map((use) => [use, ""])));
   return code
     .split("\n")
     .map((line) => line.trim())
@@ -130,7 +142,8 @@ export function planImport(
 
   return sources.map((source) => {
     const { entry, name } = source;
-    const item = { id: entry.id, kind: entry.kind, name, included: included.has(source) };
+    const folder = readFolder(entry.code);
+    const item = { id: entry.id, kind: entry.kind, name, folder, included: included.has(source) };
     const existing = components.get(name) === source ? (same.get(name) ?? null) : null;
     let newName: string | null = null;
     if (item.included && existing === null && name !== "" && !keeps.has(source)) {
@@ -166,11 +179,14 @@ export function importEntries(
 
   let result = project;
   const added: { kind: EntryKind; id: number }[] = [];
-  items.forEach(({ kind, included, existing, newName }, i) => {
+  items.forEach(({ kind, folder, included, existing, newName }, i) => {
     if (!included || existing !== null) return;
     // 前後のコメントは、コード欄に出ず気づけないため、入れない
     const code = renameUses(entries[i].code, renamed);
-    const next = addEntry(result, kind, newName === null ? code : setName(code, newName));
+    // 今あるフォルダーに入るなら、その最後に置く
+    const inside = folder === "" ? [] : result.entries.filter((entry) => entry.kind === kind && readFolder(entry.code) === folder);
+    const place = { name: folder, ids: inside.map(({ id }) => id) };
+    const next = addEntry(result, kind, newName === null ? code : setName(code, newName), place);
     result = next.project;
     added.push({ kind, id: next.id });
   });

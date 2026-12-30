@@ -37,6 +37,32 @@ test.describe("上書きできないブラウザ（Firefox・Safari の方式）
     expect(saved).toBe(screenWith("直した文字").replaceAll("\n", "\r\n"));
     await expect(app.unsaved).toHaveCount(0);
   });
+
+  test("ほかのプロジェクトから、フォルダーごと選んで取り込む", async ({ app, page }) => {
+    await app.paste(`<project version="1"><screen name="ホーム" folder="PC"/><screen name="設定"/></project>`);
+    const choosing = page.waitForEvent("filechooser");
+    await app.choose("プロジェクトの操作", "ファイルから取り込む");
+    const buffer = Buffer.from(`<project version="1">
+    <screen name="一覧" folder="PC"><use component="検索欄" /></screen>
+    <screen name="詳細" folder="PC" />
+    <screen name="案内" />
+    <component name="検索欄" folder="汎用"><input /></component>
+</project>`);
+    await (await choosing).setFiles({ name: "元.wfproj", mimeType: "application/xml", buffer });
+    const dialog = app.dialog("取り込むものを選ぶ");
+    const check = (name: string) => dialog.getByRole("checkbox", { name, exact: true });
+    await check("PC").click();
+    await expect(check("一覧")).toBeChecked();
+    await expect(check("詳細")).toBeChecked();
+    await expect(check("案内")).not.toBeChecked();
+    // 使われている共通部品だけのフォルダーは、外せない
+    await expect(check("汎用")).toBeChecked();
+    await expect(check("汎用")).toBeDisabled();
+    await check("詳細").click();
+    await expect(check("PC")).toHaveAttribute("aria-checked", "mixed");
+    await dialog.getByRole("button", { name: "2つ取り込む" }).click();
+    await expect(app.list.locator("li")).toHaveText(["PC", "ホーム", "一覧", "設定", "汎用", "検索欄"]);
+  });
 });
 
 test.describe("上書きできるブラウザ（Chrome・Edge の方式）", () => {

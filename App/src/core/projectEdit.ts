@@ -154,9 +154,9 @@ function insert(project: Project, index: number, kind: EntryKind, code: string) 
   };
 }
 
-/** 同じ種類の最後に加える。最初の共通部品は、画面より前に置く。folder を渡すと、そのフォルダーの最後に入れる */
+/** 同じ種類の最後に加える。最初の共通部品は、画面より前に置く。中に項目がある folder を渡すと、その最後に入れる */
 export function addEntry(project: Project, kind: EntryKind, code: string, folder?: Folder) {
-  if (folder) {
+  if (folder && folder.ids.length > 0) {
     const lastId = folder.ids[folder.ids.length - 1];
     const place = project.entries.findIndex(({ id }) => id === lastId) + 1;
     return insert(project, place, kind, setFolder(code, folder.name));
@@ -190,12 +190,16 @@ export function renameEntry(project: Project, id: number, oldName: string, name:
   return { ...project, entries };
 }
 
-/** 最初の要素の name。書かれていなければ空文字 */
-export function readName(source: string): string {
+function readAttr(source: string, name: string): string {
   const tag = listTags(source)[0]?.node;
-  const value = tag && findAttr(source, tag, "name")?.value;
+  const value = tag && findAttr(source, tag, name)?.value;
   return value ? normalize(unescapeAttr(source.slice(value.from + 1, value.to - 1))) : "";
 }
+
+/** 最初の要素の name。書かれていなければ空文字 */
+export const readName = (source: string): string => readAttr(source, "name");
+/** 最初の要素の folder。書かれていなければ空文字 */
+export const readFolder = (source: string): string => readAttr(source, "folder");
 
 export function renameProject(project: Project, name: string): Project {
   return project.head === ""

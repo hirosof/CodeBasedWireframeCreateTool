@@ -2,8 +2,9 @@ import { expect, it } from "vitest";
 import { planImages } from "./images";
 import { parseScreen } from "./parse";
 
-const source = (name: string, xml = "", kind: "screen" | "component" = "screen") => ({
+const source = (name: string, xml = "", kind: "screen" | "component" = "screen", folder = "") => ({
   kind,
+  folder,
   fileTitle: name,
   screen: parseScreen(`<screen>${xml}</screen>`).screen,
 });
@@ -48,7 +49,7 @@ it("重なる名前に番号を付ける", () => {
 });
 
 it("壊れた画面は除く", () => {
-  expect(names({ kind: "screen", fileTitle: "壊れた", screen: null }, source("a"))).toEqual(["a.png"]);
+  expect(names({ kind: "screen", folder: "", fileTitle: "壊れた", screen: null }, source("a"))).toEqual(["a.png"]);
 });
 
 it("dialog の exportName を、名前の代わりに使う", () => {
@@ -80,9 +81,27 @@ it("画面と共通部品の両方があるときだけフォルダーを分け�
   expect(names({ ...source("b"), screen: null }, component)).toEqual(["a.png"]);
 });
 
+it("一覧のフォルダーでも分け、名前の重なりはその中だけで調べる", () => {
+  const pc = source("一覧", '<dialog name="編集"/>', "screen", "PC");
+  const component = source("検索欄", "", "component", "汎用");
+  expect(names(source("一覧"), pc, component)).toEqual([
+    "screens/一覧.png",
+    "screens/PC/一覧.png",
+    "screens/PC/一覧_編集.png",
+    "components/汎用/検索欄.png",
+  ]);
+  // すべて同じフォルダーでも作る。1枚だけなら作らない
+  expect(names(pc)).toEqual(["PC/一覧.png", "PC/一覧_編集.png"]);
+  expect(names(component)).toEqual(["検索欄.png"]);
+  expect(names({ ...pc, screen: null }, component)).toEqual(["検索欄.png"]);
+  // 使えない文字を置き換えて同じになったフォルダーは、1つにまとめる
+  expect(names(source("a", "", "screen", "x/y"), source("a", "", "screen", "X_y"))).toEqual(["x_y/a.png", "X_y/a (2).png"]);
+});
+
 it("高さが auto の共通部品だけを、中身の高さに合わせる", () => {
   const auto = (kind: "screen" | "component", xml: string) => ({
     kind,
+    folder: "",
     fileTitle: "a",
     screen: parseScreen(`<screen height="auto">${xml}</screen>`).screen,
   });

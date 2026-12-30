@@ -45,6 +45,37 @@ describe("使っている共通部品", () => {
   });
 });
 
+describe("フォルダー", () => {
+  const inFolder = (name: string, folder: string, inner = "") =>
+    `<component name="${name}" folder="${folder}">${inner}</component>`;
+
+  it("元のフォルダーを保ち、今あるフォルダーなら、その最後に置く", () => {
+    const { plan, id, result } = setup(
+      inFolder("a", "P") + component("b"),
+      inFolder("c", "P") + inFolder("d", "Q") + component("e"),
+      "c",
+      "d",
+      "e",
+    );
+    expect(plan.map(({ folder }) => folder)).toEqual(["P", "Q", ""]);
+    expect(result.project.entries.map(({ code }) => code)).toEqual([
+      inFolder("a", "P"),
+      inFolder("c", "P"),
+      component("b"),
+      inFolder("d", "Q"),
+      component("e"),
+    ]);
+    expect(result.project.entries.find((entry) => entry.id === id)!.code).toContain('"c"');
+  });
+
+  it("フォルダーだけが違う共通部品は、同じものとみなす", () => {
+    const { plan, added } = setup(inFolder("a", "P", "<text>1</text>"), component("a", "<text>1</text>") + inFolder("b", "Q"), "a", "b");
+    expect(plan.map(({ existing }) => existing)).toEqual(["a", null]);
+    expect(added).toEqual([inFolder("b", "Q")]);
+    expect(setup(component("a"), inFolder("a", "Q"), "a").added).toEqual([]);
+  });
+});
+
 describe("名前の重なり", () => {
   it("中身が違えば番号を付け、加えたものの use だけを合わせる", () => {
     const { plan, added, result } = setup(

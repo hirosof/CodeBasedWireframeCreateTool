@@ -1,11 +1,11 @@
 import { imageTitle, listDialogs } from "./dialogs";
 import type { Dialog, Screen } from "./model";
 import type { EntryKind } from "./project";
-import { suggestFileName } from "./textFile";
+import { suggestFileName, toFileTitle } from "./textFile";
 
 /** 書き出す画像の1枚 */
 export interface ImagePlan {
-  /** 画面と共通部品を分けるときは、`screens/` などのフォルダーを付ける */
+  /** ZIP の中での場所。複数枚なら、`screens/PC/` のようなフォルダーを付ける */
   fileName: string;
   screen: Screen;
   /** 重ねて表示する dialog */
@@ -17,6 +17,8 @@ export interface ImagePlan {
 /** 画像にする画面。XML が壊れていれば screen は null */
 export interface ImageSource {
   kind: EntryKind;
+  /** 一覧で入れているフォルダーの名前。分けないときは空文字 */
+  folder: string;
   /** ファイル名に使う名前 */
   fileTitle: string;
   screen: Screen | null;
@@ -34,7 +36,8 @@ const FOLDERS = { screen: "screens/", component: "components/" } as const;
 /**
  * 画面や共通部品ごとに、dialog なしと、dialog を1つずつ表示した状態を並べる。
  * dialog だけの共通部品では、何も映らない dialog なしの状態を除く。
- * 画面と共通部品の両方があれば、フォルダーを分ける。
+ * 画面と共通部品の両方があれば、フォルダーを分ける。その中を、一覧のフォルダーでも分ける。
+ * 1枚だけなら、ZIP にまとめないため、フォルダーを付けない。
  */
 export function planImages(sources: readonly ImageSource[]): ImagePlan[] {
   const kinds = new Set(sources.filter(({ screen }) => screen !== null).map(({ kind }) => kind));
@@ -48,18 +51,18 @@ export function planImages(sources: readonly ImageSource[]): ImagePlan[] {
     used.add(fileName.toLowerCase());
     return fileName;
   }
-  return sources.flatMap(({ kind, fileTitle, screen }) => {
+  const images = sources.flatMap(({ kind, folder, fileTitle, screen }) => {
     if (screen === null) return [];
     const views = listDialogs(screen);
     const onlyDialogs = kind === "component" && screen.children.length === 0 && views.length > 0;
     return [...(onlyDialogs ? [] : [undefined]), ...views].map((view) => {
       const dialogs = view?.layers ?? [];
-      return {
-        fileName: claim(kinds.size > 1 ? FOLDERS[kind] : "", imageTitle(fileTitle, view)),
-        screen,
-        dialogs,
-        fit: fitsContent(kind, screen, dialogs),
-      };
+      const place = `${kinds.size > 1 ? FOLDERS[kind] : ""}${folder && `${toFileTitle(folder)}/`}`;
+      return { place, title: imageTitle(fileTitle, view), screen, dialogs, fit: fitsContent(kind, screen, dialogs) };
     });
   });
+  return images.map(({ place, title, ...image }) => ({
+    fileName: claim(images.length > 1 ? place : "", title),
+    ...image,
+  }));
 }

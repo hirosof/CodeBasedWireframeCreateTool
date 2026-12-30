@@ -32,12 +32,16 @@ export function encodeText(text: string, { eol, bom }: TextFormat): Uint8Array<A
   return new TextEncoder().encode((bom ? BOM : "") + body);
 }
 
-/** 画面かプロジェクトの名前から、ファイル名に使えない文字を除いて名前を作る */
-export function suggestFileName(title: string, extension: "wfdata" | "wfproj" | "png" | "zip"): string {
+/** 名前から、ファイルやフォルダーの名前に使えない文字を除く */
+export function toFileTitle(title: string): string {
   const base = title
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
     .trim()
     .replace(/[. ]+$/, "");
   const reserved = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(base);
-  return `${reserved ? "_" : ""}${base || "無題"}.${extension}`;
+  return `${reserved ? "_" : ""}${base || "無題"}`;
 }
+
+/** 画面かプロジェクトの名前から、ファイル名を作る */
+export const suggestFileName = (title: string, extension: "wfdata" | "wfproj" | "png" | "zip"): string =>
+  `${toFileTitle(title)}.${extension}`;

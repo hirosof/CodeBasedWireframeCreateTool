@@ -6,6 +6,7 @@ import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import { computed, ref, watch } from "vue";
 import { planImages } from "../core/images";
 import type { ImagePlan, ImageSource } from "../core/images";
+import { checkState, listBlocks } from "./checkGroups";
 import { KIND_LABELS } from "./useEntryActions";
 
 export interface PngStyle {
@@ -63,13 +64,14 @@ const style = computed(
   (): PngStyle => ({ dark: background.value === "dark", scale: Number(scale.value) }),
 );
 const chosen = ref<ReadonlySet<number>>(new Set());
-/** 一覧と同じく、画面を先に並べる */
+/** 一覧と同じ順に並べる */
 const choices = computed(() => {
   const items = props.scopes.flatMap((item) => ("choices" in item ? item.choices : []));
-  return [
-    ...items.filter(({ source }) => source.kind === "screen"),
-    ...items.filter(({ source }) => source.kind === "component"),
-  ];
+  return (["screen", "component"] as const).flatMap((kind) =>
+    listBlocks(
+      items.filter(({ source }) => source.kind === kind).map((item) => ({ ...item, folder: item.source.folder })),
+    ).flatMap((block) => block.items),
+  );
 });
 const chosenImages = computed(() =>
   planImages(choices.value.filter(({ id }) => chosen.value.has(id)).map(({ source }) => source)),
@@ -90,18 +92,21 @@ const target = computed(() => {
   return { images, zipName: images.length > 1 ? item.zipName : null, skipped: [] };
 });
 
+/** まとめて選ぶチェックに要るもの */
+function summarize(items: readonly PngChoice[]) {
+  const usable = items.filter(({ source }) => source.screen).map(({ id }) => id);
+  return { usable, state: checkState(usable.filter((id) => chosen.value.has(id)).length, usable.length) };
+}
 const groups = computed(() =>
   (["screen", "component"] as const)
     .map((kind) => {
       const items = choices.value
         .filter(({ source }) => source.kind === kind)
         .map((item) => ({ ...item, count: planImages([item.source]).length }));
-      const usable = items.filter(({ source }) => source.screen).map(({ id }) => id);
-      const count = usable.filter((id) => chosen.value.has(id)).length;
-      const state: boolean | "indeterminate" = count === 0 ? false : count === usable.length || "indeterminate";
-      return { kind, items, usable, state };
+      const blocks = listBlocks(items).map((block) => ({ ...block, ...summarize(block.items) }));
+      return { kind, blocks, ...summarize(items) };
     })
-    .filter(({ items }) => items.length > 0),
+    .filter(({ blocks }) => blocks.length > 0),
 );
 
 function choose(ids: readonly number[], value: boolean | "indeterminate") {
@@ -163,21 +168,37 @@ async function run(kind: "save" | "copy") {
               :disabled="group.usable.length === 0"
               @update:model-value="(value) => choose(group.usable, value)"
             />
-            <UCheckbox
-              v-for="item in group.items"
-              :key="item.id"
-              class="ml-6"
-              :model-value="chosen.has(item.id)"
-              :disabled="item.source.screen === null"
-              :description="item.source.screen === null ? 'XML に誤りがあるため、書き出せません' : undefined"
-              :ui="{ wrapper: 'min-w-0 flex-1', label: 'flex gap-2 font-normal' }"
-              @update:model-value="(value) => choose([item.id], value)"
+            <div
+              v-for="block in group.blocks"
+              :key="block.name"
+              class="ml-6 flex flex-col gap-2"
+              :role="block.name === '' ? undefined : 'group'"
+              :aria-label="block.name || undefined"
             >
-              <template #label>
-                <span class="min-w-0 flex-1 break-words">{{ item.name }}</span>
-                <span v-if="item.source.screen" class="text-muted">{{ item.count }}枚</span>
-              </template>
-            </UCheckbox>
+              <UCheckbox
+                v-if="block.name !== ''"
+                :label="block.name"
+                :model-value="block.state"
+                :disabled="block.usable.length === 0"
+                :ui="{ label: 'break-words', wrapper: 'min-w-0' }"
+                @update:model-value="(value) => choose(block.usable, value)"
+              />
+              <UCheckbox
+                v-for="item in block.items"
+                :key="item.id"
+                :class="{ 'ml-6': block.name !== '' }"
+                :model-value="chosen.has(item.id)"
+                :disabled="item.source.screen === null"
+                :description="item.source.screen === null ? 'XML に誤りがあるため、書き出せません' : undefined"
+                :ui="{ wrapper: 'min-w-0 flex-1', label: 'flex gap-2 font-normal' }"
+                @update:model-value="(value) => choose([item.id], value)"
+              >
+                <template #label>
+                  <span class="min-w-0 flex-1 break-words">{{ item.name }}</span>
+                  <span v-if="item.source.screen" class="text-muted">{{ item.count }}枚</span>
+                </template>
+              </UCheckbox>
+            </div>
           </div>
         </div>
         <URadioGroup

@@ -71,3 +71,35 @@ test("表示中の dialog を重ねて描く", async ({ app, page }) => {
   // 背景を覆うため、左上も白ではなくなる
   expect(image.corner.slice(0, 3)).not.toEqual([255, 255, 255]);
 });
+
+test("フォルダーごと選び、ZIP の中も同じように分ける", async ({ app, page }) => {
+  await app.paste(`<project version="1" name="分類">
+    <screen name="設定" width="100" height="100" />
+    <screen name="一覧" folder="PC" width="100" height="100"><dialog name="編集" /></screen>
+    <screen name="一覧（スマホ）" folder="スマホ" width="100" height="100" />
+    <component name="検索欄" folder="汎用"><input /></component>
+</project>`);
+  await app.button("書き出し").click();
+  const dialog = app.dialog("PNG に書き出す");
+  await dialog.getByRole("radio", { name: "画面と共通部品を選ぶ", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "スマホ", exact: true }).click();
+  await expect(dialog.getByRole("checkbox", { name: "画面", exact: true })).toHaveAttribute("aria-checked", "mixed");
+  await dialog.getByRole("checkbox", { name: "汎用", exact: true }).click();
+  const files = ["screens/PC/一覧.png", "screens/PC/一覧_編集.png", "screens/設定.png", "components/汎用/検索欄.png"];
+  const list = dialog.getByRole("list", { name: "書き出す画像" }).getByRole("listitem");
+  await expect(list).toHaveText(files);
+
+  const downloading = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "書き出す" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("分類.zip");
+  const content = await readFile(await download.path());
+  for (const file of files) expect(content.includes(file), file).toBe(true);
+
+  // 1枚だけなら、フォルダーを付けずに PNG にする
+  await app.button("書き出し").click();
+  await dialog.getByRole("radio", { name: "画面と共通部品を選ぶ", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "画面", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "スマホ", exact: true }).click();
+  await expect(list).toHaveText(["一覧（スマホ）.png"]);
+});

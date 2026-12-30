@@ -190,6 +190,7 @@ function listPngScopes(): PngScope[] {
   /** 壊れている間に残している、直前の内容は使わない */
   const source = (item: EntryView) => ({
     kind: item.kind,
+    folder: item.folder,
     fileTitle: item.fileTitle,
     screen: item.broken ? null : item.screen,
   });
@@ -213,7 +214,8 @@ function listPngScopes(): PngScope[] {
       zipName: null,
     },
   ];
-  const images = planImages([source(current)]);
+  // 1つの画面だけなので、フォルダーに分けない
+  const images = planImages([{ ...source(current), folder: "" }]);
   // 1枚だけなら「表示中の1枚」で足りる
   if (images.length > 1) {
     scopes.push({
