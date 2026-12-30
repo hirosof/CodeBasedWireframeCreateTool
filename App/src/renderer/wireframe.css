@@ -241,7 +241,8 @@
 /* 1行目の中央の高さに線を引く。行の高さは1.5 */
 .wf-group-title::before,
 .wf-group-title::after {
-  flex: 1 0 8px;
+  flex: 1 0 auto;
+  width: 8px;
   margin-top: 0.75em;
   border-top: 1px solid var(--wf-line);
   content: "";
@@ -339,7 +340,9 @@
 
 .wf-mark {
   position: relative;
-  flex: 0 0 14px;
+  /* 幅を flex-basis で決めると、Safari では部品全体の幅に数えられない */
+  flex: none;
+  width: 14px;
   height: 14px;
   margin-top: 3px;
   border: 1px solid var(--wf-control-line);
@@ -373,7 +376,8 @@
 
 .wf-switch {
   position: relative;
-  flex: 0 0 28px;
+  flex: none;
+  width: 28px;
   height: 16px;
   margin-top: 2px;
   border: 1px solid var(--wf-control-line);

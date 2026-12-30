@@ -127,6 +127,24 @@ test("並べ方、比率、余白、固定の大きさが、位置と大きさ�
   expect([image.width, image.height]).toEqual([120, 60]);
 });
 
+test("並びを入れ子にしても、部品が決まった幅になる", async ({ app }) => {
+  await app.write(`<screen version="1" name="入れ子" width="800" height="200" padding="20">
+    <row justify="between">
+        <text>左</text>
+        <row gap="10">
+            <input />
+            <select width="160" />
+            <image />
+        </row>
+    </row>
+</screen>`);
+  const cells = app.preview.locator(".wf-cell");
+  await expect(cells).toHaveCount(6);
+  const [inner, input, select, image] = await Promise.all([2, 3, 4, 5].map((i) => boxOf(cells.nth(i))));
+  expect([input.width, select.width, image.width]).toEqual([200, 160, 160]);
+  expect(inner.width).toBe(540);
+});
+
 test("選択欄で選んだ dialog だけを重ねる", async ({ app, page }) => {
   await app.paste(`<screen version="1" name="確認" width="400" height="300">
     <text>背景の文字</text>

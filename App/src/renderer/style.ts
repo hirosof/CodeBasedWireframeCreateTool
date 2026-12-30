@@ -43,6 +43,14 @@ function fixedHeight(value: number): CSSProperties {
   return { minHeight: `${value}px`, "--wf-height": `${value}px` };
 }
 
+/**
+ * 横並びの中での幅。flex-basis で決めると、Safari は、並びを入れ子にしたときに
+ * 外側の並びの幅を中身の文字から計算し、部品がはみ出したり潰れたりする
+ */
+function rowWidth(value: number, shrink: 0 | 1): CSSProperties {
+  return { flex: `0 ${shrink} auto`, width: `${value}px`, minWidth: "0" };
+}
+
 /** 親の並べ方に応じた、部品自身のサイズと外側の余白 */
 export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSProperties {
   const horizontal = direction === "row";
@@ -54,8 +62,7 @@ export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSPro
 
   if (main.kind === "px") {
     if (horizontal) {
-      style.flex = `0 0 ${main.value}px`;
-      style.minWidth = "0";
+      Object.assign(style, rowWidth(main.value, 0));
     } else {
       style.flex = "0 0 auto";
       Object.assign(style, fixedHeight(main.value));
@@ -66,8 +73,8 @@ export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSPro
     if (horizontal) style.minWidth = "0";
   } else if (horizontal) {
     // 本文を折り返せるように縮める
-    style.flex = defaultWidth === undefined ? "0 1 auto" : `0 1 ${defaultWidth}px`;
-    if (defaultWidth !== undefined) style.minWidth = "0";
+    if (defaultWidth === undefined) style.flex = "0 1 auto";
+    else Object.assign(style, rowWidth(defaultWidth, 1));
   } else {
     style.flex = "0 0 auto";
   }

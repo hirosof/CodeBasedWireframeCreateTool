@@ -75,8 +75,22 @@ it("縦置きの slider は、横に広げず、横並びの中では並びの�
   expect(inRow.alignSelf).toBeUndefined();
 });
 
+it("幅を省略した入力欄は、横並びの中では標準の幅にし、足りなければ縮める", () => {
+  const input = screenOf("<input />").children[0];
+  expect(sizeStyle(input, { direction: "row", align: "stretch" })).toMatchObject({
+    flex: "0 1 auto",
+    width: "200px",
+    minWidth: "0",
+  });
+});
+
 it("数値で指定した幅は固定する", () => {
   const node = boxOf('width="80"');
-  expect(sizeStyle(node, { direction: "row", align: "stretch" }).flex).toBe("0 0 80px");
+  // 横並びでも width で決める。flex-basis では、並びを入れ子にしたとき Safari で崩れる
+  expect(sizeStyle(node, { direction: "row", align: "stretch" })).toMatchObject({
+    flex: "0 0 auto",
+    width: "80px",
+    minWidth: "0",
+  });
   expect(sizeStyle(node, { direction: "column", align: "stretch" }).width).toBe("80px");
 });
