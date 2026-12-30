@@ -4,7 +4,7 @@ import guide from "../../scripts/ai-guide.md?raw";
 import { createAiGuide } from "./aiGuide";
 import { parseScreen } from "./parse";
 import { createProjectParser, splitProject } from "./project";
-import { ELEMENT_DOCS } from "./reference";
+import { ELEMENT_DOCS, toScreenSource } from "./reference";
 
 const saved = import.meta.glob(["../../../skills/**/*.md", "../../public/ai-guide.md"], {
   query: "?raw",
@@ -29,9 +29,12 @@ describe("AI 用の説明ファイル", () => {
 
   it("手で書いた例に指摘が出ない", () => {
     const examples = [...toLf(guide).matchAll(/```xml\n([\s\S]*?)```/g)].map((match) => match[1]);
-    expect(examples).toHaveLength(4);
-    expect(parseScreen(examples[0]).diagnostics).toEqual([]);
-    for (const example of examples.slice(1)) {
+    expect(examples).toHaveLength(5);
+    for (const example of examples) {
+      if (!example.startsWith("<project")) {
+        expect(parseScreen(toScreenSource({ xml: example })).diagnostics).toEqual([]);
+        continue;
+      }
       const result = splitProject(example);
       if ("errors" in result) throw new Error(result.errors[0].message);
       const views = [...createProjectParser()(result.project.entries).values()];

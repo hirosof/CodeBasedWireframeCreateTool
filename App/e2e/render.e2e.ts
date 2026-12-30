@@ -179,6 +179,14 @@ test("選択欄で選んだ dialog だけを重ねる", async ({ app, page }) =>
   expect(dialog.y + dialog.height / 2).toBeCloseTo(screen.y + screen.height / 2, 0);
   await choose("なし");
   await shows([]);
+
+  // JavaScript の click() でも選べる
+  const click = (element: HTMLElement) => element.click();
+  await select.evaluate(click);
+  await page.getByRole("option", { name: "編集", exact: true }).evaluate(click);
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(select).toHaveText("編集");
+  await shows(["編集の文字"]);
 });
 
 test("書き足した dialog は、すぐに表示する", async ({ app }) => {

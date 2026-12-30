@@ -50,6 +50,13 @@ function onTabChange(value: string | number) {
   tab.value = value as NewTab;
   focusTab();
 }
+/** 部品はマウスを押したときに切り替えるため、JavaScript の click() では何も起きない。操作する AI のために受ける */
+function onTabClick(event: MouseEvent) {
+  const trigger = (event.target as Element).closest('[role="tab"]');
+  if (!trigger || trigger.getAttribute("aria-selected") === "true") return;
+  const triggers = [...trigger.parentElement!.querySelectorAll('[role="tab"]')];
+  onTabChange(TABS[triggers.indexOf(trigger)].value);
+}
 /** 狭い画面のサンプルは、押すだけで開く */
 const description = computed(() =>
   tab.value === "sample" && !narrow.value
@@ -90,6 +97,7 @@ const pasted = computed(() => paste.value?.result.accepted ?? null);
           content: 'min-h-0 flex-1 overflow-y-auto',
         }"
         @update:model-value="onTabChange"
+        @click="onTabClick"
       >
         <template #form>
           <NewForm

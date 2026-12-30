@@ -336,6 +336,15 @@ test.describe("新規作成", () => {
     await expect(app.code).toContainText('name="無題"');
   });
 
+  test("JavaScript の click() でも、タブを切り替えられる", async ({ app }) => {
+    await app.button("新規").click();
+    const dialog = app.dialog("新規作成");
+    const tab = dialog.getByRole("tab", { name: "コードを貼り付け" });
+    await tab.evaluate((element: HTMLElement) => element.click());
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(dialog.getByRole("textbox", { name: "コード" })).toBeFocused();
+  });
+
   test("矢印キーで移り、Enter で選ぶ", async ({ app, page }) => {
     await app.button("新規").click();
     const dialog = app.dialog("新規作成");
