@@ -54,6 +54,14 @@ export function createState(code: string): DocumentState {
   return { code, savedCode: code, name: null, fileRef: null, format: DEFAULT_FORMAT };
 }
 
+/** ほかのソフトの .xml などを、開けない理由。開けるなら null */
+function refuseXml(fileName: string, root: string | null): string | null {
+  if (root === "project" || root === "screen") return null;
+  return root === "component"
+    ? `「${fileName}」は共通部品だけのため、開けません。プロジェクトを開き、一覧の「コードを貼り付け」から入れてください`
+    : `「${fileName}」は、このツールのコードではないため、開けません`;
+}
+
 export function useDocument(options: {
   platform: FilePlatform;
   dialogs: DocumentDialogs;
@@ -236,6 +244,13 @@ export function useDocument(options: {
     const picked = await pick(ALL_EXTENSIONS);
     if (!picked) return;
     const { name, ref: fileRef, text: content, format } = picked;
+    if (/\.xml$/i.test(name)) {
+      const problem = refuseXml(name, firstElementName(content));
+      if (problem) dialogs.notify("error", problem);
+      // 元の .xml には上書きせず、貼り付けたものと同じく、未保存の新しいファイルとして扱う
+      else load({ ...createState(content), savedCode: NEW_SCREEN, format });
+      return;
+    }
     load({ code: content, savedCode: content, name, fileRef, format });
   }
 

@@ -38,6 +38,30 @@ test.describe("上書きできないブラウザ（Firefox・Safari の方式）
     await expect(app.unsaved).toHaveCount(0);
   });
 
+  test(".xml は、このツールのコードだけを、未保存の新しいファイルとして開く", async ({ app, page }) => {
+    const pick = async (text: string) => {
+      const choosing = page.waitForEvent("filechooser");
+      await app.button("開く").click();
+      await (await choosing).setFiles({ name: "code.xml", mimeType: "text/xml", buffer: Buffer.from(text) });
+    };
+    const source = `<project version="1" name="店"><screen name="一覧"><text>商品</text></screen></project>`;
+    await pick(source);
+    await expect(app.preview.getByText("商品")).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("新規ファイル");
+    await expect(app.unsaved).toBeVisible();
+
+    const downloading = page.waitForEvent("download");
+    await app.button("ダウンロード").click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe("店.wfproj");
+    expect(await readFile(await download.path(), "utf8")).toBe(source);
+    await expect(app.unsaved).toHaveCount(0);
+
+    await pick("<rss><channel/></rss>");
+    await expect(page.getByText("「code.xml」は、このツールのコードではないため、開けません", { exact: true })).toBeVisible();
+    await expect(app.preview.getByText("商品")).toBeVisible();
+  });
+
   test("ほかのプロジェクトから、フォルダーごと選んで取り込む", async ({ app, page }) => {
     await app.paste(`<project version="1"><screen name="ホーム" folder="PC"/><screen name="設定"/></project>`);
     const choosing = page.waitForEvent("filechooser");

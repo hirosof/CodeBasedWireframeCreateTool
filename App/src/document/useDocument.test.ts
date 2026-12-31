@@ -108,6 +108,47 @@ describe("開く・保存", () => {
   });
 });
 
+describe(".xml を開く", () => {
+  const PROJECT = '<?xml version="1.0"?>\r\n<project version="1" name="店">\r\n<screen name="A"></screen>\r\n</project>\r\n';
+
+  it.each([
+    ["プロジェクト", PROJECT, "店.wfproj"],
+    ["画面", '<screen version="1" name="A"></screen>\r\n', "画面.wfdata"],
+  ])("%sを、未保存の新しいファイルとして開き、元のファイルを変えない", async (_, source, name) => {
+    files.set("code.XML", source);
+    opened = "code.XML";
+    target = name;
+    const doc = setup();
+    await doc.open();
+    expect([doc.displayName.value, doc.dirty.value]).toEqual(["新規ファイル", true]);
+    expect(await doc.save()).toBe(true);
+    expect(suggested).toEqual([name]);
+    expect([files.get(name), files.get("code.XML")]).toEqual([source, source]);
+    expect(doc.dirty.value).toBe(false);
+  });
+
+  it("誤りのあるプロジェクトも開く", async () => {
+    files.set("code.xml", "<project><screen>");
+    opened = "code.xml";
+    const doc = setup();
+    await doc.open();
+    expect([doc.code.value, doc.unsplit.value]).toEqual(["<project><screen>", true]);
+  });
+
+  it.each([
+    ["<rss><channel/></rss>", "このツールのコードではない"],
+    ["ただの文章", "このツールのコードではない"],
+    ['<component name="a"/>', "共通部品だけ"],
+  ])("開けないものは理由を知らせ、今の内容を保つ: %s", async (source, reason) => {
+    files.set("code.xml", source);
+    opened = "code.xml";
+    const doc = setup();
+    await doc.open();
+    expect([doc.code.value, doc.dirty.value]).toEqual(["初期", false]);
+    expect(dialogs.notify).toHaveBeenCalledWith("error", expect.stringContaining(reason));
+  });
+});
+
 describe("プロジェクト", () => {
   const SOURCE = `<project name="例">
   <component name="部品"/>

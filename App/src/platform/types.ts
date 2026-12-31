@@ -24,8 +24,9 @@ export function saveType(name: string): FileType {
 }
 export const openType = wireframeType;
 
-export const PROJECT_EXTENSIONS = [".wfproj"];
-export const ALL_EXTENSIONS = [".wfdata", ".wfproj"];
+// AI が返したコードを保存すると、.xml になることがある。開けるだけで、保存先には選べない
+export const PROJECT_EXTENSIONS = [".wfproj", ".xml"];
+export const ALL_EXTENSIONS = [".wfdata", ".wfproj", ".xml"];
 
 export interface FileTarget {
   name: string;
