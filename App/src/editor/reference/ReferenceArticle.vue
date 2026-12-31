@@ -79,7 +79,7 @@ const content = computed(() => {
     </template>
 
     <template v-if="content.notes">
-      <h3>注意点</h3>
+      <h3>使い方や注意点</h3>
       <ul class="notes">
         <li v-for="note in content.notes" :key="note">
           <DocText :text="note" @open="emit('open', $event)" />
