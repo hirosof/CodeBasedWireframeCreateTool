@@ -66,6 +66,7 @@
   - [7.10 狭い画面](requirements/editor.md#710-狭い画面)
   - [7.11 指で操作する端末](requirements/editor.md#711-指で操作する端末)
   - [7.12 部品を調べる](requirements/editor.md#712-部品を調べる)
+  - [7.13 幅に合わせる](requirements/editor.md#713-幅に合わせる)
 - [8. エラーと警告](requirements/editor.md#8-エラーと警告)
 - [9. 保存と出力](requirements/editor.md#9-保存と出力)
   - [9.1 操作](requirements/editor.md#91-操作)
@@ -97,6 +98,7 @@
   - [11.8 段階9の順番](requirements/development.md#118-段階9の順番)
   - [11.9 段階10の順番](requirements/development.md#119-段階10の順番)
   - [11.10 段階11の順番](requirements/development.md#1110-段階11の順番)
+  - [11.11 段階12の順番](requirements/development.md#1111-段階12の順番)
 - [12. 補完・仮定一覧](requirements/development.md#12-補完仮定一覧)
 
 ## 1. 目的と背景

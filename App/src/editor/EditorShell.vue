@@ -430,7 +430,9 @@ const screenSize = computed(() =>
 
 // 見出しが狭いときは、サイズの補足を省く。狭い画面では、選択欄と同じ行に並ぶため、早めに省く
 const { width: headerWidth } = useElementSize(useTemplateRef("previewHeader"), undefined, { box: "border-box" });
-const compactSize = computed(() => headerWidth.value < (narrow.value ? 580 : 420));
+const compactSize = computed(() => headerWidth.value < (narrow.value ? 580 : 530));
+/** サイズに添える割合。ごく狭いときと、収まるよう縮めるのが当たり前の狭い画面では出さない */
+const shownScale = computed(() => (narrow.value || headerWidth.value < 400 ? 1 : scale.value));
 /** 選択欄の幅を残せないときは、押せることを示す印を省く */
 const sizeMarked = computed(() => !narrow.value || dialogViews.value.length === 0 || headerWidth.value >= 360);
 /** 高さを超えた理由を出しているか。その間は、画面の破線を目立たせる */
@@ -440,15 +442,16 @@ watch(
   () => (sizeNoteOpen.value = false),
 );
 
-// 狭いときは、画面を幅に合わせて縮める。押すと等倍と切り替える
+// 幅に合わせて縮める。狭いときは、押すと等倍と切り替える。広いときは、ボタンで選んだほうを覚える
 const { width: previewWidth } = useElementSize(previewBody);
 const fitScale = computed(() =>
-  narrow.value && screen.value && previewWidth.value > 0
+  screen.value && previewWidth.value > 0
     ? Math.min(previewWidth.value / (screen.value.width + insets.value.side * 2), 1)
     : 1,
 );
 const actualSize = ref(false);
-const scale = computed(() => (actualSize.value ? 1 : fitScale.value));
+const fitting = computed(() => (narrow.value ? !actualSize.value : settings.value.fitPreview));
+const scale = computed(() => (fitting.value ? fitScale.value : 1));
 
 /** 押した場所が中央に来るように切り替える */
 async function toggleScale(event?: MouseEvent) {
@@ -460,6 +463,15 @@ async function toggleScale(event?: MouseEvent) {
   actualSize.value = !actualSize.value;
   await nextTick();
   body.scrollTo(x * scale.value - body.clientWidth / 2, y * scale.value - body.clientHeight / 2);
+}
+
+/** 見ていた高さのまま切り替える */
+async function toggleFit() {
+  const body = previewBody.value!;
+  const top = body.scrollTop / scale.value;
+  settings.value.fitPreview = !settings.value.fitPreview;
+  await nextTick();
+  body.scrollTop = top * scale.value;
 }
 
 const preview = useTemplateRef("preview");
@@ -491,7 +503,10 @@ const {
   entry: () => [revision.value, selected.value],
 });
 /** 調べている間は、押す操作を部品選びに使う */
-const pressPreview = (event: MouseEvent) => (inspecting.value ? pressPart(event) : toggleScale(event));
+function pressPreview(event: MouseEvent) {
+  if (inspecting.value) pressPart(event);
+  else if (narrow.value) void toggleScale(event);
+}
 
 // 左右の幅の割合。ウィンドウが狭い間だけ最小の幅に合わせ、保存した割合は変えない
 const savedRatio = useStorage("wireframe-split", EVEN, settingsStorage);
@@ -776,6 +791,7 @@ watch(
                 v-if="screenSize"
                 v-model:open="sizeNoteOpen"
                 :size="screenSize"
+                :scale="shownScale"
                 :compact="compactSize"
                 :marked="sizeMarked"
               />
@@ -793,7 +809,20 @@ watch(
                 <span v-if="!narrow" class="tool-label">調べる</span>
               </UButton>
               <UButton
-                v-if="fitScale < 1"
+                v-if="screen && !narrow"
+                size="xs"
+                :color="settings.fitPreview ? 'primary' : 'neutral'"
+                :variant="settings.fitPreview ? 'solid' : 'ghost'"
+                icon="i-lucide-move-horizontal"
+                aria-label="幅に合わせる"
+                :aria-pressed="settings.fitPreview"
+                title="プレビューを、幅に収まるよう縮める"
+                @click="toggleFit"
+              >
+                <span class="fit-label">幅に合わせる</span>
+              </UButton>
+              <UButton
+                v-if="narrow && fitScale < 1"
                 size="xs"
                 color="neutral"
                 variant="ghost"
@@ -815,7 +844,7 @@ watch(
             v-show="!referenceVisible"
             @open="doc.createNew('sample')"
           />
-          <div v-show="!referenceVisible" ref="previewBody" class="pane-body preview">
+          <div v-show="!referenceVisible" ref="previewBody" :class="['pane-body preview', { fitting }]">
             <!-- 縮めても元の大きさの場所を取るため、外側で縮めた後の大きさにする -->
             <div
               v-if="screen"
@@ -1093,7 +1122,13 @@ watch(
   padding-left: 12px;
 }
 
-@container pane (width < 420px) {
+@container pane (width < 600px) {
+  .fit-label {
+    display: none;
+  }
+}
+
+@container pane (width < 450px) {
   .tool-label {
     display: none;
   }
@@ -1136,6 +1171,11 @@ watch(
   overflow: auto;
   padding: 16px;
   background: var(--ui-bg-accented);
+}
+
+/* 縮めると高さも変わる。スクロールバーの有無で幅が変わると、出たり消えたりを繰り返すため、場所を空けておく */
+.preview.fitting {
+  scrollbar-gutter: stable;
 }
 
 .preview-area {

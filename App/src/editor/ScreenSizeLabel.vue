@@ -2,11 +2,13 @@
 import UButton from "@nuxt/ui/components/Button.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
 import { computed } from "vue";
-import { explainExceeded } from "./screenSize";
+import { addScale, explainExceeded } from "./screenSize";
 import type { ScreenSize } from "./screenSize";
 
 const props = defineProps<{
   size: ScreenSize;
+  /** 縮めて表示している割合。等倍なら1 */
+  scale: number;
   /** 補足を省くか。高さを超えた理由は、押すと出す */
   compact: boolean;
   /** 押せることを示す印を付けるか */
@@ -14,6 +16,9 @@ const props = defineProps<{
 }>();
 /** 理由を出しているか */
 const open = defineModel<boolean>("open", { required: true });
+
+/** 補足を省いても、割合は残す */
+const shown = computed(() => props.size.text + addScale(props.compact ? "" : props.size.detail, props.scale));
 
 const color = computed(() => {
   if (!props.size.exceeded) return "";
@@ -29,7 +34,7 @@ const color = computed(() => {
       color="neutral"
       variant="ghost"
       :trailing-icon="marked ? 'i-lucide-info' : undefined"
-      :label="size.text"
+      :label="shown"
       :aria-label="`${size.text}、高さを超えた理由`"
       title="高さを超えた理由"
     />
@@ -42,9 +47,7 @@ const color = computed(() => {
       </div>
     </template>
   </UPopover>
-  <span v-else :class="['screen-size', color]" :title="size.text + size.detail"
-    >{{ size.text }}<template v-if="!compact">{{ size.detail }}</template></span
-  >
+  <span v-else :class="['screen-size', color]" :title="size.text + size.detail">{{ shown }}</span>
 </template>
 
 <style scoped>

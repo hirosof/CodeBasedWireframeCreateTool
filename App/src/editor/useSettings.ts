@@ -10,6 +10,8 @@ export interface Settings {
   wireframe: "match" | "light" | "dark";
   /** コードの長い行を折り返すか */
   wrapLines: boolean;
+  /** プレビューを、幅に合わせて縮めるか。狭い画面では使わない */
+  fitPreview: boolean;
 }
 
 /** 保存済みの設定に、足りない項目を初期値で補う。以前の値 white（常に白）は light として読む */
@@ -24,7 +26,7 @@ export function mergeSettings(
 /** アプリの設定。.wfdata や .wfproj には書かない */
 export const settings = useStorage<Settings>(
   "wireframe-settings",
-  { confirmClose: true, startup: "restore", theme: "auto", wireframe: "match", wrapLines: false },
+  { confirmClose: true, startup: "restore", theme: "auto", wireframe: "match", wrapLines: false, fitPreview: false },
   settingsStorage,
   { mergeDefaults: mergeSettings },
 );

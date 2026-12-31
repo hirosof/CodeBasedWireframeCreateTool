@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { describeScreenSize, explainExceeded } from "./screenSize";
+import { addScale, describeScreenSize, explainExceeded } from "./screenSize";
 
 it.each([
   [240, null, 240, "440 × 240", "", null],
@@ -20,4 +20,12 @@ it("高さを超えた理由を、指定と上限で書き分ける", () => {
     "画面の端から端まで通る、太い破線が280の位置です。",
   ]);
   expect(explainExceeded({ height: 280, isLimit: true, extra: 64 })[0]).toBe("高さの上限：280");
+});
+
+it.each([
+  ["", 1, ""],
+  ["", 0.386, "（39%）"],
+  ["（指定 240、+50）", 0.5, "（指定 240、+50、50%）"],
+])("補足「%s」に、割合 %s を足す", (detail, scale, expected) => {
+  expect(addScale(detail, scale)).toBe(expected);
 });

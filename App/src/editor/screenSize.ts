@@ -40,3 +40,10 @@ export function describeScreenSize(
   if (height !== null) return { text: `${width} × ${height}`, detail: "", exceeded: null };
   return { text: `${width} × ${Math.round(actual)}`, detail: "（高さ自動）", exceeded: null };
 }
+
+/** 大きさの補足に、縮めて表示している割合を足す */
+export function addScale(detail: string, scale: number) {
+  if (scale >= 1) return detail;
+  const percent = `${Math.round(scale * 100)}%`;
+  return detail ? detail.replace(/）$/, `、${percent}）`) : `（${percent}）`;
+}
