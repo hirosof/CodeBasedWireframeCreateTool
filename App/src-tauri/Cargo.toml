@@ -1,6 +1,6 @@
 [package]
 name = "codebasedwireframecreatetool"
-version = "1.5.0-dev"
+version = "1.5.0"
 description = "コードベースワイヤーフレーム作成ツール"
 authors = ["hirosof"]
 edition = "2024"
