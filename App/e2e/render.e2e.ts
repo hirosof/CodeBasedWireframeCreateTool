@@ -91,19 +91,43 @@ test("AI 用の説明の「高さの目安」が、実際の高さに合う", as
 test("AI 用の説明の、文字の幅と、セルとバッジの余白が、実際に合う", async ({ app }) => {
   const guide: string = await readFile(new URL("../scripts/ai-guide.md", import.meta.url), "utf8");
   const line = guide.split("\n").find((text) => text.startsWith("幅を見積もるときは"))!;
-  const [char, cell, badge, small] = [...line.matchAll(/(\d+)px/g)].map(([, value]) => Number(value));
+  const [char, cell, badge, small, digit, smallDigit] = [...line.matchAll(/(\d+)px/g)].map(([, value]) => Number(value));
   await app.write(`<screen version="1" name="幅" width="400" height="200">
     <table><tr><td width="200"><text>一二三四五</text></td><td>あ</td></tr></table>
     <badge>一二三四五</badge>
+    <text>0123456789</text>
+    <badge>0123456789</badge>
 </screen>`);
   const td = app.preview.locator("td").first();
   await expect(td).toHaveCSS("padding-left", `${cell}px`);
   await expect(td).toHaveCSS("padding-right", `${cell}px`);
   await expect(app.preview.locator(".wf-text").first()).toHaveCSS("font-size", `${char}px`);
-  const mark = app.preview.locator(".wf-badge");
+  const mark = app.preview.locator(".wf-badge").first();
   await expect(mark).toHaveCSS("padding-left", `${badge}px`);
   await expect(mark).toHaveCSS("padding-right", `${badge}px`);
   await expect(mark).toHaveCSS("font-size", `${small}px`);
+  const digits = app.preview.getByText("0123456789", { exact: true });
+  for (const [i, width] of [digit, smallDigit].entries()) {
+    const actual = await digits.nth(i).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().width / 10;
+    });
+    expect(Math.abs(actual - width), `数字1字の幅は ${actual}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("表のすべての列に幅を書くと、ほぼ同じ比率で広がり、縮む", async ({ app }) => {
+  const table = (width: number) => `<table width="${width}">
+        <tr><th width="100">短い</th><th width="200">長い</th><th width="100">短い</th></tr>
+        <tr><td>1</td><td>2</td><td>列の幅に収まらない、とても長い文章</td></tr>
+    </table>`;
+  await app.write(`<screen version="1" name="表" width="900" height="400">${table(800)}${table(300)}</screen>`);
+  const heads = app.preview.getByRole("columnheader");
+  await expect(heads).toHaveCount(6);
+  for (const [i, width] of [200, 400, 200, 75, 150, 75].entries()) {
+    expect(Math.abs((await boxOf(heads.nth(i))).width - width), `${i + 1}番目の列`).toBeLessThanOrEqual(5);
+  }
 });
 
 test("表の列の幅は余白を含み、セルの中の部品は8空けて並ぶ", async ({ app }) => {
