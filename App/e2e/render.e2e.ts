@@ -97,6 +97,7 @@ test("AI 用の説明の、文字の幅と、セルとバッジの余白が、�
     <badge>一二三四五</badge>
     <text>0123456789</text>
     <badge>0123456789</badge>
+    <text variant="note">0123456789</text>
 </screen>`);
   const td = app.preview.locator("td").first();
   await expect(td).toHaveCSS("padding-left", `${cell}px`);
@@ -106,8 +107,9 @@ test("AI 用の説明の、文字の幅と、セルとバッジの余白が、�
   await expect(mark).toHaveCSS("padding-left", `${badge}px`);
   await expect(mark).toHaveCSS("padding-right", `${badge}px`);
   await expect(mark).toHaveCSS("font-size", `${small}px`);
+  await expect(app.preview.locator(".wf-note")).toHaveCSS("font-size", `${small}px`);
   const digits = app.preview.getByText("0123456789", { exact: true });
-  for (const [i, width] of [digit, smallDigit].entries()) {
+  for (const [i, width] of [digit, smallDigit, smallDigit].entries()) {
     const actual = await digits.nth(i).evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
@@ -400,4 +402,31 @@ test("for で、一覧の項目と表の行をくり返す", async ({ app }) => 
   for (const text of ["お知らせ1", "お知らせ3", "101", "102"]) {
     await expect(app.preview.getByText(text, { exact: true })).toBeVisible();
   }
+});
+
+test("文章を寄せると、折り返した行もそろう。セルの中では、書いた向きを優先する", async ({ app }) => {
+  const long = "条件に合う本が見つかりませんでした。言葉を短くしてください。";
+  await app.write(`<screen version="1" name="向き" width="300" height="auto">
+    <text>${long}</text>
+    <text textAlign="center">${long}</text>
+    <text textAlign="end">${long}</text>
+    <heading level="3" textAlign="center">${long}</heading>
+    <table><tr><td width="200" textAlign="center">${long}</td><td textAlign="center"><text textAlign="start">${long}</text></td></tr></table>
+</screen>`);
+  await expect(app.problems).toContainText("問題はありません");
+  const parts = app.preview.locator(".wf-text, .wf-heading");
+  await expect(parts).toHaveCount(6);
+  // 最後の行の、左右の空き
+  const aligns = await parts.evaluateAll((elements) =>
+    elements.map((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const line = [...range.getClientRects()].at(-1)!;
+      const box = element.getBoundingClientRect();
+      const [left, right] = [line.left - box.left, box.right - line.right];
+      if (Math.abs(left - right) < 2) return "center";
+      return left < right ? "start" : "end";
+    }),
+  );
+  expect(aligns).toEqual(["start", "center", "end", "center", "center", "start"]);
 });

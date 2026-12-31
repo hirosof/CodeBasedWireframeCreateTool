@@ -70,6 +70,10 @@ export const SHARED_ATTRS: Record<string, AttrDoc> = {
   disabled: { summary: "押せない、入力できない状態にするか。薄く表示する", omitted: "`false`（普通の状態）" },
 };
 
+const OWN_TEXT_ALIGN: AttrDoc = {
+  summary: "文字を寄せる向き。折り返した行も寄せる",
+  omitted: "`start`（左）。表のセルの中では、セルの向きに従う",
+};
 const FIELD_WIDTH: AttrDoc = {
   summary: "幅",
   omitted: "縦並びの中では横いっぱい。それ以外では200px",
@@ -347,7 +351,10 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   heading: {
     summary: "見出し",
     keywords: ["タイトル", "題名"],
-    attrs: { level: { summary: "見出しの大きさ。`1` が最も大きい", omitted: "`1`" } },
+    attrs: {
+      level: { summary: "見出しの大きさ。`1` が最も大きい", omitted: "`1`" },
+      textAlign: OWN_TEXT_ALIGN,
+    },
     examples: [
       {
         xml: `<heading>画面の題名</heading>
@@ -358,9 +365,32 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   },
   text: {
     summary: "本文",
-    keywords: ["文字", "文章", "テキスト", "段落"],
-    notes: ["幅に収まらない文字は折り返します。改行を指定する書き方はないため、行を分けるときは `<text>` を分けます。"],
-    examples: [{ xml: `<text>登録した内容は、あとから変更できます。</text>` }],
+    keywords: ["文字", "文章", "テキスト", "段落", "補足", "注釈", "説明", "更新日時", "中央寄せ", "空の状態"],
+    attrs: {
+      variant: { summary: "`note` で、小さく薄い補足の文字にする", omitted: "普通の文字" },
+      textAlign: OWN_TEXT_ALIGN,
+    },
+    notes: [
+      "幅に収まらない文字は折り返します。改行を指定する書き方はないため、行を分けるときは `<text>` を分けます。",
+      "入力の決まりや更新日時などの添え書きは、`variant=\"note\"` と書きます。1つの文の一部だけを薄くすることはできません。`<row>` に `<text>` を並べます。",
+      "`textAlign` は、文字より幅が広いときと、折り返したときに効きます。横並びの中では幅が文字に合うため、寄せるには `width` も書きます。",
+    ],
+    examples: [
+      { xml: `<text>登録した内容は、あとから変更できます。</text>` },
+      {
+        xml: `<column gap="4">
+    <input label="パスワード" />
+    <text variant="note">8文字以上で入力してください</text>
+</column>`,
+      },
+      {
+        xml: `<column gap="8">
+    <heading level="3" textAlign="center">検索結果はありません</heading>
+    <text textAlign="center">条件に合う本が見つかりませんでした。言葉を短くするか、絞り込みを外してもう一度お試しください。</text>
+    <row justify="center"><button>条件を消す</button></row>
+</column>`,
+      },
+    ],
   },
   link: {
     summary: "リンク",

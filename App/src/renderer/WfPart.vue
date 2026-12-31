@@ -48,11 +48,16 @@ const size = computed(() => sizeStyle(props.node, props.placement));
     <div
       v-else-if="node.type === 'heading'"
       :class="['wf-heading', `wf-heading-${node.level}`]"
+      :style="{ textAlign: node.textAlign }"
     >
       {{ node.text }}
     </div>
 
-    <div v-else-if="node.type === 'text' || node.type === 'link'" :class="`wf-${node.type}`">
+    <div
+      v-else-if="node.type === 'text' || node.type === 'link'"
+      :class="[`wf-${node.type}`, { 'wf-note': node.note }]"
+      :style="{ textAlign: node.textAlign }"
+    >
       {{ node.text }}
     </div>
 

@@ -6,6 +6,7 @@
   --wf-bg: #fff;
   --wf-fg: #222;
   --wf-muted: #999;
+  --wf-note: #666;
   --wf-line: #888;
   --wf-line-light: #aaa;
   --wf-control-line: #666;
@@ -36,6 +37,7 @@
   --wf-bg: #262626;
   --wf-fg: #e5e5e5;
   --wf-muted: #949494;
+  --wf-note: #a3a3a3;
   --wf-line: #8a8a8a;
   --wf-line-light: #737373;
   --wf-control-line: #a3a3a3;
@@ -279,6 +281,12 @@
 
 .wf-heading-3 {
   font-size: 16px;
+}
+
+/* 入力できない欄の文字と見分けられるよう、それより濃くする */
+.wf-note {
+  color: var(--wf-note);
+  font-size: 12px;
 }
 
 .wf-link {

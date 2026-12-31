@@ -76,11 +76,17 @@ export interface BoxNode extends NodeBase, Layout {
 export interface HeadingNode extends NodeBase {
   type: "heading";
   level: 1 | 2 | 3;
+  /** 省略すると、表のセルの中ではセルの向きに従う */
+  textAlign?: TextAlign;
   text: string;
 }
 
 export interface TextNode extends NodeBase {
   type: "text" | "link";
+  /** 小さく薄い、補足の文字か。text だけで使う */
+  note?: boolean;
+  /** text だけで使う。省略したときは heading と同じ */
+  textAlign?: TextAlign;
   text: string;
 }
 

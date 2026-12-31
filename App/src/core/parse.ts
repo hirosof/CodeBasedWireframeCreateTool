@@ -732,9 +732,17 @@ function parseRoot(
           ...base,
           type,
           level: Number(attrs.get("level") ?? 1) as 1 | 2 | 3,
+          textAlign: attrs.get("textAlign") as TextAlign | undefined,
           text: readText(element, attrs),
         };
       case "text":
+        return {
+          ...base,
+          type,
+          note: attrs.get("variant") === "note",
+          textAlign: attrs.get("textAlign") as TextAlign | undefined,
+          text: readText(element, attrs),
+        };
       case "link":
       case "image":
         return { ...base, type, text: readText(element, attrs) };

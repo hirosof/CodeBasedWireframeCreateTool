@@ -321,6 +321,12 @@ describe("入力と表示の部品", () => {
     });
   });
 
+  it("text と heading の向きと、補足の文字を読む", () => {
+    expect(first('<text variant="note" textAlign="center">あ</text>')).toMatchObject({ note: true, textAlign: "center" });
+    expect(first("<text>あ</text>")).toMatchObject({ note: false, textAlign: undefined });
+    expect(first('<heading textAlign="end">あ</heading>')).toMatchObject({ textAlign: "end" });
+  });
+
   it("一番上の行の th の textAlign を、下のセルに引き継ぐ", () => {
     const aligns = (rows: string) => {
       const node = first(`<table>${rows}</table>`);
