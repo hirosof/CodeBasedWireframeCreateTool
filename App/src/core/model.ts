@@ -225,6 +225,56 @@ export interface TableNode extends NodeBase {
   rows: TableCell[][];
 }
 
+/** calendar と timetable の中に書く予定 */
+export interface EventContent {
+  text: string;
+  primary: boolean;
+}
+
+export interface CalendarEvent extends EventContent {
+  type: "event";
+}
+
+export interface CalendarDay {
+  date: number;
+  selected: boolean;
+  children: (CalendarEvent | WfNode)[];
+}
+
+export interface CalendarNode extends NodeBase {
+  type: "calendar";
+  /** 曜日の行。書かなければ空 */
+  weekdays: string[];
+  /** 週ごとの日。ほかの月の日は null。月が分からなければ空 */
+  weeks: (CalendarDay | null)[][];
+  /** マスの高さ（px）。省略した小さなカレンダーでは null */
+  cellHeight: number | "fill" | null;
+}
+
+export interface TimetableEvent extends EventContent {
+  /** 0:00 からの分。表示する範囲で切ったもの */
+  from: number;
+  to: number;
+  /** 時間が重なる予定を横に並べるときの、左からの位置と、並べる数 */
+  index: number;
+  count: number;
+}
+
+export interface TimetableLane {
+  title: string;
+  allDay: EventContent[];
+  events: TimetableEvent[];
+}
+
+export interface TimetableNode extends NodeBase {
+  type: "timetable";
+  /** 0:00 からの分 */
+  from: number;
+  to: number;
+  hourHeight: number;
+  lanes: TimetableLane[];
+}
+
 export type WfNode =
   | ContainerNode
   | GridNode
@@ -242,7 +292,9 @@ export type WfNode =
   | SelectNode
   | TabsNode
   | MenuNode
-  | TableNode;
+  | TableNode
+  | CalendarNode
+  | TimetableNode;
 
 /** 画面の中央か端に重ねる部品 */
 export interface Dialog extends Layout {

@@ -731,3 +731,167 @@
 .wf-table-cell-end > .wf-cell > :is(.wf-text, .wf-link, .wf-heading) {
   text-align: right;
 }
+
+.wf-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* 高さが余っても、週は広げない */
+  align-content: start;
+}
+
+.wf-weekday {
+  padding: 4px 0;
+  font-size: 12px;
+  text-align: center;
+}
+
+.wf-day {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.wf-date {
+  align-self: flex-start;
+  min-width: 24px;
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.wf-date-on {
+  background: var(--wf-strong);
+  color: var(--wf-on-strong);
+  font-weight: bold;
+}
+
+.wf-calendar-small > .wf-weekday {
+  color: var(--wf-note);
+}
+
+.wf-calendar-small > .wf-day {
+  align-items: center;
+  padding: 2px 0;
+  text-align: center;
+}
+
+.wf-calendar-small .wf-date {
+  align-self: center;
+  min-width: 26px;
+  line-height: 26px;
+}
+
+.wf-calendar-grid {
+  border-top: 1px solid var(--wf-line);
+  border-left: 1px solid var(--wf-line);
+}
+
+.wf-calendar-grid > * {
+  border-right: 1px solid var(--wf-line);
+  border-bottom: 1px solid var(--wf-line);
+}
+
+.wf-calendar-grid > .wf-weekday {
+  background: var(--wf-surface);
+}
+
+.wf-calendar-grid > .wf-day {
+  padding: 4px;
+}
+
+.wf-event {
+  overflow: hidden;
+  align-self: stretch;
+  min-width: 0;
+  padding: 1px 5px;
+  border: 1px solid;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+
+.wf-event:not(.wf-primary) {
+  border-color: var(--wf-line);
+  background: var(--wf-surface);
+}
+
+/* 空の予定でも、1行分の高さを取る */
+.wf-event-line {
+  flex: none;
+  min-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-event-timed {
+  position: absolute;
+  white-space: pre-line;
+}
+
+.wf-timetable {
+  border: 1px solid var(--wf-line);
+}
+
+.wf-timetable-row {
+  display: grid;
+}
+
+.wf-timetable-row:not(:last-child) {
+  border-bottom: 1px solid var(--wf-line);
+}
+
+.wf-timetable-body {
+  position: relative;
+}
+
+.wf-lane {
+  position: relative;
+  min-width: 0;
+  border-left: 1px solid var(--wf-line);
+}
+
+.wf-lane-titles {
+  background: var(--wf-surface);
+  font-size: 13px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.wf-lane-titles > .wf-lane {
+  padding: 5px 4px;
+}
+
+.wf-lane-all {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+}
+
+.wf-hour {
+  position: absolute;
+  right: 6px;
+  color: var(--wf-note);
+  font-size: 12px;
+}
+
+.wf-hour-all {
+  position: static;
+  padding: 4px 6px 0 0;
+  text-align: right;
+}
+
+.wf-hours {
+  position: relative;
+}
+
+.wf-hour-line {
+  position: absolute;
+  right: 0;
+  left: 48px;
+  border-top: 1px solid var(--wf-line-light);
+}

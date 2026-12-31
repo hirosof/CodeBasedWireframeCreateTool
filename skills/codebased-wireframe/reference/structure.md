@@ -179,3 +179,77 @@
     <tr><td>山田</td><td><button>編集</button><button>削除</button></td></tr>
 </table>
 ```
+
+## day
+
+カレンダーと時間割の、1日の中身。
+
+- 書ける場所：`<calendar>`・`<timetable>`・`<for>`
+- 中に書けるもの：すべての部品・`<event>`・`<for>`・`<use>`
+- `<calendar>` か、`date` のある `<timetable>` の中に、中身のある日だけを書きます。
+- 予定は `<event>` で書きます。`<calendar>` では、勤怠の時刻や印など、ほかの部品も書けます。書いた順に縦に並びます。
+- `<timetable>` で決まった日の予定を書くなら `date`、毎週同じ形の予定なら `dateOffset` が向いています。`dateOffset` なら、`<timetable>` の `date` を変えても中身がずれません。
+- 同じ日を2回書くと、警告し、最初のものを使います。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `date` | 日。月は `<calendar>` か `<timetable>` に書く | 日（1〜31） | `<timetable>` では `dateOffset` を使う。どちらもなければ警告し、表示しない |
+| `dateOffset` | 最初の列を0として数えた位置。`<timetable>` でだけ使える | 整数（0以上） | `date` を使う |
+
+```xml
+<calendar month="2027-04" cellHeight="60">
+    <day date="1"><text>9:00〜18:00</text></day>
+    <day date="2">
+        <event>面談</event>
+    </day>
+</calendar>
+```
+
+## lane
+
+時間割の、日付ではない1列。
+
+- 書ける場所：`<timetable>`・`<for>`
+- 中に書けるもの：`<event>`・`<for>`
+- `<timetable>` の中に、列の数だけ書きます。中には `<event>` だけを書けます。
+- 日付の列には `<day>` を使います。見出しと曜日を書かずに済みます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `title` | 列の見出し。会議室、担当者など | 文字 | 空にする。どの列にもなければ、見出しの行を描かない |
+
+```xml
+<timetable start="9:00" end="12:00">
+    <lane title="会議室A">
+        <event start="9:00" end="10:30">営業部</event>
+    </lane>
+    <lane title="会議室B" />
+</timetable>
+```
+
+## event
+
+カレンダーと時間割の予定。
+
+- 書ける場所：`<for>`・`<day>`・`<lane>`
+- 中に書けるもの：文字・`<br>`
+- `<calendar>` の中と、終日の予定では、1行に収まらない文字を「…」で省きます。
+- 時刻を書いた予定では、文字を折り返します。高さは時刻で決まり、収まらない文字は切れます。
+- 何日も続く予定は、日ごとに書きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `start` | 始まる時刻。`<timetable>` でだけ使う | 時刻（例: `9:00`） | `end` も省略すると、終日の予定になる |
+| `end` | 終わる時刻。`<timetable>` でだけ使う | 時刻（例: `9:00`） | `start` も省略すると、終日の予定になる |
+| `variant` | `primary` で濃い背景にする | `default` / `primary` | `default`（薄い背景） |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+
+```xml
+<timetable start="9:00" end="12:00">
+    <lane title="山田">
+        <event>出張</event>
+        <event start="9:00" end="10:00">朝会</event>
+        <event start="10:00" end="11:30" variant="primary">設計の相談<br />会議室A</event>
+    </lane>
+</timetable>
+```

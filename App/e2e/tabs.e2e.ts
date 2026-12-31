@@ -58,3 +58,12 @@ test.describe("狭い画面", () => {
     await expect(area).not.toHaveClass(/fitted/);
   });
 });
+
+test("リファレンスで、大文字を含む要素の名前からも説明へ移れる", async ({ app, page }) => {
+  await expect(app.preview).toBeVisible();
+  await page.getByRole("button", { name: "リファレンス", exact: true }).click();
+  await page.locator(".entry", { hasText: "tabs" }).first().click();
+  await expect(page.getByRole("heading", { name: "tabs", level: 2 })).toBeVisible();
+  await page.getByRole("button", { name: "<tabItem>", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "tabItem", level: 2 })).toBeVisible();
+});

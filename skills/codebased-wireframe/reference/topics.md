@@ -100,17 +100,14 @@
 
 ## 専用の部品がない画面
 
-グラフ、ガントチャート、カレンダー、時間割などの書き方。
+グラフ、ガントチャートなどの書き方。
 
 | 描きたいもの | 書き方 |
 | --- | --- |
 | グラフ、地図 | `<image>` に説明の文字を入れる |
 | ガントチャート | 1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く |
-| カレンダー | `<table>` の列に同じ `width` を書き、セルの中身を、同じ `height` の `<column>` で囲む |
-| 時間割、1日の予定 | 1時間の高さを決め、予定は時間数に応じた `height` の `<box>`、空きは `<spacer>` で書く |
 
 - ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。
-- 時間割の縦の並びには、`gap` を付けません。付けると、時刻と予定の位置がずれます。最後の例では、1時間を48pxにしています。
 
 ```xml
 <column gap="8">
@@ -134,32 +131,4 @@
         <spacer width="1fr" />
     </row>
 </column>
-```
-
-```xml
-<table>
-    <tr><th width="80">月</th><th width="80">火</th><th width="80">水</th></tr>
-    <tr>
-        <td><column height="60"><text>1</text></column></td>
-        <td><column height="60" gap="4"><text>2</text><link>会議</link></column></td>
-        <td><column height="60"><text>3</text></column></td>
-    </tr>
-</table>
-```
-
-```xml
-<row gap="8">
-    <column width="40">
-        <for count="4" counter="n" start="9"><text height="48">{n}時</text></for>
-    </column>
-    <column width="1fr">
-        <box height="48" padding="4"><text>朝会</text></box>
-        <spacer height="48" />
-        <box height="96" padding="4"><text>設計の相談</text></box>
-    </column>
-    <column width="1fr">
-        <spacer height="48" />
-        <box height="96" padding="4"><text>来客</text></box>
-    </column>
-</row>
 ```

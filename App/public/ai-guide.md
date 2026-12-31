@@ -257,6 +257,9 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 | `<list><item>項目</item></list>`（1項目あたり） | 21 |
 | `<menu><item>項目</item></menu>`（1項目あたり） | 33 |
 | `<tr><td>文字</td></tr>`（表の1行） | 34 |
+| `<calendar month="2027-04" />`（5週） | 176 |
+| `<calendar month="2027-04" cellHeight="80" />`（5週） | 428 |
+| `<timetable start="9:00" end="18:00"><lane title="月" /></timetable>` | 465 |
 | `<tr><td><button>編集</button></td></tr>`（ボタンのある行） | 47 |
 
 これに、並べた部品の間の `gap` と、上下の `padding` を足します。
@@ -271,7 +274,8 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 - 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>`、`<tabItem>`、別の `<screen>` として書きます。タブごとに画像が要るときは、画面を分けます
 - 特に指定がなければ、フォームは入力前の状態（`placeholder`）で描きます。編集画面や確認画面は、入力済みの値（`value`）で描きます。検索結果のある画面は、検索欄を入力済みで描きます
 - `<select>` の未選択は、最初の `<item>` を「選んでください」にして表します
-- 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフ、ガントチャート、カレンダー、時間割は、共通の話題「専用の部品がない画面」に例があります
+- 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフとガントチャートは、共通の話題「専用の部品がない画面」に例があります
+- 月のカレンダーは `<calendar>`、時刻で並べる予定は `<timetable>` で書きます。`<table>` や `<grid>` で組みません
 - 縦に長くなってよい画面や、高さに収まるか迷う画面は、`<screen>` の `height` の代わりに、`minHeight` で最低の高さを書きます。中身に合わせて伸びます
 - 字下げは半角スペース4つにします
 
@@ -418,17 +422,14 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 ### 専用の部品がない画面
 
-グラフ、ガントチャート、カレンダー、時間割などの書き方。
+グラフ、ガントチャートなどの書き方。
 
 | 描きたいもの | 書き方 |
 | --- | --- |
 | グラフ、地図 | `<image>` に説明の文字を入れる |
 | ガントチャート | 1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く |
-| カレンダー | `<table>` の列に同じ `width` を書き、セルの中身を、同じ `height` の `<column>` で囲む |
-| 時間割、1日の予定 | 1時間の高さを決め、予定は時間数に応じた `height` の `<box>`、空きは `<spacer>` で書く |
 
 - ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。
-- 時間割の縦の並びには、`gap` を付けません。付けると、時刻と予定の位置がずれます。最後の例では、1時間を48pxにしています。
 
 ```xml
 <column gap="8">
@@ -454,41 +455,13 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 </column>
 ```
 
-```xml
-<table>
-    <tr><th width="80">月</th><th width="80">火</th><th width="80">水</th></tr>
-    <tr>
-        <td><column height="60"><text>1</text></column></td>
-        <td><column height="60" gap="4"><text>2</text><link>会議</link></column></td>
-        <td><column height="60"><text>3</text></column></td>
-    </tr>
-</table>
-```
-
-```xml
-<row gap="8">
-    <column width="40">
-        <for count="4" counter="n" start="9"><text height="48">{n}時</text></for>
-    </column>
-    <column width="1fr">
-        <box height="48" padding="4"><text>朝会</text></box>
-        <spacer height="48" />
-        <box height="96" padding="4"><text>設計の相談</text></box>
-    </column>
-    <column width="1fr">
-        <spacer height="48" />
-        <box height="96" padding="4"><text>来客</text></box>
-    </column>
-</row>
-```
-
 ## 配置
 
 ### row
 
 横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 中の部品を左から順に並べます。右端に寄せるには `justify` か `<spacer>` を使います。
 
@@ -513,7 +486,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - `<row>` の中に置くと、左右に分かれた画面を作れます。
 - 枠のない領域としても使えます（HTML の `div` に近いもの）。
@@ -545,7 +518,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 内容の違うものを、同じ幅の列に並べる格子。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 左上から右へ並べ、`columns` の数で次の段に移ります。最後の段の余りは空けます。
 - 列は、どれも同じ幅です。変えたいときは `<row>` を使います。中の部品は列の幅いっぱいに広がるため、`width` は要りません。
@@ -581,7 +554,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 画面や領域の上部。横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 上下中央に揃うほかは、`<row>` と同じです。書いた順に並ぶため、上部に置くには先頭に書きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
@@ -608,7 +581,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 画面や領域の下部。横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 上下中央に揃うほかは、`<row>` と同じです。画面の下端に付けるには、前に `<main>` を置きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
@@ -635,7 +608,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 主な内容の領域。残りを埋める。縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 大きさを省略すると残りの領域を埋めるほかは、`<column>` と同じです。
 - `<header>` と `<footer>` の間に置くと、`<footer>` が下端に付きます。
@@ -683,7 +656,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 左右に置くメニューなどの領域。縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 幅を省略すると200pxになるほかは、`<column>` と同じです。
 - `<row>` の中で `<main>` と並べます。右に置くには、`<main>` の後に書きます。
@@ -718,7 +691,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 枠付きの領域。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。
 - `titlePosition="border"` は、WPF などの GroupBox や HTML の fieldset の形です。`open` とは一緒に使えません。
@@ -769,7 +742,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 余白。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：なし
 - 大きさを1つも書かないと、並び方向の残りをすべて埋めます。残りがなければ広がりません。
 - 部品どうしの間隔を揃えるだけなら、親の `gap` を使います。
@@ -793,7 +766,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 区切り線。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：なし
 - 縦並びの中では横線、横並びの中では縦線になります。
 
@@ -821,7 +794,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 見出し。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -843,7 +816,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 本文。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 幅に収まらない文字は折り返します。決まった所で改行するには、`<br />` と書きます。
 - 入力の決まりや更新日時などの添え書きは、`variant="note"` と書きます。1つの文の一部だけを薄くすることはできません。`<row>` に `<text>` を並べます。
@@ -881,7 +854,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 リンク。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 見た目だけです。押しても移動しません。
 
@@ -900,7 +873,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 文字の中の改行。
 
-- 書ける場所：`<heading>`・`<text>`・`<link>`・`<checkbox>`・`<radio>`・`<switch>`・`<button>`・`<image>`・`<badge>`・`<for>`・`<item>`・`<th>`・`<td>`
+- 書ける場所：`<heading>`・`<text>`・`<link>`・`<checkbox>`・`<radio>`・`<switch>`・`<button>`・`<image>`・`<badge>`・`<for>`・`<item>`・`<th>`・`<td>`・`<event>`
 - 中に書けるもの：なし
 - 文字の中に `<br />` と書きます。HTML のような `<br>` は、閉じていないため誤りになります。
 - `text`・`label`・`title` などの属性の中には書けません。`<textarea>` の `value` では、`&#10;` と書きます。
@@ -933,7 +906,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 1行の入力欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：なし
 - 種類を選ぶ属性はありません。パスワードや日付などは、`value` に見せたい文字を書きます。
 - 入力できない欄は、`disabled="true"` と書きます。`<textarea>`・`<select>`・`<checkbox>`・`<radio>`・`<switch>`・`<slider>`・`<button>` にも使えます。
@@ -985,7 +958,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 複数行の入力欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：なし
 - `value` と `placeholder` の中で改行するには、`&#10;` と書きます。コードの中で直接改行しても、空白として扱います。
 - 行が増えて収まらなければ、欄が下に伸びます。
@@ -1012,7 +985,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 選択欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。選択中の項目だけを表示し、候補の一覧は開きません。
 
@@ -1047,7 +1020,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 チェックボックス。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -1068,7 +1041,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 単一選択のボタン。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 1つずつ独立して扱います。複数を選択中にしても警告しません。
 
@@ -1092,7 +1065,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 オンとオフの切り替え。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -1113,7 +1086,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 つまみで値を選ぶ欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：なし
 - `min`・`max`・`value` は、つまみの位置を決めるためのものです。画面には表示しないため、見せるときは `<text>` を並べます。
 
@@ -1149,7 +1122,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 ボタン。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 横いっぱいに広げるには `width="fill"` と書きます。
 
@@ -1183,7 +1156,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 画像の仮枠。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - ×印の枠に説明文を重ねます。実際の画像は表示できません。
 
@@ -1202,7 +1175,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 状態や件数を示す小さなラベル。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 縦並びの中でも、横いっぱいには広がりません。`<row>` で囲む必要はありません。
 
@@ -1226,7 +1199,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 進み具合を示す横棒。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：なし
 - 割合や件数は表示しません。見せるときは `<text>` を並べます。
 
@@ -1251,7 +1224,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 箇条書き。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -1287,7 +1260,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 表。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<tr>`・`<for>`
 - 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
 - 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
@@ -1313,7 +1286,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 メニュー。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -1360,7 +1333,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 タブ。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<item>`・`<tabItem>`・`<for>`
 - 中身も書くときは `<tabItem>`、見出しだけなら `<item>` で書きます。1つの `<tabs>` の中で混ぜません。
 - `<tabItem>` では、選択中のタブの中身だけを表示します。プレビューで見出しを押すと、ほかのタブも見られます。コードの `selected` は変わりません。
@@ -1405,6 +1378,97 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
     <item>履歴</item>
 </tabs>
 <text>履歴の内容</text>
+```
+
+### calendar
+
+月のカレンダー。
+
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
+- 中に書けるもの：`<day>`・`<for>`
+- 日付の並びは、自動で決まります。中身のある日だけを `<day>` で書きます。
+- 予定を見せるカレンダーには `cellHeight` を書きます。日付を選ぶだけなら省きます。
+- 画面いっぱいに広げるには、`height="fill"` と `cellHeight="fill"` を書きます。
+- 「2027年4月」のような見出しや、前後の月へのボタンは描きません。上に普通の部品で書きます。
+- ほかの月の日は、空きマスにします。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `month` | 表示する年と月。`2027/04` とも書ける | 年と月（例: `2027-04`） | 警告し、曜日だけを描く |
+| `selected` | 丸で強調する日。選んだ日か、今日 | 日（1〜31） | 強調しない |
+| `weekStart` | 週の始まり | `sunday` / `monday` | `sunday`（日曜） |
+| `weekday` | 曜日の行の形。`long` は「日曜日」、`none` は行を描かない | `short` / `long` / `none` | `short`（「日」） |
+| `cellHeight` | マスの高さ。`fill` は、カレンダーの `height` を週の数で等分する | 数値（px） / `fill` | 枠線のない、日付だけの小さなカレンダーにする |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row align="center" gap="8">
+    <button>＜</button>
+    <heading level="3">2027年4月</heading>
+    <button>＞</button>
+</row>
+<calendar month="2027-04" selected="14" cellHeight="80">
+    <day date="5"><event>週次会議</event></day>
+    <day date="14">
+        <event variant="primary">設計の相談</event>
+        <event>歯医者</event>
+    </day>
+</calendar>
+```
+
+```xml
+<calendar month="2027-04" selected="14" weekStart="monday" width="280">
+    <day date="21"><text variant="note">●</text></day>
+</calendar>
+```
+
+### timetable
+
+時刻で並べる予定表。
+
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
+- 中に書けるもの：`<day>`・`<lane>`・`<for>`
+- 日付の列は、`date` と `days` で作ります。見出しは自動で並びます。予定のある日だけを `<day>` で書きます。
+- 会議室や担当者ごとの列は、`date` を書かずに `<lane>` で並べます。
+- 予定は `<event>` に時刻を書きます。位置と高さは、自動で決まります。
+- 時刻のない `<event>` は、終日の予定として上の欄に置きます。
+- 時間が重なる予定は、横に並べます。
+- 「1限」「2限」のような学校の時間割は、`<table>` で書きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `date` | 最初の列の日。`2027/04/12` とも書ける | 年月日（例: `2027-04-12`） | 列を `<lane>` で書く |
+| `days` | 日付の列の数 | 整数（1〜28） | 7 |
+| `weekday` | 見出しの曜日の形。`long` は「12（月曜日）」、`none` は「12」 | `short` / `long` / `none` | `short`（「12（月）」） |
+| `start` | 表示する最初の時刻 | 時刻（例: `9:00`） | `9:00` |
+| `end` | 表示する最後の時刻 | 時刻（例: `9:00`） | `18:00` |
+| `hourHeight` | 1時間の高さ | 整数（1以上） | 48 |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<timetable date="2027-04-12" days="3" start="9:00" end="13:00">
+    <day date="12">
+        <event>出張</event>
+        <event start="9:00" end="10:00">朝会</event>
+    </day>
+    <day date="14">
+        <event start="10:00" end="11:30" variant="primary">設計の相談</event>
+        <event start="11:00" end="12:30">来客</event>
+    </day>
+</timetable>
+```
+
+```xml
+<timetable start="9:00" end="12:00">
+    <lane title="会議室A">
+        <event start="9:00" end="10:30">営業部</event>
+    </lane>
+    <lane title="会議室B" />
+</timetable>
 ```
 
 ## 重ね表示
@@ -1470,14 +1534,14 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 同じ形のくり返し。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<tr>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<calendar>`・`<timetable>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<tr>`・`<th>`・`<td>`・`<day>`・`<lane>`・`<component>`
 - 中に書けるもの：外側の要素に書けるもの（`<dialog>` を除く）
 - `count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。
 - 総数が決まっているものを格子に並べるには、`<grid>` の中で `count` を使います。段数や、最後の段の余りを計算せずに済みます。
 - `count` に `gap` を書いても、前後の部品との間隔は、親の `gap` のままです。
 - `count` の `gap` は、`gap` のある要素の直下で使えます。項目、行、セルの中と、`<grid>` の直下では使えません。
 - 格子の列は、どれも同じ幅です。中の部品は列の幅いっぱいに広がるため、`width` は要りません。
-- 格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>` の中では `count` を使います。
+- 格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>`・`<calendar>`・`<timetable>`・`<lane>` の中では `count` を使います。
 - 番号は、文字と属性の値に使えます。計算はできません。
 - 入れ子にすると、外側の番号を内側でも使えます。共通部品には、`<set>` の `value` に書いて渡します。
 - 回ごとに違う内容にしたいときは、`<for>` を使わず、値を渡せる共通部品を並べます。格子にするには `<grid>` を使います。
@@ -1703,6 +1767,80 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 </table>
 ```
 
+### day
+
+カレンダーと時間割の、1日の中身。
+
+- 書ける場所：`<calendar>`・`<timetable>`・`<for>`
+- 中に書けるもの：すべての部品・`<event>`・`<for>`・`<use>`
+- `<calendar>` か、`date` のある `<timetable>` の中に、中身のある日だけを書きます。
+- 予定は `<event>` で書きます。`<calendar>` では、勤怠の時刻や印など、ほかの部品も書けます。書いた順に縦に並びます。
+- `<timetable>` で決まった日の予定を書くなら `date`、毎週同じ形の予定なら `dateOffset` が向いています。`dateOffset` なら、`<timetable>` の `date` を変えても中身がずれません。
+- 同じ日を2回書くと、警告し、最初のものを使います。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `date` | 日。月は `<calendar>` か `<timetable>` に書く | 日（1〜31） | `<timetable>` では `dateOffset` を使う。どちらもなければ警告し、表示しない |
+| `dateOffset` | 最初の列を0として数えた位置。`<timetable>` でだけ使える | 整数（0以上） | `date` を使う |
+
+```xml
+<calendar month="2027-04" cellHeight="60">
+    <day date="1"><text>9:00〜18:00</text></day>
+    <day date="2">
+        <event>面談</event>
+    </day>
+</calendar>
+```
+
+### lane
+
+時間割の、日付ではない1列。
+
+- 書ける場所：`<timetable>`・`<for>`
+- 中に書けるもの：`<event>`・`<for>`
+- `<timetable>` の中に、列の数だけ書きます。中には `<event>` だけを書けます。
+- 日付の列には `<day>` を使います。見出しと曜日を書かずに済みます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `title` | 列の見出し。会議室、担当者など | 文字 | 空にする。どの列にもなければ、見出しの行を描かない |
+
+```xml
+<timetable start="9:00" end="12:00">
+    <lane title="会議室A">
+        <event start="9:00" end="10:30">営業部</event>
+    </lane>
+    <lane title="会議室B" />
+</timetable>
+```
+
+### event
+
+カレンダーと時間割の予定。
+
+- 書ける場所：`<for>`・`<day>`・`<lane>`
+- 中に書けるもの：文字・`<br>`
+- `<calendar>` の中と、終日の予定では、1行に収まらない文字を「…」で省きます。
+- 時刻を書いた予定では、文字を折り返します。高さは時刻で決まり、収まらない文字は切れます。
+- 何日も続く予定は、日ごとに書きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `start` | 始まる時刻。`<timetable>` でだけ使う | 時刻（例: `9:00`） | `end` も省略すると、終日の予定になる |
+| `end` | 終わる時刻。`<timetable>` でだけ使う | 時刻（例: `9:00`） | `start` も省略すると、終日の予定になる |
+| `variant` | `primary` で濃い背景にする | `default` / `primary` | `default`（薄い背景） |
+| `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
+
+```xml
+<timetable start="9:00" end="12:00">
+    <lane title="山田">
+        <event>出張</event>
+        <event start="9:00" end="10:00">朝会</event>
+        <event start="10:00" end="11:30" variant="primary">設計の相談<br />会議室A</event>
+    </lane>
+</timetable>
+```
+
 ## プロジェクト
 
 ### project
@@ -1820,7 +1958,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 共通部品を呼び出して置く。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<set>`
 - `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
 - 中身を入れた `<column>` と同じように並びます。
@@ -1890,7 +2028,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 - 中に書けるもの：なし
 - 文字と、属性の値に使えます。`商品{番号}` のように、前後に文字を付けられます。
 - `<component>` 自身では、`gap`・`padding`・`align`・`justify` に使えます。`<use>` の `component` には使えません。
-- 値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にします。
+- 値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にするか `default` と書きます。
 - `<param>` にない `{名前}` は、そのまま表示して警告します。`<param>` のない共通部品では、`{ }` は普通の文字です。
 - 中で別の共通部品を呼び出すときは、`<set>` で渡し直します。自動では伝わりません。
 

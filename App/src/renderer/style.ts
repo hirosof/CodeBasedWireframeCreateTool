@@ -26,6 +26,8 @@ const DEFAULT_WIDTH: Partial<Record<WfNode["type"], number>> = {
   slider: 200,
   progress: 200,
   image: 160,
+  calendar: 280,
+  timetable: 400,
 };
 
 const edges = ({ top, right, bottom, left }: Edges) =>

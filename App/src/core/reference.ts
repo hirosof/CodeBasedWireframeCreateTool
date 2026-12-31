@@ -795,6 +795,90 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
     ],
   },
+  calendar: {
+    summary: "月のカレンダー",
+    keywords: ["カレンダー", "日付", "月", "予定表", "勤怠", "シフト", "日付の選択"],
+    attrs: {
+      month: { summary: "表示する年と月。`2027/04` とも書ける", omitted: "警告し、曜日だけを描く" },
+      selected: { summary: "丸で強調する日。選んだ日か、今日", omitted: "強調しない" },
+      weekStart: { summary: "週の始まり", omitted: "`sunday`（日曜）" },
+      weekday: { summary: "曜日の行の形。`long` は「日曜日」、`none` は行を描かない", omitted: "`short`（「日」）" },
+      cellHeight: {
+        summary: "マスの高さ。`fill` は、カレンダーの `height` を週の数で等分する",
+        omitted: "枠線のない、日付だけの小さなカレンダーにする",
+      },
+    },
+    notes: [
+      "日付の並びは、自動で決まります。中身のある日だけを `<day>` で書きます。",
+      "予定を見せるカレンダーには `cellHeight` を書きます。日付を選ぶだけなら省きます。",
+      "画面いっぱいに広げるには、`height=\"fill\"` と `cellHeight=\"fill\"` を書きます。",
+      "「2027年4月」のような見出しや、前後の月へのボタンは描きません。上に普通の部品で書きます。",
+      "ほかの月の日は、空きマスにします。",
+    ],
+    examples: [
+      {
+        xml: `<row align="center" gap="8">
+    <button>＜</button>
+    <heading level="3">2027年4月</heading>
+    <button>＞</button>
+</row>
+<calendar month="2027-04" selected="14" cellHeight="80">
+    <day date="5"><event>週次会議</event></day>
+    <day date="14">
+        <event variant="primary">設計の相談</event>
+        <event>歯医者</event>
+    </day>
+</calendar>`,
+      },
+      {
+        xml: `<calendar month="2027-04" selected="14" weekStart="monday" width="280">
+    <day date="21"><text variant="note">●</text></day>
+</calendar>`,
+      },
+    ],
+  },
+  timetable: {
+    summary: "時刻で並べる予定表",
+    keywords: ["時間割", "予定表", "スケジュール", "週", "1日", "予約", "会議室", "タイムテーブル", "時間軸"],
+    attrs: {
+      date: { summary: "最初の列の日。`2027/04/12` とも書ける", omitted: "列を `<lane>` で書く" },
+      days: { summary: "日付の列の数", omitted: "7" },
+      weekday: { summary: "見出しの曜日の形。`long` は「12（月曜日）」、`none` は「12」", omitted: "`short`（「12（月）」）" },
+      start: { summary: "表示する最初の時刻", omitted: "`9:00`" },
+      end: { summary: "表示する最後の時刻", omitted: "`18:00`" },
+      hourHeight: { summary: "1時間の高さ", omitted: "48" },
+    },
+    notes: [
+      "日付の列は、`date` と `days` で作ります。見出しは自動で並びます。予定のある日だけを `<day>` で書きます。",
+      "会議室や担当者ごとの列は、`date` を書かずに `<lane>` で並べます。",
+      "予定は `<event>` に時刻を書きます。位置と高さは、自動で決まります。",
+      "時刻のない `<event>` は、終日の予定として上の欄に置きます。",
+      "時間が重なる予定は、横に並べます。",
+      "「1限」「2限」のような学校の時間割は、`<table>` で書きます。",
+    ],
+    examples: [
+      {
+        xml: `<timetable date="2027-04-12" days="3" start="9:00" end="13:00">
+    <day date="12">
+        <event>出張</event>
+        <event start="9:00" end="10:00">朝会</event>
+    </day>
+    <day date="14">
+        <event start="10:00" end="11:30" variant="primary">設計の相談</event>
+        <event start="11:00" end="12:30">来客</event>
+    </day>
+</timetable>`,
+      },
+      {
+        xml: `<timetable start="9:00" end="12:00">
+    <lane title="会議室A">
+        <event start="9:00" end="10:30">営業部</event>
+    </lane>
+    <lane title="会議室B" />
+</timetable>`,
+      },
+    ],
+  },
   dialog: {
     summary: "画面の中央か端に重ねる領域",
     keywords: ["ダイアログ", "モーダル", "ポップアップ", "確認画面", "ドロワー", "スライドオーバー", "引き出し"],
@@ -951,6 +1035,74 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     <item name="basic">基本情報</item>
     <item name="history" text="変更履歴（過去1年分）" />
 </tabs>`,
+      },
+    ],
+  },
+  day: {
+    summary: "カレンダーと時間割の、1日の中身",
+    keywords: ["カレンダー", "日付", "予定", "マス"],
+    attrs: {
+      date: { summary: "日。月は `<calendar>` か `<timetable>` に書く", omitted: "`<timetable>` では `dateOffset` を使う。どちらもなければ警告し、表示しない" },
+      dateOffset: { summary: "最初の列を0として数えた位置。`<timetable>` でだけ使える", omitted: "`date` を使う" },
+    },
+    notes: [
+      "`<calendar>` か、`date` のある `<timetable>` の中に、中身のある日だけを書きます。",
+      "予定は `<event>` で書きます。`<calendar>` では、勤怠の時刻や印など、ほかの部品も書けます。書いた順に縦に並びます。",
+      "`<timetable>` で決まった日の予定を書くなら `date`、毎週同じ形の予定なら `dateOffset` が向いています。`dateOffset` なら、`<timetable>` の `date` を変えても中身がずれません。",
+      "同じ日を2回書くと、警告し、最初のものを使います。",
+    ],
+    examples: [
+      {
+        xml: `<calendar month="2027-04" cellHeight="60">
+    <day date="1"><text>9:00〜18:00</text></day>
+    <day date="2">
+        <event>面談</event>
+    </day>
+</calendar>`,
+      },
+    ],
+  },
+  lane: {
+    summary: "時間割の、日付ではない1列",
+    keywords: ["時間割", "列", "日", "会議室", "担当者"],
+    attrs: { title: { summary: "列の見出し。会議室、担当者など", omitted: "空にする。どの列にもなければ、見出しの行を描かない" } },
+    notes: [
+      "`<timetable>` の中に、列の数だけ書きます。中には `<event>` だけを書けます。",
+      "日付の列には `<day>` を使います。見出しと曜日を書かずに済みます。",
+    ],
+    examples: [
+      {
+        xml: `<timetable start="9:00" end="12:00">
+    <lane title="会議室A">
+        <event start="9:00" end="10:30">営業部</event>
+    </lane>
+    <lane title="会議室B" />
+</timetable>`,
+      },
+    ],
+  },
+  event: {
+    summary: "カレンダーと時間割の予定",
+    keywords: ["予定", "カレンダー", "時間割", "イベント", "スケジュール"],
+    attrs: {
+      start: { summary: "始まる時刻。`<timetable>` でだけ使う", omitted: "`end` も省略すると、終日の予定になる" },
+      end: { summary: "終わる時刻。`<timetable>` でだけ使う", omitted: "`start` も省略すると、終日の予定になる" },
+      variant: { summary: "`primary` で濃い背景にする", omitted: "`default`（薄い背景）" },
+    },
+    notes: [
+      "`<calendar>` の中と、終日の予定では、1行に収まらない文字を「…」で省きます。",
+      "時刻を書いた予定では、文字を折り返します。高さは時刻で決まり、収まらない文字は切れます。",
+      "何日も続く予定は、日ごとに書きます。",
+    ],
+    examples: [
+      {
+        xml: `<timetable start="9:00" end="12:00">
+    <lane title="山田">
+        <event>出張</event>
+        <event start="9:00" end="10:00">朝会</event>
+        <event start="10:00" end="11:30" variant="primary">設計の相談<br />会議室A</event>
+    </lane>
+</timetable>`,
       },
     ],
   },
@@ -1233,7 +1385,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "`count` に `gap` を書いても、前後の部品との間隔は、親の `gap` のままです。",
       "`count` の `gap` は、`gap` のある要素の直下で使えます。項目、行、セルの中と、`<grid>` の直下では使えません。",
       "格子の列は、どれも同じ幅です。中の部品は列の幅いっぱいに広がるため、`width` は要りません。",
-      "格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>` の中では `count` を使います。",
+      "格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>`・`<calendar>`・`<timetable>`・`<lane>` の中では `count` を使います。",
       "番号は、文字と属性の値に使えます。計算はできません。",
       "入れ子にすると、外側の番号を内側でも使えます。共通部品には、`<set>` の `value` に書いて渡します。",
       "回ごとに違う内容にしたいときは、`<for>` を使わず、値を渡せる共通部品を並べます。格子にするには `<grid>` を使います。",
@@ -1285,7 +1437,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     notes: [
       "文字と、属性の値に使えます。`商品{番号}` のように、前後に文字を付けられます。",
       "`<component>` 自身では、`gap`・`padding`・`align`・`justify` に使えます。`<use>` の `component` には使えません。",
-      "値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にします。",
+      "値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にするか `default` と書きます。",
       "`<param>` にない `{名前}` は、そのまま表示して警告します。`<param>` のない共通部品では、`{ }` は普通の文字です。",
       "中で別の共通部品を呼び出すときは、`<set>` で渡し直します。自動では伝わりません。",
     ],
@@ -1474,18 +1626,15 @@ export const TOPIC_DOCS = {
   },
   noParts: {
     title: "専用の部品がない画面",
-    summary: "グラフ、ガントチャート、カレンダー、時間割などの書き方",
-    keywords: ["代わり", "代用", "グラフ", "地図", "ガントチャート", "工程表", "スケジュール", "カレンダー", "予定表", "時間割", "時間軸", "タイムテーブル"],
+    summary: "グラフ、ガントチャートなどの書き方",
+    keywords: ["代わり", "代用", "グラフ", "地図", "ガントチャート", "工程表", "スケジュール"],
     columns: ["描きたいもの", "書き方"],
     rows: [
       ["グラフ、地図", "`<image>` に説明の文字を入れる"],
       ["ガントチャート", "1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く"],
-      ["カレンダー", "`<table>` の列に同じ `width` を書き、セルの中身を、同じ `height` の `<column>` で囲む"],
-      ["時間割、1日の予定", "1時間の高さを決め、予定は時間数に応じた `height` の `<box>`、空きは `<spacer>` で書く"],
     ],
     notes: [
       "ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。",
-      "時間割の縦の並びには、`gap` を付けません。付けると、時刻と予定の位置がずれます。最後の例では、1時間を48pxにしています。",
     ],
     examples: [
       {
@@ -1511,32 +1660,6 @@ export const TOPIC_DOCS = {
     </row>
 </column>`,
       },
-      {
-        xml: `<table>
-    <tr><th width="80">月</th><th width="80">火</th><th width="80">水</th></tr>
-    <tr>
-        <td><column height="60"><text>1</text></column></td>
-        <td><column height="60" gap="4"><text>2</text><link>会議</link></column></td>
-        <td><column height="60"><text>3</text></column></td>
-    </tr>
-</table>`,
-      },
-      {
-        xml: `<row gap="8">
-    <column width="40">
-        <for count="4" counter="n" start="9"><text height="48">{n}時</text></for>
-    </column>
-    <column width="1fr">
-        <box height="48" padding="4"><text>朝会</text></box>
-        <spacer height="48" />
-        <box height="96" padding="4"><text>設計の相談</text></box>
-    </column>
-    <column width="1fr">
-        <spacer height="48" />
-        <box height="96" padding="4"><text>来客</text></box>
-    </column>
-</row>`,
-      },
     ],
   },
 } satisfies Record<string, TopicDoc>;
@@ -1549,10 +1672,10 @@ export const GROUPS: readonly { title: string; names: readonly ElementName[] }[]
   { title: "配置", names: ["row", "column", "grid", "header", "footer", "main", "sidebar", "box", "spacer", "divider"] },
   { title: "文字", names: ["heading", "text", "link", "br"] },
   { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "switch", "slider", "button"] },
-  { title: "表示", names: ["image", "badge", "progress", "list", "table", "menu", "tabs"] },
+  { title: "表示", names: ["image", "badge", "progress", "list", "table", "menu", "tabs", "calendar", "timetable"] },
   { title: "重ね表示", names: ["dialog"] },
   { title: "くり返し", names: ["for"] },
-  { title: "画面と項目", names: ["screen", "item", "tabItem", "tr", "th", "td"] },
+  { title: "画面と項目", names: ["screen", "item", "tabItem", "tr", "th", "td", "day", "lane", "event"] },
   { title: "プロジェクト", names: ["project", "component", "use", "param", "set"] },
 ];
 const ELEMENT_NAMES = GROUPS.flatMap((group) => group.names);
@@ -1577,13 +1700,23 @@ function describeValues(spec: AttrSpec): string {
     case "signed":
       return "数値（負の数も使える）";
     case "integer":
-      return spec.min === 0 ? "整数（0以上）" : "整数（1以上）";
+      return `整数（${spec.min}${spec.max === undefined ? "以上" : `〜${spec.max}`}）`;
     case "screenHeight":
       return "数値（px） / `auto`";
     case "size":
       return "数値（px） / `auto` / `fill` / 比率（例: `2fr`）";
     case "edges":
       return "数値（px）を1つ、2つ、4つ（例: `8 16`）";
+    case "month":
+      return "年と月（例: `2027-04`）";
+    case "fullDate":
+      return "年月日（例: `2027-04-12`）";
+    case "date":
+      return "日（1〜31）";
+    case "time":
+      return "時刻（例: `9:00`）";
+    case "cellHeight":
+      return "数値（px） / `fill`";
     case "enum":
       return spec.values.map((value) => `\`${value}\``).join(" / ");
   }

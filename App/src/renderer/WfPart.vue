@@ -4,11 +4,13 @@ import type { WfNode } from "../core/model";
 import { bindPart } from "./parts";
 import { gridStyle, layoutStyle, sizeStyle } from "./style";
 import type { Placement } from "./style";
+import WfCalendar from "./WfCalendar.vue";
 import WfChildren from "./WfChildren.vue";
 import WfField from "./WfField.vue";
 import WfList from "./WfList.vue";
 import WfMenu from "./WfMenu.vue";
 import WfTable from "./WfTable.vue";
+import WfTimetable from "./WfTimetable.vue";
 
 const props = defineProps<{ node: WfNode; placement: Placement }>();
 const size = computed(() => sizeStyle(props.node, props.placement));
@@ -151,6 +153,10 @@ const emptyFrame = computed(() => {
     </div>
 
     <WfTable v-else-if="node.type === 'table'" :node="node" />
+
+    <WfCalendar v-else-if="node.type === 'calendar'" :node="node" />
+
+    <WfTimetable v-else-if="node.type === 'timetable'" :node="node" />
 
   </div>
 </template>

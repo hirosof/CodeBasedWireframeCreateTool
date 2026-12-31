@@ -1,4 +1,5 @@
 import type { Edges, Size, Span } from "./model";
+import { parseDate, parseMonth, parseTime } from "./schedule";
 import type { AttrSpec, ElementSpec } from "./spec";
 import type { XmlElement } from "./xml";
 
@@ -40,12 +41,25 @@ function describeProblem(spec: AttrSpec, value: string): string | null {
       return SIGNED_NUMBER.test(value) ? null : "数値で指定してください";
     case "screenHeight":
       return value === "auto" || NUMBER.test(value) ? null : "0以上の数値か auto で指定してください";
-    case "integer":
-      return /^\d+$/.test(value) && Number(value) >= spec.min ? null : `${spec.min}以上の整数で指定してください`;
+    case "integer": {
+      const { min, max = Infinity } = spec;
+      if (/^\d+$/.test(value) && Number(value) >= min && Number(value) <= max) return null;
+      return `${min}${max === Infinity ? "以上" : `〜${max}`}の整数で指定してください`;
+    }
     case "size":
       return parseSize(value) ? null : "数値、auto、fill、2fr のような比率のいずれかで指定してください";
     case "edges":
       return parseEdges(value) ? null : "0以上の数値を、空白区切りで1つ、2つ、4つのいずれかで指定してください";
+    case "month":
+      return parseMonth(value) ? null : "「2027-04」のように、年と月を書いてください";
+    case "fullDate":
+      return parseDate(value) ? null : "「2027-04-12」のように、年、月、日を書いてください";
+    case "date":
+      return /^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 31 ? null : "1〜31の日を、数字だけで書いてください";
+    case "time":
+      return parseTime(value) === null ? "「9:00」のように、0:00〜24:00の時刻を書いてください" : null;
+    case "cellHeight":
+      return value === "fill" || NUMBER.test(value) ? null : "0以上の数値か fill で指定してください";
     case "enum":
       return spec.values.includes(value) ? null : `使える値は ${spec.values.join("、")} です`;
   }

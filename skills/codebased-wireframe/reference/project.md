@@ -115,7 +115,7 @@
 
 共通部品を呼び出して置く。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<set>`
 - `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
 - 中身を入れた `<column>` と同じように並びます。
@@ -185,7 +185,7 @@
 - 中に書けるもの：なし
 - 文字と、属性の値に使えます。`商品{番号}` のように、前後に文字を付けられます。
 - `<component>` 自身では、`gap`・`padding`・`align`・`justify` に使えます。`<use>` の `component` には使えません。
-- 値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にします。
+- 値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にするか `default` と書きます。
 - `<param>` にない `{名前}` は、そのまま表示して警告します。`<param>` のない共通部品では、`{ }` は普通の文字です。
 - 中で別の共通部品を呼び出すときは、`<set>` で渡し直します。自動では伝わりません。
 

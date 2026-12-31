@@ -4,7 +4,7 @@
 
 見出し。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -26,7 +26,7 @@
 
 本文。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 幅に収まらない文字は折り返します。決まった所で改行するには、`<br />` と書きます。
 - 入力の決まりや更新日時などの添え書きは、`variant="note"` と書きます。1つの文の一部だけを薄くすることはできません。`<row>` に `<text>` を並べます。
@@ -64,7 +64,7 @@
 
 リンク。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 見た目だけです。押しても移動しません。
 
@@ -83,7 +83,7 @@
 
 文字の中の改行。
 
-- 書ける場所：`<heading>`・`<text>`・`<link>`・`<checkbox>`・`<radio>`・`<switch>`・`<button>`・`<image>`・`<badge>`・`<for>`・`<item>`・`<th>`・`<td>`
+- 書ける場所：`<heading>`・`<text>`・`<link>`・`<checkbox>`・`<radio>`・`<switch>`・`<button>`・`<image>`・`<badge>`・`<for>`・`<item>`・`<th>`・`<td>`・`<event>`
 - 中に書けるもの：なし
 - 文字の中に `<br />` と書きます。HTML のような `<br>` は、閉じていないため誤りになります。
 - `text`・`label`・`title` などの属性の中には書けません。`<textarea>` の `value` では、`&#10;` と書きます。

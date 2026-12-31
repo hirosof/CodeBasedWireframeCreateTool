@@ -17,3 +17,13 @@
   content: "";
   pointer-events: none;
 }
+
+[data-clipped]::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-top: 2px dashed #d97706;
+  content: "";
+  pointer-events: none;
+}

@@ -9,7 +9,7 @@ const emit = defineEmits<{ open: [name: ElementName] }>();
 /** `` ` `` で囲んだ部分をコードとして、要素名ならリンクとして表示する */
 const parts = computed(() =>
   props.text.split("`").map((text, i) => {
-    const name = i % 2 === 1 ? /^<([a-z]+)>$/.exec(text)?.[1] : undefined;
+    const name = i % 2 === 1 ? /^<([a-zA-Z]+)>$/.exec(text)?.[1] : undefined;
     return { text, code: i % 2 === 1, link: name && isElementName(name) ? name : null };
   }),
 );

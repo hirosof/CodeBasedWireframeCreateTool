@@ -34,6 +34,8 @@ const PARTS: Record<WfNode["type"], string> = {
   table: "<table><tr><th>列</th></tr><tr><td>セル</td></tr></table>",
   menu: "<menu><item>メニュー</item></menu>",
   tabs: "<tabs><item>タブ</item></tabs>",
+  calendar: '<calendar month="2027-04" />',
+  timetable: '<timetable start="9:00" end="10:00"><lane><event start="9:00" end="10:00">予定</event></lane></timetable>',
 };
 
 const boxOf = async (target: Locator) => {

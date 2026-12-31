@@ -10,12 +10,22 @@ export type AttrSpec =
   | { kind: "signed" }
   /** 大きさ（px）ではない、0以上の数値 */
   | { kind: "amount" }
-  /** min 以上の整数 */
-  | { kind: "integer"; min: 0 | 1 }
+  /** min 以上、max 以下の整数。max がなければ上限はない */
+  | { kind: "integer"; min: 0 | 1; max?: number }
   | { kind: "size" }
   /** 画面の高さ。数値か auto */
   | { kind: "screenHeight" }
   | { kind: "edges" }
+  /** 年と月（例: 2027-04） */
+  | { kind: "month" }
+  /** 年月日（例: 2027-04-12） */
+  | { kind: "fullDate" }
+  /** 月の中の日 */
+  | { kind: "date" }
+  /** 時刻（例: 9:00） */
+  | { kind: "time" }
+  /** カレンダーのマスの高さ。数値か fill */
+  | { kind: "cellHeight" }
   | { kind: "enum"; values: readonly string[] };
 
 export interface ElementSpec {
@@ -53,6 +63,7 @@ const VARIANT = { kind: "enum", values: ["default", "primary"] } satisfies AttrS
 const TEXT_ALIGN = { kind: "enum", values: ["start", "center", "end"] } satisfies AttrSpec;
 const TITLE_ALIGN = { kind: "enum", values: ["start", "center"] } satisfies AttrSpec;
 const TITLE_POSITION = { kind: "enum", values: ["inside", "border"] } satisfies AttrSpec;
+const WEEKDAY = { kind: "enum", values: ["short", "long", "none"] } satisfies AttrSpec;
 const BOOLEAN = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
 
 /** 部品ごとの属性。共通の属性は PART_SPECS で足す */
@@ -85,6 +96,22 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   table: {},
   menu: { direction: DIRECTION, selected: STRING },
   tabs: { variant: { kind: "enum", values: ["default", "box", "pill"] }, selected: STRING },
+  calendar: {
+    month: { kind: "month" },
+    selected: { kind: "date" },
+    weekStart: { kind: "enum", values: ["sunday", "monday"] },
+    weekday: WEEKDAY,
+    cellHeight: { kind: "cellHeight" },
+  },
+  timetable: {
+    date: { kind: "fullDate" },
+    // 日だけを書いた <day> が、どの月のものかを1つに決められる長さまで
+    days: { kind: "integer", min: 1, max: 28 },
+    weekday: WEEKDAY,
+    start: { kind: "time" },
+    end: { kind: "time" },
+    hourHeight: { kind: "integer", min: 1 },
+  },
 };
 
 export const PART_NAMES = Object.keys(PART_ATTRS) as WfNode["type"][];
@@ -115,6 +142,8 @@ const PART_CHILDREN: Partial<Record<WfNode["type"], readonly string[]>> = {
   menu: ["item", "for"],
   tabs: ["item", "tabItem", "for"],
   table: ["tr", "for"],
+  calendar: ["day", "for"],
+  timetable: ["day", "lane", "for"],
 };
 
 export const PART_SPECS = Object.fromEntries(
@@ -168,6 +197,10 @@ export const STRUCTURE_SPECS = {
   item: { attrs: { name: STRING, text: STRING, open: BOOLEAN }, children: ["list", "menu", ...IN_TEXT] },
   tabItem: { attrs: { title: STRING, name: STRING, ...LAYOUT }, children: [...PART_NAMES, "for"] },
   br: { attrs: {}, children: [] },
+  // timetable の中に書けるのは event だけ。解析で確かめる
+  day: { attrs: { date: { kind: "date" }, dateOffset: { kind: "integer", min: 0 } }, children: ["event", ...PART_NAMES, "for"] },
+  lane: { attrs: { title: STRING }, children: ["event", "for"] },
+  event: { attrs: { start: { kind: "time" }, end: { kind: "time" }, variant: VARIANT, text: STRING }, children: IN_TEXT },
   tr: { attrs: {}, children: ["th", "td", "for"] },
   th: CELL,
   td: CELL,
@@ -184,7 +217,7 @@ export const STRUCTURE_SPECS = {
       rowCounter: STRING,
       columnCounter: STRING,
     },
-    children: [...PART_NAMES, "item", "tabItem", "tr", "th", "td", "for", ...IN_TEXT],
+    children: [...PART_NAMES, "item", "tabItem", "tr", "th", "td", "day", "lane", "event", "for", ...IN_TEXT],
   },
 } satisfies Record<string, ElementSpec>;
 

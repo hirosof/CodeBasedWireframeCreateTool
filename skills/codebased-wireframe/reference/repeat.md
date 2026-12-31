@@ -4,14 +4,14 @@
 
 同じ形のくり返し。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<tr>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<calendar>`・`<timetable>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<tr>`・`<th>`・`<td>`・`<day>`・`<lane>`・`<component>`
 - 中に書けるもの：外側の要素に書けるもの（`<dialog>` を除く）
 - `count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。
 - 総数が決まっているものを格子に並べるには、`<grid>` の中で `count` を使います。段数や、最後の段の余りを計算せずに済みます。
 - `count` に `gap` を書いても、前後の部品との間隔は、親の `gap` のままです。
 - `count` の `gap` は、`gap` のある要素の直下で使えます。項目、行、セルの中と、`<grid>` の直下では使えません。
 - 格子の列は、どれも同じ幅です。中の部品は列の幅いっぱいに広がるため、`width` は要りません。
-- 格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>` の中では `count` を使います。
+- 格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>`・`<calendar>`・`<timetable>`・`<lane>` の中では `count` を使います。
 - 番号は、文字と属性の値に使えます。計算はできません。
 - 入れ子にすると、外側の番号を内側でも使えます。共通部品には、`<set>` の `value` に書いて渡します。
 - 回ごとに違う内容にしたいときは、`<for>` を使わず、値を渡せる共通部品を並べます。格子にするには `<grid>` を使います。

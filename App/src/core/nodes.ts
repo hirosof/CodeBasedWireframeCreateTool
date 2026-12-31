@@ -1,9 +1,12 @@
-import type { WfNode } from "./model";
+import type { CalendarDay, WfNode } from "./model";
 
-/** 部品のすぐ中にある部品。表のセルと、表示していないタブの中身も含める */
+/** 部品のすぐ中にある部品。表のセル、カレンダーの日、表示していないタブの中身も含める */
 export function innerNodes(node: WfNode): WfNode[] {
   if (node.type === "table") return node.rows.flat().flatMap(({ children }) => children);
   if (node.type === "tabs") return node.panels?.flatMap((panel) => panel?.children ?? []) ?? [];
+  if (node.type === "calendar") {
+    return node.weeks.flat().flatMap((day) => day?.children.filter((child) => child.type !== "event") ?? []);
+  }
   return "children" in node ? node.children : [];
 }
 
@@ -12,5 +15,12 @@ export function mapInner(node: WfNode, change: (inner: WfNode) => WfNode): WfNod
   const inside = <T extends { children: WfNode[] }>(target: T): T => ({ ...target, children: target.children.map(change) });
   if (node.type === "table") return { ...node, rows: node.rows.map((row) => row.map(inside)) };
   if (node.type === "tabs") return { ...node, panels: node.panels?.map((panel) => panel && inside(panel)) ?? null };
+  if (node.type === "calendar") {
+    const changeDay = (day: CalendarDay): CalendarDay => ({
+      ...day,
+      children: day.children.map((child) => (child.type === "event" ? child : change(child))),
+    });
+    return { ...node, weeks: node.weeks.map((week) => week.map((day) => day && changeDay(day))) };
+  }
   return "children" in node ? inside(node) : node;
 }

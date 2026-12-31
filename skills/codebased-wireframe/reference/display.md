@@ -4,7 +4,7 @@
 
 画像の仮枠。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - ×印の枠に説明文を重ねます。実際の画像は表示できません。
 
@@ -23,7 +23,7 @@
 
 状態や件数を示す小さなラベル。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 縦並びの中でも、横いっぱいには広がりません。`<row>` で囲む必要はありません。
 
@@ -47,7 +47,7 @@
 
 進み具合を示す横棒。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：なし
 - 割合や件数は表示しません。見せるときは `<text>` を並べます。
 
@@ -72,7 +72,7 @@
 
 箇条書き。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -108,7 +108,7 @@
 
 表。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<tr>`・`<for>`
 - 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
 - 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
@@ -134,7 +134,7 @@
 
 メニュー。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -181,7 +181,7 @@
 
 タブ。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
 - 中に書けるもの：`<item>`・`<tabItem>`・`<for>`
 - 中身も書くときは `<tabItem>`、見出しだけなら `<item>` で書きます。1つの `<tabs>` の中で混ぜません。
 - `<tabItem>` では、選択中のタブの中身だけを表示します。プレビューで見出しを押すと、ほかのタブも見られます。コードの `selected` は変わりません。
@@ -226,4 +226,95 @@
     <item>履歴</item>
 </tabs>
 <text>履歴の内容</text>
+```
+
+## calendar
+
+月のカレンダー。
+
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
+- 中に書けるもの：`<day>`・`<for>`
+- 日付の並びは、自動で決まります。中身のある日だけを `<day>` で書きます。
+- 予定を見せるカレンダーには `cellHeight` を書きます。日付を選ぶだけなら省きます。
+- 画面いっぱいに広げるには、`height="fill"` と `cellHeight="fill"` を書きます。
+- 「2027年4月」のような見出しや、前後の月へのボタンは描きません。上に普通の部品で書きます。
+- ほかの月の日は、空きマスにします。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `month` | 表示する年と月。`2027/04` とも書ける | 年と月（例: `2027-04`） | 警告し、曜日だけを描く |
+| `selected` | 丸で強調する日。選んだ日か、今日 | 日（1〜31） | 強調しない |
+| `weekStart` | 週の始まり | `sunday` / `monday` | `sunday`（日曜） |
+| `weekday` | 曜日の行の形。`long` は「日曜日」、`none` は行を描かない | `short` / `long` / `none` | `short`（「日」） |
+| `cellHeight` | マスの高さ。`fill` は、カレンダーの `height` を週の数で等分する | 数値（px） / `fill` | 枠線のない、日付だけの小さなカレンダーにする |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<row align="center" gap="8">
+    <button>＜</button>
+    <heading level="3">2027年4月</heading>
+    <button>＞</button>
+</row>
+<calendar month="2027-04" selected="14" cellHeight="80">
+    <day date="5"><event>週次会議</event></day>
+    <day date="14">
+        <event variant="primary">設計の相談</event>
+        <event>歯医者</event>
+    </day>
+</calendar>
+```
+
+```xml
+<calendar month="2027-04" selected="14" weekStart="monday" width="280">
+    <day date="21"><text variant="note">●</text></day>
+</calendar>
+```
+
+## timetable
+
+時刻で並べる予定表。
+
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
+- 中に書けるもの：`<day>`・`<lane>`・`<for>`
+- 日付の列は、`date` と `days` で作ります。見出しは自動で並びます。予定のある日だけを `<day>` で書きます。
+- 会議室や担当者ごとの列は、`date` を書かずに `<lane>` で並べます。
+- 予定は `<event>` に時刻を書きます。位置と高さは、自動で決まります。
+- 時刻のない `<event>` は、終日の予定として上の欄に置きます。
+- 時間が重なる予定は、横に並べます。
+- 「1限」「2限」のような学校の時間割は、`<table>` で書きます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `date` | 最初の列の日。`2027/04/12` とも書ける | 年月日（例: `2027-04-12`） | 列を `<lane>` で書く |
+| `days` | 日付の列の数 | 整数（1〜28） | 7 |
+| `weekday` | 見出しの曜日の形。`long` は「12（月曜日）」、`none` は「12」 | `short` / `long` / `none` | `short`（「12（月）」） |
+| `start` | 表示する最初の時刻 | 時刻（例: `9:00`） | `9:00` |
+| `end` | 表示する最後の時刻 | 時刻（例: `9:00`） | `18:00` |
+| `hourHeight` | 1時間の高さ | 整数（1以上） | 48 |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<timetable date="2027-04-12" days="3" start="9:00" end="13:00">
+    <day date="12">
+        <event>出張</event>
+        <event start="9:00" end="10:00">朝会</event>
+    </day>
+    <day date="14">
+        <event start="10:00" end="11:30" variant="primary">設計の相談</event>
+        <event start="11:00" end="12:30">来客</event>
+    </day>
+</timetable>
+```
+
+```xml
+<timetable start="9:00" end="12:00">
+    <lane title="会議室A">
+        <event start="9:00" end="10:30">営業部</event>
+    </lane>
+    <lane title="会議室B" />
+</timetable>
 ```

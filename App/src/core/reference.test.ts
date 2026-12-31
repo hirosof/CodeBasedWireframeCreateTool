@@ -59,7 +59,7 @@ describe("説明の過不足", () => {
 
   it("文中の要素名が、すべて実在する", () => {
     const texts = JSON.stringify([ELEMENT_DOCS, TOPIC_DOCS, SHARED_ATTRS]);
-    for (const [, name] of texts.matchAll(/`<([a-z]+)>`/g)) expect(isElementName(name), name).toBe(true);
+    for (const [, name] of texts.matchAll(/`<([a-zA-Z]+)>`/g)) expect(isElementName(name), name).toBe(true);
   });
 });
 
@@ -165,7 +165,7 @@ describe("検索", () => {
   });
 
   it("空白で区切ると、すべての語を含むものに絞る", () => {
-    expect(names("selected 縦")).toEqual(["select", "menu", "tabs", "tabItem", "use"]);
+    expect(names("selected 縦")).toEqual(["select", "menu", "tabs", "calendar", "tabItem", "use"]);
     expect(names("tabs 存在しない語")).toEqual([]);
   });
 
