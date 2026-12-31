@@ -483,3 +483,24 @@ test("box のタブは、中身の枠とつながる。選んだタブの中身�
   expect((await boxOf(pills.nth(0))).width).toBeLessThan(120);
   expect((await boxOf(pills.nth(1))).width).toBe(400);
 });
+
+test("高さを決めたタブで空のタブを選んでも、見出しの高さは変わらない", async ({ app }) => {
+  const variants = ["default", "box", "pill"];
+  await app.write(`<screen version="1" name="タブ" width="400" height="900" gap="8">${variants
+    .map((variant) => `<tabs variant="${variant}" height="120"><tabItem title="a"><text>x</text></tabItem><tabItem title="b" /></tabs>`)
+    .join("")}<tabs height="120"><item>a</item></tabs><tabs variant="box" selected="b"><tabItem title="a" /><tabItem title="b" /></tabs></screen>`);
+  await expect(app.preview.locator(".wf-text")).toHaveCount(3);
+  const heights = () => app.preview.locator(".wf-tabs").evaluateAll((all) => all.map((tabs) => (tabs as HTMLElement).offsetHeight));
+  const before = await heights();
+  expect(Math.max(...before.slice(0, 3))).toBeLessThan(50);
+  expect(before[3]).toBe(120);
+  for (let i = 0; i < 3; i += 1) await app.preview.locator(".wf-tabs").nth(i).locator(".wf-choice").nth(1).click();
+  await expect(app.preview.locator(".wf-text")).toHaveCount(0);
+  expect(await heights()).toEqual(before);
+  // 高さを書いた box だけは、空の枠を下まで残す
+  const frame = app.preview.locator(".wf-tab-body");
+  await expect(frame).toHaveCount(1);
+  const area = await boxOf(app.preview.locator(".wf-tabs-area").nth(1));
+  const body = await boxOf(frame);
+  expect(body.y + body.height).toBe(area.y + 120);
+});

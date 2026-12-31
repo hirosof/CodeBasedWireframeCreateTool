@@ -16,6 +16,18 @@ const size = computed(() => sizeStyle(props.node, props.placement));
 const panel = computed(() =>
   props.node.type === "tabs" ? (props.node.panels?.[props.node.selected ?? -1] ?? null) : null,
 );
+/** 高さが決まっている box の形では、空のタブでも中身の枠を残す */
+const emptyFrame = computed(() => {
+  const { node } = props;
+  return (
+    node.type === "tabs" &&
+    node.variant === "box" &&
+    node.height.kind !== "auto" &&
+    node.panels !== null &&
+    node.selected !== null &&
+    panel.value === null
+  );
+});
 </script>
 
 <template>
@@ -118,7 +130,7 @@ const panel = computed(() =>
     <WfMenu v-else-if="node.type === 'menu'" :menu="node" />
 
     <div v-else-if="node.type === 'tabs'" class="wf-tabs-area">
-      <div :class="['wf-tabs', `wf-tabs-${node.variant}`, { 'wf-tabs-switch': node.viewKey }]">
+      <div :class="['wf-tabs', `wf-tabs-${node.variant}`, { 'wf-tabs-switch': node.viewKey, 'wf-tabs-only': !node.panels }]">
         <div
           v-for="(item, i) in node.items"
           :key="i"
@@ -135,6 +147,7 @@ const panel = computed(() =>
       >
         <WfChildren :nodes="panel.children" :placement="{ direction: 'column', align: panel.align, gap: panel.gap }" />
       </div>
+      <div v-else-if="emptyFrame" class="wf-tab-body wf-tab-body-box"></div>
     </div>
 
     <WfTable v-else-if="node.type === 'table'" :node="node" />

@@ -964,7 +964,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     notes: [
       "`<tabs>` の中に書きます。中の部品は縦に並びます。",
       "見出しと中身の間は `padding` で空けます。",
-      "中身は省けます。`<tabItem title=\"履歴\" />` と書いたタブを選択中にすると、見出しだけを表示します。",
+      "中身は省けます。`<tabItem title=\"履歴\" />` と書いたタブを選択中にすると、見出しだけを表示します。`height` を書いた `variant=\"box\"` では、空の枠も表示します。",
       "表示していないタブの中身も、誤りがあれば知らせます。",
     ],
     examples: [

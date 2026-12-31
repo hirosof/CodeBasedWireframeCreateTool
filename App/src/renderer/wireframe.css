@@ -592,9 +592,9 @@
   flex-direction: column;
 }
 
-/* 中身がなければ、見出しを部品の高さまで広げる */
+/* item だけのタブは、見出しを部品の高さまで広げる。空の tabItem では、切り替えても見出しの高さを変えない */
 .wf-tab-body,
-.wf-tabs:only-child {
+.wf-tabs-only {
   flex: 1 0 auto;
 }
 
