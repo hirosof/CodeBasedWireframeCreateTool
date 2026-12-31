@@ -149,6 +149,43 @@ describe(".xml を開く", () => {
   });
 });
 
+describe("落とされたファイル", () => {
+  const drop = (name: string) => ({
+    name,
+    read: async () => ({ name, ref: name, bytes: bytes(files.get(name)!) }),
+  });
+
+  it("開いて、元のファイルに上書きする。未保存の変更があれば、先に確認する", async () => {
+    const doc = setup();
+    await doc.openDropped([drop("a.wfdata")]);
+    expect([doc.code.value, doc.displayName.value, doc.dirty.value]).toEqual(["A\n", "a.wfdata", false]);
+    doc.code.value = "A2\n";
+    await doc.openDropped([drop("b.wfdata")]);
+    expect([doc.code.value, dialogs.confirmUnsaved.mock.calls.length]).toEqual(["A2\n", 1]);
+    await doc.save();
+    expect(files.get("a.wfdata")).toBe("A2\r\n");
+  });
+
+  it(".xml は、未保存の新しいファイルとして開く", async () => {
+    files.set("code.xml", '<screen name="A"/>');
+    const doc = setup();
+    await doc.openDropped([drop("code.xml")]);
+    expect([doc.code.value, doc.displayName.value, doc.dirty.value]).toEqual(['<screen name="A"/>', "新規ファイル", true]);
+  });
+
+  it.each([
+    ["複数のファイル", ["a.wfdata", "b.wfdata"], "1つだけ"],
+    ["ほかの拡張子", ["絵.png"], ".wfdata、.wfproj、.xml"],
+    ["読めないもの", ["フォルダー.wfproj"], "読み込めません"],
+  ])("%sは開かず、理由を知らせる", async (_, names, reason) => {
+    const doc = setup();
+    const broken = { read: () => Promise.reject(new Error("読めない")) };
+    await doc.openDropped(names.map((name) => ({ ...drop(name), ...(files.has(name) ? {} : broken) })));
+    expect([doc.code.value, dialogs.confirmUnsaved.mock.calls.length]).toEqual(["初期", 0]);
+    expect(dialogs.notify).toHaveBeenCalledWith("error", expect.stringContaining(reason));
+  });
+});
+
 describe("プロジェクト", () => {
   const SOURCE = `<project name="例">
   <component name="部品"/>

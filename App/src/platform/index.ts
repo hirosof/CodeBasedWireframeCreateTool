@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { downloadPlatform, overwritePlatform } from "./browser";
-import type { FilePlatform } from "./types";
+import { downloadPlatform, overwritePlatform, watchBrowserDrop } from "./browser";
+import type { DropHandlers, FilePlatform } from "./types";
 
 export async function selectPlatform(): Promise<FilePlatform> {
   if (isTauri()) return (await import("./tauri")).tauriPlatform;
@@ -25,6 +25,12 @@ export async function guardClose(guard: CloseGuard) {
   window.addEventListener("beforeunload", (event) => {
     if (guard.needsConfirm()) event.preventDefault();
   });
+}
+
+/** ウィンドウに落とされたファイルを受け取る */
+export async function watchFileDrop(handlers: DropHandlers) {
+  if (isTauri()) await (await import("./tauri")).watchTauriDrop(handlers);
+  else watchBrowserDrop(handlers);
 }
 
 /** ウィンドウの枠の配色を合わせる。null はシステムの配色 */

@@ -1,10 +1,11 @@
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, exists, mkdir, readFile, rename, writeFile } from "@tauri-apps/plugin-fs";
 import type { CloseGuard } from "./index";
 import type { SettingsFile } from "./settingsStore";
 import { openType, saveType, toBytes } from "./types";
-import type { FilePlatform, FileType } from "./types";
+import type { DropHandlers, FilePlatform, FileType } from "./types";
 
 // Tauri では、拡張子の . を付けない
 const filters = ({ description, extensions }: FileType) => [
@@ -68,6 +69,23 @@ export function guardTauriClose(guard: CloseGuard) {
     } finally {
       asking = false;
     }
+  });
+}
+
+/** ブラウザのイベントは届かないため、Tauri から受け取る。落とされたファイルには、読み書きの許可が付く */
+export async function watchTauriDrop({ accepts, hover, drop }: DropHandlers) {
+  /** 重なっているのがファイルか。文字を引きずったときは、場所が空になる */
+  let hasFiles = false;
+  await getCurrentWebview().onDragDropEvent(({ payload }) => {
+    if (payload.type === "enter") hasFiles = payload.paths.length > 0;
+    hover((payload.type === "enter" || payload.type === "over") && hasFiles && accepts());
+    if (payload.type !== "drop" || payload.paths.length === 0 || !accepts()) return;
+    drop(
+      payload.paths.map((path) => ({
+        name: fileName(path),
+        read: async () => ({ name: fileName(path), ref: path, bytes: await readFile(path) }),
+      })),
+    );
   });
 }
 

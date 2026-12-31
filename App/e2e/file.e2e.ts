@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 // @ts-expect-error type error without @types/node package
 import { Buffer } from "node:buffer";
 // @ts-expect-error type error without @types/node package
-import { readFile } from "node:fs/promises";
-import { expect, screenWith, test, withoutPickers } from "./app";
+import { readFile, writeFile } from "node:fs/promises";
+import { PROJECT, expect, screenWith, test, withoutPickers } from "./app";
 
 const NAME = "元のファイル.wfdata";
 
@@ -150,6 +150,74 @@ test.describe("上書きできるブラウザ（Chrome・Edge の方式）", () 
     await expect(app.unsaved).toHaveCount(0);
     await expect(page.getByRole("banner")).toContainText("確認.wfdata");
     expect(await readSaved(page, "確認.wfdata")).toBe(screenWith("新しい文字"));
+  });
+});
+
+test.describe("ファイルを落として開く", () => {
+  /** 実際のファイルを、画面の中央まで引きずる。落とす前で止める */
+  async function dragOver(page: Page, files: Record<string, string>) {
+    const paths: string[] = [];
+    for (const [name, text] of Object.entries(files)) {
+      const path = test.info().outputPath(name);
+      await writeFile(path, text);
+      paths.push(path);
+    }
+    const session = await page.context().newCDPSession(page);
+    const data = { items: [], files: paths, dragOperationsMask: 1 };
+    const send = (type: "dragEnter" | "dragOver" | "drop", x: number) =>
+      session.send("Input.dispatchDragEvent", { type, x, y: 300, data });
+    await send("dragEnter", 300);
+    await send("dragOver", 300);
+    return (x = 300) => send("drop", x);
+  }
+  const guide = (page: Page) => page.getByText("ここに落とすと開きます");
+
+  test("コード欄に落としても、差し込まずに開く", async ({ app, page }) => {
+    const drop = await dragOver(page, { "一.wfdata": screenWith("落とした文字") });
+    await expect(guide(page)).toBeVisible();
+    await drop();
+    await expect(guide(page)).toHaveCount(0);
+    await expect(app.preview.getByText("落とした文字")).toBeVisible();
+    await expect(app.code).toHaveText(screenWith("落とした文字").replaceAll("\n", ""));
+    await expect(page.getByRole("banner")).toContainText("一.wfdata");
+    await expect(app.unsaved).toHaveCount(0);
+
+    // 未保存の変更があれば確認する。確認の間は、次のファイルを受け付けない
+    await app.write(screenWith("直した文字"));
+    await (await dragOver(page, { "二.wfproj": PROJECT }))(900);
+    const dialog = app.dialog("未保存の変更があります");
+    await expect(dialog).toBeVisible();
+    await (await dragOver(page, { "三.wfdata": screenWith("三") }))();
+    await expect(guide(page)).toHaveCount(0);
+    await dialog.getByRole("button", { name: "保存しない" }).click();
+    await expect(app.preview.getByText("一覧の文字")).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("二.wfproj");
+  });
+
+  test("開けないものは、理由を知らせて今の内容を残す", async ({ app, page }) => {
+    await app.write(screenWith("今の文字"));
+    await (await dragOver(page, { "a.wfdata": screenWith("A"), "b.wfdata": screenWith("B") }))();
+    await expect(page.getByText("一度に開けるファイルは1つです。1つだけ落としてください", { exact: true })).toBeVisible();
+    await (await dragOver(page, { "絵.png": "" }))(900);
+    await expect(page.getByText("「絵.png」は開けません。", { exact: false }).first()).toBeVisible();
+    await expect(app.preview.getByText("今の文字")).toBeVisible();
+    expect(page.context().pages()).toHaveLength(1);
+  });
+
+  test("コード欄の文字は、引きずって動かせる", async ({ app, page }) => {
+    await app.write("<screen>\n前後\n</screen>\n");
+    const word = app.code.getByText("前後");
+    await word.dblclick({ position: { x: 12, y: 8 } });
+    const from = (await word.boundingBox())!;
+    await page.mouse.move(from.x + 12, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 40, { steps: 5 });
+    await expect(guide(page)).toHaveCount(0);
+    const last = (await app.code.locator(".cm-line").last().boundingBox())!;
+    await page.mouse.move(last.x + 30, last.y + last.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(app.code.locator(".cm-line").nth(1)).toHaveText("");
+    await expect(app.code.locator(".cm-line").last()).toHaveText("前後");
   });
 });
 

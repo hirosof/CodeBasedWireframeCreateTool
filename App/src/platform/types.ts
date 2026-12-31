@@ -34,6 +34,20 @@ export interface FileTarget {
   ref: FileRef | null;
 }
 
+/** ウィンドウに落とされたファイル。フォルダーのこともある */
+export interface DroppedFile {
+  name: string;
+  read(): Promise<FileTarget & { bytes: Uint8Array }>;
+}
+
+export interface DropHandlers {
+  /** 今、受け付けられるか */
+  accepts(): boolean;
+  /** 受け付けられるファイルが、重なっているか */
+  hover(over: boolean): void;
+  drop(files: DroppedFile[]): void;
+}
+
 export type FileContent = Uint8Array<ArrayBuffer> | (() => Promise<Uint8Array<ArrayBuffer>>);
 
 export const toBytes = async (content: FileContent) =>

@@ -1,5 +1,5 @@
 import { openType, saveType, toBytes } from "./types";
-import type { FilePlatform, FileRef, FileType } from "./types";
+import type { DropHandlers, DroppedFile, FilePlatform, FileRef, FileType } from "./types";
 
 // TypeScript の標準の型に含まれない、Chrome・Edge 系のファイル操作
 interface PermissionHandle extends FileSystemFileHandle {
@@ -10,6 +10,9 @@ interface PickerOptions {
   types: { description: string; accept: Record<string, string[]> }[];
 }
 declare global {
+  interface DataTransferItem {
+    getAsFileSystemHandle?(): Promise<FileSystemHandle | null>;
+  }
   interface Window {
     showOpenFilePicker?(options: PickerOptions): Promise<FileSystemFileHandle[]>;
     showSaveFilePicker?(
@@ -104,3 +107,50 @@ export const downloadPlatform: FilePlatform = {
     return { name, ref: null };
   },
 };
+
+function toDropped(item: DataTransferItem): DroppedFile | null {
+  const file = item.getAsFile();
+  if (!file) return null;
+  // 上書きに使う参照は、落とされた瞬間にしか取り出せない。取れなければ、保存のときに保存先を選ぶ
+  const handle = window.showOpenFilePicker ? item.getAsFileSystemHandle?.().catch(() => null) : undefined;
+  return {
+    name: file.name,
+    read: async () => ({ name: file.name, ref: (await handle) ?? null, bytes: await readFile(file) }),
+  };
+}
+
+export function watchBrowserDrop({ accepts, hover, drop }: DropHandlers) {
+  /** ファイルなら、コード欄への差し込みや、ブラウザが開く動きを止める。文字を引きずる操作には触れない */
+  const take = (event: DragEvent) => {
+    if (!event.dataTransfer?.types.includes("Files")) return null;
+    event.preventDefault();
+    event.stopPropagation();
+    return event.dataTransfer;
+  };
+  const over = (event: DragEvent) => {
+    const data = take(event);
+    if (!data) return;
+    data.dropEffect = accepts() ? "copy" : "none";
+    hover(accepts());
+  };
+  window.addEventListener("dragenter", over, true);
+  window.addEventListener("dragover", over, true);
+  window.addEventListener(
+    "dragleave",
+    (event) => {
+      // 部品の間を移ったときは続ける。ウィンドウの外へ出ると、移った先がない
+      if (take(event) && event.relatedTarget === null) hover(false);
+    },
+    true,
+  );
+  window.addEventListener(
+    "drop",
+    (event) => {
+      const data = take(event);
+      if (!data) return;
+      hover(false);
+      if (accepts()) drop([...data.items].filter(({ kind }) => kind === "file").flatMap((item) => toDropped(item) ?? []));
+    },
+    true,
+  );
+}

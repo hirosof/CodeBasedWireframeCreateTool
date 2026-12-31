@@ -14,7 +14,7 @@ import { createZip } from "../core/zip";
 import type { ZipFile } from "../core/zip";
 import { NEW_SCREEN, useDocument } from "../document/useDocument";
 import type { DocumentState } from "../document/useDocument";
-import { guardClose, setWindowTheme } from "../platform";
+import { guardClose, setWindowTheme, watchFileDrop } from "../platform";
 import { saveDraft, saveSnapshot } from "../platform/draftStore";
 import { flushSettings, settingsStorage } from "../platform/settingsStore";
 import type { FilePlatform } from "../platform/types";
@@ -526,6 +526,14 @@ const covered = computed(
     pngOpen.value,
 );
 
+/** 開けるファイルを、ウィンドウの上に重ねているか */
+const dropping = ref(false);
+void watchFileDrop({
+  accepts: () => !settingsOpen.value && !covered.value,
+  hover: (over) => (dropping.value = over),
+  drop: (files) => void doc.openDropped(files),
+});
+
 function handleHelpKey() {
   if (settingsOpen.value || covered.value) return;
   if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
@@ -878,6 +886,7 @@ watch(
       :dark="colorMode === 'dark'"
       :wrap="settings.wrapLines"
     />
+    <div v-if="dropping" class="drop-guide" role="status"><p>ここに落とすと開きます</p></div>
     <ConfirmDialog />
     <NameDialog />
     <NewDialog />
@@ -892,6 +901,20 @@ watch(
   padding: 6px 12px;
   border-bottom: 1px solid var(--ui-border);
   font-size: var(--small-text);
+}
+
+/* 重ねている間の判定が揺れないよう、マウスの対象にしない */
+.drop-guide {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-bg) 80%, transparent);
+  font-size: 1.25rem;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .body {

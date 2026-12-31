@@ -8,7 +8,7 @@ import { firstElementName } from "../core/xml";
 import { exportScreen, readImportFile } from "../core/exchange";
 import type { ImportKind } from "../core/exchange";
 import { ALL_EXTENSIONS, PROJECT_EXTENSIONS } from "../platform/types";
-import type { FileContent, FilePlatform, FileRef } from "../platform/types";
+import type { DroppedFile, FileContent, FilePlatform, FileRef, FileTarget } from "../platform/types";
 
 /** 自動保存と復元に使う、編集中のファイルの状態 */
 export interface DocumentState {
@@ -230,18 +230,39 @@ export function useDocument(options: {
   /** ファイルを選んで、文字として読む。取り消されたときや、読めなければ null */
   async function pick(extensions: readonly string[]) {
     const opened = await platform.open(extensions);
-    if (!opened) return null;
-    const decoded = decodeText(opened.bytes);
-    if (!decoded) {
-      dialogs.notify("error", `「${opened.name}」は UTF-8 のテキストではないため、開けません`);
-      return null;
-    }
-    return { name: opened.name, ref: opened.ref, ...decoded };
+    return opened && decode(opened);
+  }
+
+  function decode({ name, ref, bytes }: FileTarget & { bytes: Uint8Array }) {
+    const decoded = decodeText(bytes);
+    if (decoded) return { name, ref, ...decoded };
+    dialogs.notify("error", `「${name}」は UTF-8 のテキストではないため、開けません`);
+    return null;
   }
 
   async function open() {
     if (!(await canLeave())) return;
-    const picked = await pick(ALL_EXTENSIONS);
+    openFile(await pick(ALL_EXTENSIONS));
+  }
+
+  /** ウィンドウに落とされたファイルを開く */
+  async function openDropped(files: readonly DroppedFile[]) {
+    if (files.length !== 1) {
+      dialogs.notify("error", "一度に開けるファイルは1つです。1つだけ落としてください");
+      return;
+    }
+    const [dropped] = files;
+    if (!ALL_EXTENSIONS.some((extension) => dropped.name.toLowerCase().endsWith(extension))) {
+      dialogs.notify("error", `「${dropped.name}」は開けません。開けるのは ${ALL_EXTENSIONS.join("、")} のファイルです`);
+      return;
+    }
+    if (!(await canLeave())) return;
+    const opened = await dropped.read().catch(() => null);
+    if (opened) openFile(decode(opened));
+    else dialogs.notify("error", `「${dropped.name}」を読み込めませんでした`);
+  }
+
+  function openFile(picked: ReturnType<typeof decode>) {
     if (!picked) return;
     const { name, ref: fileRef, text: content, format } = picked;
     if (/\.xml$/i.test(name)) {
@@ -330,6 +351,7 @@ export function useDocument(options: {
     revert,
     createNew: exclusive(createNew),
     open: exclusive(open),
+    openDropped: exclusive(openDropped),
     pickImport: exclusive(pickImport),
     buildScreen,
     saveScreen: exclusive(saveScreen),
