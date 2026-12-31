@@ -112,9 +112,15 @@ export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSPro
   return style;
 }
 
-function dialogSize(size: Size, auto: string): string {
-  if (size.kind === "px") return `${size.value}px`;
-  return size.kind === "fr" ? "100%" : auto;
+/** 画面を超える分は縮め、1つの dialog を大きさの違う画面で使い回せるようにする */
+function dialogWidth(size: Size, auto: number): string {
+  if (size.kind === "fr") return "100%";
+  return `min(${size.kind === "px" ? size.value : auto}px, 100%)`;
+}
+
+function dialogHeight(size: Size): CSSProperties {
+  if (size.kind === "px") return fixedHeight(size.value);
+  return { height: size.kind === "fr" ? "100%" : "auto" };
 }
 
 /** 画面の枠が、上とそれ以外の辺に足す大きさ（px）。枠線を含む */
@@ -129,13 +135,13 @@ export function dialogStyle({ position, width, height }: Dialog): CSSProperties 
     return {
       alignSelf: "stretch",
       justifySelf: position === "left" ? "start" : "end",
-      width: dialogSize(width, "min(320px, 100%)"),
+      width: dialogWidth(width, 320),
     };
   }
   const edge = position !== "center";
   return {
     ...(edge && { alignSelf: position === "top" ? "start" : "end" }),
-    width: edge ? "100%" : dialogSize(width, "min(480px, 100%)"),
-    ...(height.kind === "px" ? fixedHeight(height.value) : { height: dialogSize(height, "auto") }),
+    width: edge ? "100%" : dialogWidth(width, 480),
+    ...dialogHeight(height),
   };
 }

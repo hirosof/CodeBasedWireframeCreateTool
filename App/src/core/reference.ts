@@ -691,8 +691,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         omitted: "`center`（中央）",
       },
       width: {
-        summary: "幅。`top`・`bottom` では使えない",
-        omitted: "`center` は480px、`left`・`right` は320px。画面の幅が足りなければ画面に合わせる",
+        summary: "幅。画面の幅を超える分は縮める。`top`・`bottom` では使えない",
+        omitted: "`center` は480px、`left`・`right` は320px",
       },
       height: { summary: "高さ。`left`・`right` では使えない", omitted: "内容に合わせる" },
     },

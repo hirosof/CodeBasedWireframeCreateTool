@@ -189,6 +189,25 @@ test("選択欄で選んだ dialog だけを重ねる", async ({ app, page }) =>
   await shows(["編集の文字"]);
 });
 
+test("画面の幅を超える dialog は、画面の幅まで縮める", async ({ app }) => {
+  const widthOf = async (attrs: string) => {
+    await app.write(
+      `<screen version="1" name="幅" width="390" height="300"><dialog ${attrs}><text>${attrs.replaceAll('"', "")}</text></dialog></screen>`,
+    );
+    await expect(app.preview.getByText(attrs.replaceAll('"', ""))).toBeVisible();
+    const screen = await boxOf(app.preview.locator(".wf-screen"));
+    const dialog = await boxOf(app.preview.locator(".wf-dialog"));
+    expect(dialog.x, attrs).toBeGreaterThanOrEqual(screen.x - 0.5);
+    expect(dialog.x + dialog.width, attrs).toBeLessThanOrEqual(screen.x + screen.width + 0.5);
+    return dialog.width;
+  };
+  expect(await widthOf('width="400"')).toBeCloseTo(390, 0);
+  expect(await widthOf('width="600" position="left"')).toBeCloseTo(390, 0);
+  expect(await widthOf('width="600" position="right"')).toBeCloseTo(390, 0);
+  // 収まる幅は変えない
+  expect(await widthOf('width="280"')).toBeCloseTo(280, 0);
+});
+
 test("書き足した dialog は、すぐに表示する", async ({ app }) => {
   await app.write(screenWith("背景の文字"));
   await expect(app.preview.getByText("背景の文字")).toBeVisible();

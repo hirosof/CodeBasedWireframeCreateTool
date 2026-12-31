@@ -1260,7 +1260,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 | `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
 | `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
 | `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
-| `width` | 幅。`top`・`bottom` では使えない | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | `center` は480px、`left`・`right` は320px。画面の幅が足りなければ画面に合わせる |
+| `width` | 幅。画面の幅を超える分は縮める。`top`・`bottom` では使えない | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | `center` は480px、`left`・`right` は320px |
 | `height` | 高さ。`left`・`right` では使えない | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる |
 
 ```xml
