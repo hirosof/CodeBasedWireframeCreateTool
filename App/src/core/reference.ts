@@ -371,7 +371,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       textAlign: OWN_TEXT_ALIGN,
     },
     notes: [
-      "幅に収まらない文字は折り返します。改行を指定する書き方はないため、行を分けるときは `<text>` を分けます。",
+      "幅に収まらない文字は折り返します。決まった所で改行するには、`<br />` と書きます。",
       "入力の決まりや更新日時などの添え書きは、`variant=\"note\"` と書きます。1つの文の一部だけを薄くすることはできません。`<row>` に `<text>` を並べます。",
       "`textAlign` は、文字より幅が広いときと、折り返したときに効きます。横並びの中では幅が文字に合うため、寄せるには `width` も書きます。",
     ],
@@ -389,6 +389,35 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     <text textAlign="center">条件に合う本が見つかりませんでした。言葉を短くするか、絞り込みを外してもう一度お試しください。</text>
     <row justify="center"><button>条件を消す</button></row>
 </column>`,
+      },
+    ],
+  },
+  br: {
+    summary: "文字の中の改行",
+    keywords: ["改行", "複数行", "2行", "折り返し"],
+    notes: [
+      "文字の中に `<br />` と書きます。HTML のような `<br>` は、閉じていないため誤りになります。",
+      "`text`・`label`・`title` などの属性の中には書けません。`<textarea>` の `value` では、`&#10;` と書きます。",
+      "続けて書くと、間に空の行ができます。文字の先頭と末尾では無視します。",
+      "`<button>` の文字は自動では折り返しません。行を分けるには `<br />` を書きます。",
+      "`selected` で項目を選ぶときは、`<br />` を空白1つとして書きます。`<item>` に `name` を付けると、短く書けます。`<select>` の欄では改行せず、空白1つで表示します。",
+      "部品の間を空けるには、`gap` か `<spacer>` を使います。",
+    ],
+    examples: [
+      {
+        xml: `<row gap="12">
+    <button width="140" height="64">伝票入力<br />（F2）</button>
+    <button width="140" height="64" variant="primary">売上の集計<br />（F3）</button>
+</row>`,
+      },
+      {
+        xml: `<table>
+    <tr><th>品名</th><th width="90" textAlign="end">単価<br />（税込）</th></tr>
+    <tr><td>りんご</td><td>132</td></tr>
+</table>`,
+      },
+      {
+        xml: `<text textAlign="center">検索結果はありません。<br />条件を変えてお試しください。</text>`,
       },
     ],
   },
@@ -884,7 +913,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "表示する文字が長いときや、同じ文字の項目があるときは、`name` を付けると選びやすくなります。",
-      "`<list>` の項目には `<list>` を、`<menu>` の項目には `<menu>` を1つ書けます。`<tabs>` と `<select>` の項目には、文字だけを書けます。",
+      "`<list>` の項目には `<list>` を、`<menu>` の項目には `<menu>` を1つ書けます。`<tabs>` と `<select>` の項目には、文字と `<br />` だけを書けます。",
     ],
     examples: [
       {
@@ -1375,7 +1404,7 @@ export const TOPIC_DOCS = {
     ],
     notes: [
       "両方に書いた場合は、要素の中の文字を使い、警告します。",
-      "前後の空白は除き、途中の改行と連続する空白は1つにまとめます。",
+      "前後の空白は除き、途中の改行と連続する空白は1つにまとめます。改行して表示するには `<br />` と書きます。",
       "`<row>` や `<box>` に直接書いた文字は表示されません。`<text>` で囲みます。",
     ],
     examples: [
@@ -1463,7 +1492,7 @@ export const TOPIC_IDS = Object.keys(TOPIC_DOCS) as TopicId[];
 /** 一覧での分類と並び順 */
 export const GROUPS: readonly { title: string; names: readonly ElementName[] }[] = [
   { title: "配置", names: ["row", "column", "grid", "header", "footer", "main", "sidebar", "box", "spacer", "divider"] },
-  { title: "文字", names: ["heading", "text", "link"] },
+  { title: "文字", names: ["heading", "text", "link", "br"] },
   { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "switch", "slider", "button"] },
   { title: "表示", names: ["image", "badge", "progress", "list", "table", "menu", "tabs"] },
   { title: "重ね表示", names: ["dialog"] },

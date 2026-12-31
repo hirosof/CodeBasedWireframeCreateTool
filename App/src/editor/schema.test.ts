@@ -87,6 +87,13 @@ it("for の中では、外側の要素に書けるものだけを出す", () => 
   expect(complete("<screen><for |></for></screen>", SCREEN)).toContain("lastColumns");
 });
 
+it("br は、文字を書ける要素の中だけに出す", () => {
+  for (const name of ["text", "button", "item", "td"]) expect(complete(`<screen><${name}><|</${name}></screen>`, FILE)).toContain("br");
+  for (const name of ["row", "input", "list"]) expect(complete(`<screen><${name}><|</${name}></screen>`, FILE)).not.toContain("br");
+  expect(complete("<screen><row><for><|</for></row></screen>", FILE)).not.toContain("br");
+  expect(complete("<screen><table><tr><td><for><|</for></td></tr></table></screen>", FILE)).toContain("br");
+});
+
 it("param は共通部品の直下、set は use の中だけに出す", () => {
   expect(complete("<component><|</component>", COMPONENT)).toContain("param");
   expect(complete("<component><row><|</row></component>", COMPONENT)).not.toContain("param");
@@ -141,10 +148,10 @@ describe("set の name", () => {
 
 describe("item", () => {
   it("中には、外側と同じ種類の部品だけを出す", () => {
-    expect(complete("<list><item>a<|</item></list>", FILE)).toEqual(["list"]);
-    expect(complete("<menu><item>a<|</item></menu>", FILE)).toEqual(["menu"]);
-    expect(complete("<tabs><item>a<|</item></tabs>", FILE)).toEqual([]);
-    expect(complete("<list><item>a<list><item><li|</item></list></item></list>", FILE)).toEqual(["list"]);
+    expect(complete("<list><item>a<|</item></list>", FILE)).toEqual(["list", "br"]);
+    expect(complete("<menu><item>a<|</item></menu>", FILE)).toEqual(["menu", "br"]);
+    expect(complete("<tabs><item>a<|</item></tabs>", FILE)).toEqual(["br"]);
+    expect(complete("<list><item>a<list><item><li|</item></list></item></list>", FILE)).toEqual(["list", "br"]);
   });
 
   it("open は menu の項目だけに出す", () => {

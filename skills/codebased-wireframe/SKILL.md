@@ -245,10 +245,12 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 |---|---|
 | `<text>文字</text>`（1行） | 21 |
 | `<text variant="note">補足</text>`（1行） | 18 |
+| `<text>1行目<br />2行目</text>`（2行） | 42 |
 | `<heading>見出し</heading>` | 31 |
 | `<heading level="2">見出し</heading>` | 26 |
 | `<heading level="3">見出し</heading>` | 21 |
 | `<button>保存</button>` | 34 |
+| `<button>1行目<br />2行目</button>`（2行） | 54 |
 | `<input />` | 34 |
 | `<input label="名前" />` | 58 |
 | `<select label="種類"><item>すべて</item></select>` | 58 |
@@ -347,6 +349,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 - `<heading>`：見出し
 - `<text>`：本文
 - `<link>`：リンク
+- `<br>`：文字の中の改行
 
 ### 入力：[reference/input.md](reference/input.md)
 

@@ -11,7 +11,7 @@ export interface Edit extends Span {
 export type FormatResult = { edits: Edit[] } | { error: Diagnostic };
 
 const INDENT = " ".repeat(4);
-/** 表の行やセルを1行にまとめる上限（字下げを含む文字数） */
+/** 表の行やセル、<br> のある文字を1行にまとめる上限（字下げを含む文字数） */
 const MAX_LINE = 100;
 const ONE_LINE_ELEMENTS = ["tr", "th", "td"];
 
@@ -38,20 +38,33 @@ const readsText = (name: string) =>
 /** 項目の中に入れ子で書ける部品 */
 const NESTED_ELEMENTS = ELEMENTS.item.children;
 
+/** 文字の中に <br> を書ける要素か */
+const takesBreak = (name: string) => Object.hasOwn(ELEMENTS, name) && ELEMENTS[name].children.includes("br");
+/** 長いときに改行できる位置として、<br> の後に付ける印。XML の文字には使えない */
+const BREAK = "\0";
+const joinLines = (text: string) => text.replaceAll(BREAK, "");
+
 const countLines = (space: string) => space.split("\n").length - 1;
 
 function render(source: string): string {
   const slice = (node: Span) => source.slice(node.from, node.to);
 
   function readItems(parent: SyntaxNode): { items: Item[]; after: string } {
+    const hasBreaks = takesBreak(elementName(parent));
     const items: Item[] = [];
     let space = "";
+    /** <br> の前後の空白は表示に影響しないため、除く */
+    const dropAfterBreak = () => {
+      if (items.at(-1)?.text.endsWith(BREAK)) space = "";
+    };
     const add = (kind: Item["kind"], node: SyntaxNode, text = "") => {
+      dropAfterBreak();
       items.push({ kind, node, text, before: space });
       space = "";
     };
     /** 続いている文字につなげる。間のコメントも含め、元になかった空白は足さない */
     const addText = (node: SyntaxNode, text: string) => {
+      dropAfterBreak();
       let start = items.length;
       while (items[start - 1]?.kind === "comment") start--;
       const previous = items[start - 1];
@@ -67,7 +80,12 @@ function render(source: string): string {
     for (let node = parent.firstChild; node; node = node.nextSibling) {
       switch (node.name) {
         case "Element":
-          add("element", node);
+          if (hasBreaks && elementName(node) === "br") {
+            if (items.length > 0) space = "";
+            addText(node, renderFlat({ kind: "element", node, text: "", before: "" }) + BREAK);
+          } else {
+            add("element", node);
+          }
           break;
         case "Comment":
         case "ProcessingInst":
@@ -95,6 +113,7 @@ function render(source: string): string {
         }
       }
     }
+    dropAfterBreak();
     return { items, after: space };
   }
 
@@ -109,7 +128,7 @@ function render(source: string): string {
 
   /** 改行を入れずに書く */
   function renderFlat(item: Item): string {
-    if (item.kind === "text") return item.text;
+    if (item.kind === "text") return joinLines(item.text);
     if (item.kind === "comment") return slice(item.node);
     const open = item.node.getChild("OpenTag");
     if (!open) return renderTag(item.node.getChild("SelfClosingTag")!);
@@ -139,7 +158,13 @@ function render(source: string): string {
     items.every((child, i) => child.kind !== "text" || i === 0) &&
     items.every((child) => child.kind !== "element" || NESTED_ELEMENTS.includes(elementName(child.node)));
 
+  /** <br> の後で改行して書く */
+  const renderLines = (item: Item, depth: number) =>
+    item.text.replace(/\0$/, "").replaceAll(BREAK, `\n${INDENT.repeat(depth)}`);
+
   function renderItem(item: Item, depth: number): string {
+    const isLong = (flat: string) => depth * INDENT.length + flat.length > MAX_LINE;
+    if (item.kind === "text" && isLong(renderFlat(item))) return renderLines(item, depth);
     const open = item.node.getChild("OpenTag");
     if (item.kind !== "element" || !open) return renderFlat(item);
     const name = slice(open.getChild("TagName")!);
@@ -149,16 +174,22 @@ function render(source: string): string {
     const closing = (space: string) =>
       `\n${countLines(space) > 1 ? "\n" : ""}${INDENT.repeat(depth)}</${name}>`;
     if (hasElement && isNestedItem(name, items)) {
-      const label = hasText ? items[0].text : "";
+      const label = hasText ? renderFlat(items[0]) : "";
       const rest = hasText ? items.slice(1) : items;
       return `${renderTag(open)}${label}${renderBlock(rest, after, depth + 1)}${closing(after)}`;
     }
     if (items.length === 0 || (hasText && !hasElement) || (hasElement && readsText(name))) {
-      return renderFlat(item);
+      const flat = renderFlat(item);
+      if (hasElement || !isLong(flat) || !items.some(({ text }) => text.includes(BREAK))) return flat;
+      const lines = items.map((child) =>
+        child.kind === "text" ? renderLines(child, depth + 1) : renderFlat(child),
+      );
+      const indent = `\n${INDENT.repeat(depth + 1)}`;
+      return `${renderTag(open)}${indent}${lines.join(indent)}${closing("")}`;
     }
     if (ONE_LINE_ELEMENTS.includes(name)) {
       const flat = renderFlat(item);
-      if (!flat.includes("\n") && depth * INDENT.length + flat.length <= MAX_LINE) return flat;
+      if (!flat.includes("\n") && !isLong(flat)) return flat;
     }
     return `${renderTag(open)}${renderBlock(items, after, depth + 1)}${closing(after)}`;
   }

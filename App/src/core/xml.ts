@@ -141,7 +141,7 @@ export function parseXml(source: string, expected = "screen", several = false): 
       if (mismatched) {
         error(mismatched, `「${slice(mismatched)}」は <${name}> の閉じタグと一致しません`);
       } else if (!node.getChild("CloseTag")) {
-        error(open, `<${name}> が閉じられていません`);
+        error(open, `<${name}> が閉じられていません${name === "br" ? "。「<br />」と書いてください" : ""}`);
       }
     }
 

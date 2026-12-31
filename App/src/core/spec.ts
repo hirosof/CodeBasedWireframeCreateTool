@@ -89,7 +89,19 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
 
 export const PART_NAMES = Object.keys(PART_ATTRS) as WfNode["type"][];
 
+/** 文字の中に書ける要素 */
+const IN_TEXT = ["br"];
+
 const PART_CHILDREN: Partial<Record<WfNode["type"], readonly string[]>> = {
+  heading: IN_TEXT,
+  text: IN_TEXT,
+  link: IN_TEXT,
+  checkbox: IN_TEXT,
+  radio: IN_TEXT,
+  switch: IN_TEXT,
+  button: IN_TEXT,
+  image: IN_TEXT,
+  badge: IN_TEXT,
   row: [...PART_NAMES, "for"],
   column: [...PART_NAMES, "for"],
   grid: [...PART_NAMES, "for"],
@@ -118,7 +130,7 @@ export const DEVICES = {
   desktop: { width: 1280, height: 800 },
 } as const;
 
-const CELL: ElementSpec = { attrs: { width: NUMBER, textAlign: TEXT_ALIGN }, children: [...PART_NAMES, "for"] };
+const CELL: ElementSpec = { attrs: { width: NUMBER, textAlign: TEXT_ALIGN }, children: [...PART_NAMES, "for", ...IN_TEXT] };
 
 /** 部品以外の要素 */
 export const STRUCTURE_SPECS = {
@@ -153,7 +165,8 @@ export const STRUCTURE_SPECS = {
     children: [...PART_NAMES, "dialog", "for"],
   },
   // 内側に書けるのは、項目を持つ部品と同じものだけ。解析で確かめる
-  item: { attrs: { name: STRING, text: STRING, open: BOOLEAN }, children: ["list", "menu"] },
+  item: { attrs: { name: STRING, text: STRING, open: BOOLEAN }, children: ["list", "menu", ...IN_TEXT] },
+  br: { attrs: {}, children: [] },
   tr: { attrs: {}, children: ["th", "td", "for"] },
   th: CELL,
   td: CELL,
@@ -170,7 +183,7 @@ export const STRUCTURE_SPECS = {
       rowCounter: STRING,
       columnCounter: STRING,
     },
-    children: [...PART_NAMES, "item", "tr", "th", "td", "for"],
+    children: [...PART_NAMES, "item", "tr", "th", "td", "for", ...IN_TEXT],
   },
 } satisfies Record<string, ElementSpec>;
 

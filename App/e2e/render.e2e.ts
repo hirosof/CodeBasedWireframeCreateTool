@@ -430,3 +430,31 @@ test("文章を寄せると、折り返した行もそろう。セルの中で�
   );
   expect(aligns).toEqual(["start", "center", "end", "center", "center", "start"]);
 });
+
+test("br の所で改行する。ボタンは自動では折り返さず、行を中央にそろえる", async ({ app }) => {
+  await app.write(`<screen version="1" name="改行" width="400" height="auto" gap="8">
+    <button>1行</button>
+    <button>長い1行目<br />2行目</button>
+    <button width="60">幅に収まらない文字</button>
+    <text>a<br />b<br /><br />c</text>
+    <table><tr><td width="200" textAlign="end">単価<br />（税込）</td><td>a</td></tr></table>
+</screen>`);
+  await expect(app.problems).toContainText("問題はありません");
+  const buttons = app.preview.locator(".wf-button");
+  await expect(buttons).toHaveCount(3);
+  const [one, two, narrow] = await Promise.all([0, 1, 2].map((i) => boxOf(buttons.nth(i))));
+  expect(two.height - one.height).toBeCloseTo(20, 0);
+  expect(narrow.height).toBe(one.height);
+  // 文字の左右の余白だけを足した幅になり、テンプレートの空白を含まない
+  const lines = await buttons.nth(1).evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const box = element.getBoundingClientRect();
+    return [...range.getClientRects()].filter(({ width }) => width > 0).map(({ left, right }) => [left - box.left, box.right - right]);
+  });
+  expect(lines).toHaveLength(2);
+  expect(lines[0][0]).toBeCloseTo(17, 0);
+  for (const [left, right] of lines) expect(Math.abs(left - right)).toBeLessThan(1);
+  await expect(app.preview.locator(".wf-text").first()).toHaveCSS("height", "84px");
+  await expect(app.preview.locator("td .wf-text").first()).toHaveCSS("height", "42px");
+});

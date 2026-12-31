@@ -100,9 +100,7 @@ const size = computed(() => sizeStyle(props.node, props.placement));
     <div
       v-else-if="node.type === 'button' || node.type === 'badge'"
       :class="[`wf-${node.type}`, { 'wf-primary': node.primary, 'wf-disabled': node.disabled }]"
-    >
-      {{ node.text }}
-    </div>
+    ><!-- ボタンでは空白をそのまま表示するため、前後に空白を入れない -->{{ node.text }}</div>
 
     <div
       v-else-if="node.type === 'image'"

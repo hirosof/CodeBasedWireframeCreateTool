@@ -142,6 +142,56 @@ it("100文字を超える表の行は、セルごとに改行する", () => {
   );
 });
 
+describe("文字の中の br", () => {
+  const long = "あ".repeat(50);
+
+  it("100文字以内なら1行にまとめる", () => {
+    check(
+      "<screen><button>\n伝票入力 <br/>\n（F2）\n</button></screen>",
+      "<screen>\n    <button>伝票入力<br />（F2）</button>\n</screen>",
+    );
+  });
+
+  it("100文字を超えたら、br の後で改行する", () => {
+    check(
+      `<screen><text>${long}<br/>${long}<br/><br/>b</text></screen>`,
+      `<screen>\n    <text>\n        ${long}<br />\n        ${long}<br />\n        <br />\n        b\n    </text>\n</screen>`,
+    );
+  });
+
+  it("表では、行、セルの順に分ける", () => {
+    check(
+      `<screen><table><tr><td>a<br/>b</td><td>${long}<br/>${long}</td></tr></table></screen>`,
+      `<screen>
+    <table>
+        <tr>
+            <td>a<br />b</td>
+            <td>
+                ${long}<br />
+                ${long}
+            </td>
+        </tr>
+    </table>
+</screen>`,
+    );
+  });
+
+  it("入れ子を持つ項目の文字は、分けない", () => {
+    const list = "<list><item>c</item></list>";
+    const formatted = format(`<screen><list><item>${long}<br/>${long}${list}</item></list></screen>`);
+    expect(formatted).toContain(`<item>${long}<br />${long}\n`);
+  });
+
+  it.each([
+    `<text> ${long} <!-- 注 --> <br/> <!-- 注 --> ${long} <br/> </text>`,
+    `<text><!-- 注 -->${long}<br/><![CDATA[ <br /> ]]>${long}<!-- 注 --></text>`,
+    `<table><tr><td>${long}<br/>${long}<badge>c</badge> d<br/>e</td></tr></table>`,
+    `<text>${long}<br/><!-- 注 -->${long} <!-- 注 --><br/></text>`,
+    "<row><br/>a<br/></row><text>a<br></br>b<b/><br/>c</text>",
+    `<text>\n\n${long}\n\n<br/>\n\n${long}\n\n</text>`,
+  ])("表示が変わらない: %s", (body) => check(`<screen>${body}</screen>`));
+});
+
 it("set は、属性の数によらず1行に1つずつ書く", () => {
   check(
     '<screen><use component="a"><set name="x" value="1"/><set name="y" value="2"/></use></screen>',

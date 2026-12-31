@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expandSource } from "./expandSource";
 import { createProjectParser, splitProject } from "./project";
 
 /** 項目ごとの表示内容と指摘を、書いた順に返す */
@@ -169,4 +170,21 @@ describe("値の誤り", () => {
       "warning|set|<set> は <use> の中にだけ書けます",
     ]);
   });
+});
+
+it("渡した値とくり返しの間の br を、表示でも書き出しでも残す", () => {
+  const code =
+    '<component name="c"><param name="a"/><param name="b"/><button>{a}<br />（{b}）</button><list><for count="2" counter="n"><item>{n}<br/>x</item></for></list></component>';
+  const use = '<use component="c"><set name="a" value="伝票"/><set name="b" value="F2"/></use>';
+  const view = createProjectParser()([
+    { id: 0, kind: "screen", code: `<screen version="1" name="s">${use}</screen>` },
+    { id: 1, kind: "component", code },
+  ]).get(0)!;
+  expect(view.diagnostics).toEqual([]);
+  const texts = [...JSON.stringify(view.screen).matchAll(/"text":"([^"]*)"/g)].map(([, text]) => text);
+  expect(texts).toEqual(["伝票\\n（F2）", "1\\nx", "2\\nx"]);
+
+  const expanded = expandSource(code, "component", new Map([["a", { text: "伝票", decided: true }], ["b", { text: "F2", decided: true }]])).code;
+  expect(expanded).toContain("<button>伝票<br />（F2）</button>");
+  expect(expanded).toContain("<item>1<br/>x</item><item>2<br/>x</item>");
 });

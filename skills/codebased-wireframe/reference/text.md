@@ -5,7 +5,7 @@
 見出し。
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
-- 中に書けるもの：文字
+- 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
@@ -27,8 +27,8 @@
 本文。
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
-- 中に書けるもの：文字
-- 幅に収まらない文字は折り返します。改行を指定する書き方はないため、行を分けるときは `<text>` を分けます。
+- 中に書けるもの：文字・`<br>`
+- 幅に収まらない文字は折り返します。決まった所で改行するには、`<br />` と書きます。
 - 入力の決まりや更新日時などの添え書きは、`variant="note"` と書きます。1つの文の一部だけを薄くすることはできません。`<row>` に `<text>` を並べます。
 - `textAlign` は、文字より幅が広いときと、折り返したときに効きます。横並びの中では幅が文字に合うため、寄せるには `width` も書きます。
 
@@ -65,7 +65,7 @@
 リンク。
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
-- 中に書けるもの：文字
+- 中に書けるもの：文字・`<br>`
 - 見た目だけです。押しても移動しません。
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -77,4 +77,35 @@
 
 ```xml
 <link>パスワードを忘れた場合</link>
+```
+
+## br
+
+文字の中の改行。
+
+- 書ける場所：`<heading>`・`<text>`・`<link>`・`<checkbox>`・`<radio>`・`<switch>`・`<button>`・`<image>`・`<badge>`・`<for>`・`<item>`・`<th>`・`<td>`
+- 中に書けるもの：なし
+- 文字の中に `<br />` と書きます。HTML のような `<br>` は、閉じていないため誤りになります。
+- `text`・`label`・`title` などの属性の中には書けません。`<textarea>` の `value` では、`&#10;` と書きます。
+- 続けて書くと、間に空の行ができます。文字の先頭と末尾では無視します。
+- `<button>` の文字は自動では折り返しません。行を分けるには `<br />` を書きます。
+- `selected` で項目を選ぶときは、`<br />` を空白1つとして書きます。`<item>` に `name` を付けると、短く書けます。`<select>` の欄では改行せず、空白1つで表示します。
+- 部品の間を空けるには、`gap` か `<spacer>` を使います。
+
+```xml
+<row gap="12">
+    <button width="140" height="64">伝票入力<br />（F2）</button>
+    <button width="140" height="64" variant="primary">売上の集計<br />（F3）</button>
+</row>
+```
+
+```xml
+<table>
+    <tr><th>品名</th><th width="90" textAlign="end">単価<br />（税込）</th></tr>
+    <tr><td>りんご</td><td>132</td></tr>
+</table>
+```
+
+```xml
+<text textAlign="center">検索結果はありません。<br />条件を変えてお試しください。</text>
 ```

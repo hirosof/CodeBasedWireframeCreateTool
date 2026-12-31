@@ -321,6 +321,20 @@ describe("入力と表示の部品", () => {
     });
   });
 
+  it("br の所だけで改行し、前後の空白と、先頭と末尾の br を除く", () => {
+    expect(first("<text>\n a\n b <br/>\n c<!-- 注 --><br/><br/>d\n</text>")).toMatchObject({ text: "a b\nc\n\nd" });
+    expect(first("<button><br/>a<br/></button>")).toMatchObject({ text: "a" });
+    expect(first("<table><tr><td>a<br/> b<br/></td></tr></table>")).toMatchObject({
+      rows: [[{ children: [{ type: "text", text: "a\nb" }] }]],
+    });
+  });
+
+  it("項目の名前では、br を空白1つとして扱う。select では表示も空白にする", () => {
+    const items = "<item>c</item><item>a<br/>b</item>";
+    expect(first(`<tabs selected="a b">${items}</tabs>`)).toMatchObject({ items: ["c", "a\nb"], selected: 1 });
+    expect(first(`<select selected="a b">${items}</select>`)).toMatchObject({ items: ["c", "a b"], selected: 1 });
+  });
+
   it("text と heading の向きと、補足の文字を読む", () => {
     expect(first('<text variant="note" textAlign="center">あ</text>')).toMatchObject({ note: true, textAlign: "center" });
     expect(first("<text>あ</text>")).toMatchObject({ note: false, textAlign: undefined });
@@ -460,11 +474,16 @@ describe("警告", () => {
     ['<screen><tabs><item selected="true">a</item></tabs></screen>', 'selected="true"', "という属性はありません"],
     ['<screen><tabs selected="x"><item>a</item></tabs></screen>', 'selected="x"', "項目はありません"],
     ['<screen><tabs selected="a"><item>a</item><item name="a">b</item></tabs></screen>', 'selected="a"', "複数あります"],
-    ["<screen><list><item>a<menu/></item></list></screen>", "menu", "<list> だけです"],
-    ["<screen><menu><item>a<text>b</text></item></menu></screen>", "text", "<menu> だけです"],
+    ["<screen><row><br/></row></screen>", "br", "文字の中にだけ書けます"],
+    ["<screen><text>a<br>b</br></text></screen>", "br", "何も書けません"],
+    ['<screen><text>a<br clear="all"/></text></screen>', 'clear="all"', "という属性はありません"],
+    ["<screen><table><tr><td>a<br/><badge>b</badge></td></tr></table></screen>", "br", "部品の隣では使えません"],
+    ["<screen><table><tr><td><badge>b</badge><br/>a</td></tr></table></screen>", "br", "部品の隣では使えません"],
+    ["<screen><list><item>a<menu/></item></list></screen>", "menu", "<list> と <br> だけです"],
+    ["<screen><menu><item>a<text>b</text></item></menu></screen>", "text", "<menu> と <br> だけです"],
     ["<screen><menu><item>a<mennu/></item></menu></screen>", "mennu", "という要素はありません"],
-    ["<screen><tabs><item>a<tabs/></item></tabs></screen>", "tabs", "中に要素は書けません"],
-    ["<screen><select><item>a<list/></item></select></screen>", "list", "中に要素は書けません"],
+    ["<screen><tabs><item>a<tabs/></item></tabs></screen>", "tabs", "<br> だけです"],
+    ["<screen><select><item>a<list/></item></select></screen>", "list", "<br> だけです"],
     ["<screen><list><item>a<list/><!-- --><list ></list></item></list></screen>", "list", "1つだけです"],
     ['<screen><list><item>a<list width="80"/></item></list></screen>', 'width="80"', "使えません"],
     ['<screen><menu><item>a<menu margin="8"/></item></menu></screen>', 'margin="8"', "使えません"],
@@ -514,7 +533,7 @@ describe("警告", () => {
     ['<screen><row width="0fr"/></screen>', 'width="0fr"', "比率"],
     ['<screen width="fill"/>', 'width="fill"', "0以上の数値"],
     ["<screen><row>文字</row></screen>", "文字", "<text> で囲んで"],
-    ["<screen><text>a<link>b</link></text></screen>", "link", "中に要素は書けません"],
+    ["<screen><text>a<link>b</link></text></screen>", "link", "<br> だけです"],
     ["<screen><spacer>a</spacer></screen>", "spacer", "何も書けません"],
     ['<screen><row constructor="1"/></screen>', 'constructor="1"', "という属性はありません"],
   ])("%s", (source, target, message) => {
@@ -539,6 +558,7 @@ describe("エラー", () => {
     ["a<screen/>", "a", "外に文字は書けません"],
     ["</screen>", "</screen>", "開始タグがありません"],
     ["<screen><row></colum></screen>", "</colum>", "<row> の閉じタグと一致しません"],
+    ["<screen><text>a<br>b</text></screen>", "<br>", "「<br />」と書いてください"],
     ["<screen><row></screen>", "<row>", "<row> が閉じられていません"],
     ["<screen><row></row>", "<screen>", "<screen> が閉じられていません"],
     ["<screen><text>A & B</text></screen>", "&", "&amp;"],

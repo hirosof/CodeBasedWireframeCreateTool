@@ -72,6 +72,8 @@ function describeMisplaced(name: string): string {
     case "th":
     case "td":
       return `<${name}> は <tr> の中にだけ書けます`;
+    case "br":
+      return "<br> は文字の中にだけ書けます。間を空けるには、gap か <spacer> を使ってください";
     case "for":
       return "<for> は、部品を並べられる所と、<list>、<menu>、<tabs>、<select>、<table>、<tr> の中にだけ書けます";
     default:
@@ -83,6 +85,12 @@ function describeMisplaced(name: string): string {
 const MAX_COLUMNS = 100;
 
 const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
+
+/** 読み込みの途中で <br> の位置を示す。XML の文字には使えないため、書いた文字と重ならない */
+const BREAK = "\0";
+/** <br> の所だけを改行にする。前後の空白と、先頭と末尾の改行は除く */
+const joinLines = (text: string) =>
+  text.split(BREAK).map(normalize).join("\n").replace(/^\n+|\n+$/g, "");
 
 /** 書いた要素から作った部品を順に足す。同じ <for> から並べた部品どうしには、その gap を持たせる */
 function collectNodes() {
@@ -399,19 +407,26 @@ function parseRoot(
     return [];
   }
 
+  function readBreak(element: XmlElement): string {
+    readAttrs(element, STRUCTURE_SPECS.br);
+    warnContent(element);
+    return BREAK;
+  }
+
   /** 要素の中の文字か text 属性を読む。両方あれば中の文字を優先する */
   function readText(
     element: XmlElement,
     attrs: Attrs,
     onElement = (child: XmlElement) =>
-      warn(child.nameSpan, `<${element.name}> の中に要素は書けません`),
+      warn(child.nameSpan, `<${element.name}> の中に書ける要素は <br> だけです`),
   ): string {
     let inner = "";
     for (const child of element.children) {
       if (child.kind === "text") inner += child.text;
+      else if (child.name === "br") inner += readBreak(child);
       else onElement(child);
     }
-    inner = normalize(inner);
+    inner = joinLines(inner);
     const attr = attrs.get("text");
     if (attr === undefined) return inner;
     if (inner === "") return normalize(attr);
@@ -454,7 +469,7 @@ function parseRoot(
                 warn(
                   child.nameSpan,
                   known
-                    ? `<${element.name}> の <item> の中に書ける要素は <${element.name}> だけです`
+                    ? `<${element.name}> の <item> の中に書ける要素は <${element.name}> と <br> だけです`
                     : describeMisplaced(child.name),
                 );
               } else if (nested) {
@@ -468,6 +483,7 @@ function parseRoot(
       if (attrs.has("open") && !(element.name === "menu" && nested)) {
         warn(attrSpan(item, "open"), "「open」は、中に <menu> を書いた <menu> の項目でだけ使えます");
       }
+      // 名前では、<br> の改行も空白1つとして扱う
       return { name: normalize(attrs.get("name") ?? text), text, nested, open: attrs.get("open") !== "false" };
     });
   }
@@ -565,34 +581,49 @@ function parseRoot(
     const width = attrs.get("width");
     const children: WfNode[] = [];
     let pending: { text: string; span: Span } | null = null;
+    let firstBreak: XmlElement | null = null;
+    let lastBreak: XmlElement | null = null;
     // 文字は text 部品として扱う。コメントなどで分かれた文字は1つにつなげる
-    const flush = () => {
-      if (pending && normalize(pending.text) !== "") {
+    const flush = (beforePart: boolean) => {
+      const raw = normalize(pending?.text ?? "");
+      const beside =
+        (children.length > 0 && raw.startsWith(BREAK) && firstBreak) ||
+        (beforePart && raw.endsWith(BREAK) && lastBreak);
+      if (beside) {
+        warn(beside.nameSpan, "<br> は部品の隣では使えません。縦に並べるには <column> で囲んでください");
+      }
+      firstBreak = lastBreak = null;
+      if (pending && joinLines(pending.text) !== "") {
         children.push({
           type: "text",
           span: pending.span,
           width: AUTO,
           height: AUTO,
           margin: NO_EDGES,
-          text: normalize(pending.text),
+          text: joinLines(pending.text),
           generated: true,
         });
       }
       pending = null;
     };
     for (const child of element.children) {
-      if (child.kind === "text") {
+      if (child.kind === "text" || child.name === "br") {
+        if (child.kind === "element") {
+          firstBreak ??= child;
+          lastBreak = child;
+        }
+        const text = child.kind === "text" ? child.text : readBreak(child);
         pending = pending
-          ? { text: pending.text + child.text, span: { from: pending.span.from, to: child.span.to } }
-          : { text: child.text, span: child.span };
+          ? { text: pending.text + text, span: { from: pending.span.from, to: child.span.to } }
+          : { text, span: child.span };
         continue;
       }
-      flush();
+      flush(isPart(child.name) || child.name === "use");
       if (isPart(child.name)) children.push(readPart(child, child.name));
       else if (child.name === "use") children.push(...placeUse(child));
       else warn(child.nameSpan, describeMisplaced(child.name));
     }
-    flush();
+    flush(false);
     return {
       header,
       width: width === undefined ? undefined : Number(width),
@@ -796,15 +827,19 @@ function parseRoot(
         };
       case "list":
         return { ...base, type, ...readList(element, attrs) };
-      case "select":
+      case "select": {
+        const choices = readChoices(element, attrs);
         return {
           ...base,
           type,
           label,
           textAlign: readTextAlign(attrs),
           disabled: isDisabled(attrs),
-          ...readChoices(element, attrs),
+          ...choices,
+          // 閉じた欄だけを描くため、改行しない
+          items: choices.items.map(normalize),
         };
+      }
       case "tabs":
         return { ...base, type, ...readChoices(element, attrs) };
       case "menu":
