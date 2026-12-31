@@ -34,9 +34,8 @@ function toSvg({ screen, dialogs, fit, dark, scale }: PngOptions) {
     const height = Math.ceil(element.getBoundingClientRect().height);
     const background = getComputedStyle(element).backgroundColor;
     const body = new XMLSerializer().serializeToString(element);
-    // 描画した後の拡大ではなく、SVG の段階で拡大し、文字や線をぼかさない
     const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}">` +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
       `<foreignObject width="${width}" height="${height}">` +
       `<div xmlns="http://www.w3.org/1999/xhtml"><style>${escapeText(wireframeCss)}</style>${body}</div>` +
       `</foreignObject></svg>`;
@@ -63,7 +62,9 @@ export async function toPng(options: PngOptions): Promise<Blob> {
     // 高さに端数があっても、最後の行を透明にしない
     context.fillStyle = background;
     context.fillRect(0, 0, width, height);
-    context.drawImage(image, 0, 0);
+    // SVG の中で拡大すると、Safari では position や opacity を使う部品だけが拡大されない。
+    // ここで拡大しても、SVG は描くときの大きさで作り直され、ぼやけない（Chromium と WebKit で確認）
+    context.drawImage(image, 0, 0, width, height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (blob) return blob;
   } catch (error) {
