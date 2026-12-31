@@ -138,7 +138,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 | 場合 | 書き方 |
 |---|---|
 | 形は同じで、名前や状態などの内容が違う | 共通部品にして、`<param>` で値を宣言し、`<use>` の中の `<set>` で渡す。2段以上に並べるときは、`<grid>` に入れる |
-| 形も内容もほぼ同じで、番号だけが違う | `<for>` でくり返す |
+| 形も内容もほぼ同じで、番号だけが違う | `<for>` でくり返す。総数が決まっているなら `<grid>` の中で `count`、段と列の数が決まっているなら `columns` と `rows` を使う |
 | 1、2回しか出てこない | そのまま書く |
 
 見る人に伝えたい内容があるときは、`<for>` で「商品1、商品2」と並べず、`<set>` か直接書いて具体的な文言にします。`<for>` は、数が並んでいることだけが伝わればよい所に使います。
@@ -170,12 +170,44 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
                 </use>
             </row>
             <heading level="2">招待中</heading>
-            <for columns="4" rows="1" gap="16" counter="n">
-                <use component="メンバー">
-                    <set name="氏名" value="招待{n}" />
-                </use>
-            </for>
+            <grid columns="4" gap="16">
+                <for count="6" counter="n">
+                    <use component="メンバー">
+                        <set name="氏名" value="招待{n}" />
+                    </use>
+                </for>
+            </grid>
         </main>
+    </screen>
+</project>
+```
+
+### 画面の幅ごとに作り分けるとき
+
+PC とスマートフォンなど、幅ごとに `<screen>` を分けます。中身は1つの共通部品にし、列の数を `<param>` で渡すと、同じ内容を2回書かずに済みます。並べ方が大きく違う所だけ、画面ごとに書きます。
+
+```xml
+<project version="1" name="商品の管理">
+    <component name="商品の一覧">
+        <param name="列" default="3" />
+        <main padding="16" gap="16">
+            <heading>商品</heading>
+            <grid columns="{列}" gap="16">
+                <for count="7" counter="n">
+                    <box title="商品{n}" padding="12"><text>在庫あり</text></box>
+                </for>
+            </grid>
+        </main>
+    </component>
+
+    <screen name="商品（PC）" device="desktop">
+        <use component="商品の一覧" />
+    </screen>
+
+    <screen name="商品（スマートフォン）" device="phone">
+        <use component="商品の一覧">
+            <set name="列" value="1" />
+        </use>
     </screen>
 </project>
 ```
@@ -222,7 +254,9 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 | `<tr><td>文字</td></tr>`（表の1行） | 34 |
 | `<tr><td><button>編集</button></td></tr>`（ボタンのある行） | 47 |
 
-これに、並べた部品の間の `gap` と、上下の `padding` を足します。収まるか迷うときは、`<screen>` に `minHeight` を使えば、中身に合わせて伸びます。
+これに、並べた部品の間の `gap` と、上下の `padding` を足します。
+
+幅を見積もるときは、文字を1字14px、表のセルの余白を左右10pxずつ、バッジの余白を左右8pxずつとして足します。バッジの文字は1字12pxです。英数字は、これより狭くなります。
 
 ## 決まり
 
@@ -232,8 +266,8 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>` や別の `<screen>` として書きます
 - 特に指定がなければ、フォームは入力前の状態（`placeholder`）で描きます。編集画面や確認画面は、入力済みの値（`value`）で描きます。検索結果のある画面は、検索欄を入力済みで描きます
 - `<select>` の未選択は、最初の `<item>` を「選んでください」にして表します
-- 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフなら `<image height="200">売上のグラフ</image>` のように書きます
-- 縦に長くなってよい画面は、`<screen>` の `height` の代わりに、`minHeight` で最低の高さを書きます
+- 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフ、ガントチャート、カレンダー、時間割は、共通の話題「専用の部品がない画面」に例があります
+- 縦に長くなってよい画面や、高さに収まるか迷う画面は、`<screen>` の `height` の代わりに、`minHeight` で最低の高さを書きます。中身に合わせて伸びます
 - 字下げは半角スペース4つにします
 
 ## 間違えやすい点
@@ -246,14 +280,14 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - `<row>`・`<column>`・`<box>`・`<screen>` などに、文字を直接書かない。`<text>` で囲む
 - `<dialog>` は、`<screen>` か `<dialog>` の直下にだけ書く
 - `<component>` と `<use>` は、`.wfproj` でだけ使う。画面の名前どうし、共通部品の名前どうしは重複できない
-- 共通メニューの選択中の項目は、画面ごとに `<use component="メニュー" selected="設定" />` のように書く。`<component>` の中の `<menu>` には、`selected` を書かない
+- 共通メニューの選択中の項目は、画面ごとに `<use component="メニュー" selected="設定" />` のように書く。共通部品の中で呼び出した、別の共通部品のメニューにも届く。`<component>` の中の `<menu>` には、`selected` を書かない
 - 詳細や編集など、メニューに項目がない画面では、その画面の元になる項目（商品詳細なら「商品一覧」）を選択中にする
 - 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
 - 共通部品に、中身を差し込む場所は作れない。画面の外枠を共通にしたいときは、ヘッダーやメニューをそれぞれ共通部品にし、それらを並べる `<row>` や `<main>` は画面ごとに書く
 - 共通部品に渡す値は、`<use>` の属性ではなく、中の `<set name="…" value="…" />` で書く
 - `{名前}` は、`<param>` か、外側の `<for>` の `counter` などで宣言した所でだけ使える。`{n+1}` のような計算や、条件による出し分けはできない
 - `<for>` の番号は、共通部品の中からは見えない。`<set>` の `value` に書いて渡す
-- `<for>` は、`count` か、`columns` と `rows` の、どちらか一方だけを書く。`count` の間隔は親の `gap` に従い、くり返した部品どうしの間だけを変えるときは `<for>` に `gap` を書く。中に `<dialog>` は書けない
+- `<for>` の `count` は、`columns`・`rows` と一緒に書かない。間隔は親の `gap` に従い、くり返した部品どうしの間だけを変えるときは `<for>` に `gap` を書く。中に `<dialog>` は書けない
 - 選んでいる項目は、`<item>` ではなく親の `selected` に、項目の文字か `name` で書く。番号では書けない
 - `<table>` の中は `<tr>`、その中は `<th>` か `<td>`。`<thead>` や `<tbody>`、セルの結合は使えない
 - `<tr>` は共通部品にできない。番号だけが違う行は `<for>` でくり返し、内容が違う行はそのまま書く。ボタンの並びなど、セルの中身は共通部品にできる
@@ -263,8 +297,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 開始タグと終了タグが対応し、一番外側の要素が1つだけか
 - 使った要素と属性が、すべて説明にあるか
 - 横に並べた部品の幅の合計が、画面の幅を超えていないか。幅がはみ出しても、画面は横に伸びない
-- `<use>` の `component` と、`<component>` の `name` が一致しているか
-- `<use>` の `selected` と、共通部品の `<item>` の文字か `name` が一致しているか
+- `<use>` の `component` が `<component>` の `name` と、`selected` が共通部品の `<item>` の文字か `name` と一致しているか
 - `<set>` と `{名前}` の名前が、`<param>` の `name` と一致しているか。`default` のない値を、すべて渡しているか
 
 ## 実装に使うとき

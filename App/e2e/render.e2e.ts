@@ -88,6 +88,24 @@ test("AI 用の説明の「高さの目安」が、実際の高さに合う", as
   }
 });
 
+test("AI 用の説明の、文字の幅と、セルとバッジの余白が、実際に合う", async ({ app }) => {
+  const guide: string = await readFile(new URL("../scripts/ai-guide.md", import.meta.url), "utf8");
+  const line = guide.split("\n").find((text) => text.startsWith("幅を見積もるときは"))!;
+  const [char, cell, badge, small] = [...line.matchAll(/(\d+)px/g)].map(([, value]) => Number(value));
+  await app.write(`<screen version="1" name="幅" width="400" height="200">
+    <table><tr><td width="200"><text>一二三四五</text></td><td>あ</td></tr></table>
+    <badge>一二三四五</badge>
+</screen>`);
+  const td = app.preview.locator("td").first();
+  await expect(td).toHaveCSS("padding-left", `${cell}px`);
+  await expect(td).toHaveCSS("padding-right", `${cell}px`);
+  await expect(app.preview.locator(".wf-text").first()).toHaveCSS("font-size", `${char}px`);
+  const mark = app.preview.locator(".wf-badge");
+  await expect(mark).toHaveCSS("padding-left", `${badge}px`);
+  await expect(mark).toHaveCSS("padding-right", `${badge}px`);
+  await expect(mark).toHaveCSS("font-size", `${small}px`);
+});
+
 test("表の列の幅は余白を含み、セルの中の部品は8空けて並ぶ", async ({ app }) => {
   await app.write(`<screen version="1" name="表" width="400" height="300">
     <table>

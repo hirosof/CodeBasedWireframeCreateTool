@@ -127,7 +127,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "左上から右へ並べ、`columns` の数で次の段に移ります。最後の段の余りは空けます。",
       "列は、どれも同じ幅です。変えたいときは `<row>` を使います。中の部品は列の幅いっぱいに広がるため、`width` は要りません。",
       "段の高さは、その段で一番高い部品に合わせます。部品の高さをそろえるには、`height=\"fill\"` と書きます。",
-      "同じ形をくり返すだけなら、`<for>` の `columns` と `rows` を使います。",
+      "同じ形を決まった数だけ並べるには、中に `<for>` を `count` で書きます。段と列の数が決まっているなら、`<grid>` を使わず、`<for>` の `columns` と `rows` で並べます。",
       "共通部品の中で、`columns` を `<param>` で受け取ると、同じ中身を、画面の幅に合わせた列の数で並べられます。",
     ],
     examples: [
@@ -1039,7 +1039,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "`.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。",
       "中身を入れた `<column>` と同じように並びます。",
       "`<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。",
-      "共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。",
+      "共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。中で呼び出した、別の共通部品のメニューにも届きます。",
       "`<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。",
       "中の文字や値を変えるには、`<set>` で値を渡します。",
     ],
@@ -1115,6 +1115,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "`count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。",
+      "総数が決まっているものを格子に並べるには、`<grid>` の中で `count` を使います。段数や、最後の段の余りを計算せずに済みます。",
       "`count` に `gap` を書いても、前後の部品との間隔は、親の `gap` のままです。",
       "`count` の `gap` は、`gap` のある要素の直下で使えます。項目、行、セルの中と、`<grid>` の直下では使えません。",
       "格子の列は、どれも同じ幅です。中の部品は列の幅いっぱいに広がるため、`width` は要りません。",
@@ -1359,16 +1360,18 @@ export const TOPIC_DOCS = {
   },
   noParts: {
     title: "専用の部品がない画面",
-    summary: "グラフ、ガントチャート、カレンダーなどの書き方",
-    keywords: ["代わり", "代用", "グラフ", "地図", "ガントチャート", "工程表", "スケジュール", "カレンダー", "予定表"],
+    summary: "グラフ、ガントチャート、カレンダー、時間割などの書き方",
+    keywords: ["代わり", "代用", "グラフ", "地図", "ガントチャート", "工程表", "スケジュール", "カレンダー", "予定表", "時間割", "時間軸", "タイムテーブル"],
     columns: ["描きたいもの", "書き方"],
     rows: [
       ["グラフ、地図", "`<image>` に説明の文字を入れる"],
       ["ガントチャート", "1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く"],
       ["カレンダー", "`<table>` のセルの中身を、同じ `height` の `<column>` で囲む"],
+      ["時間割、1日の予定", "1時間の高さを決め、予定は時間数に応じた `height` の `<box>`、空きは `<spacer>` で書く"],
     ],
     notes: [
       "ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。",
+      "時間割の縦の並びには、`gap` を付けません。付けると、時刻と予定の位置がずれます。最後の例では、1時間を48pxにしています。",
     ],
     examples: [
       {
@@ -1403,6 +1406,22 @@ export const TOPIC_DOCS = {
         <td><column height="60"><text>3</text></column></td>
     </tr>
 </table>`,
+      },
+      {
+        xml: `<row gap="8">
+    <column width="40">
+        <for count="4" counter="n" start="9"><text height="48">{n}時</text></for>
+    </column>
+    <column width="1fr">
+        <box height="48" padding="4"><text>朝会</text></box>
+        <spacer height="48" />
+        <box height="96" padding="4"><text>設計の相談</text></box>
+    </column>
+    <column width="1fr">
+        <spacer height="48" />
+        <box height="96" padding="4"><text>来客</text></box>
+    </column>
+</row>`,
       },
     ],
   },
