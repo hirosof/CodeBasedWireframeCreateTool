@@ -321,6 +321,21 @@ describe("入力と表示の部品", () => {
     });
   });
 
+  it("tabItem の見出しと中身を読む。item だけの tabs には中身がない", () => {
+    expect(first('<tabs selected="z"><tabItem title="a"/><tabItem title="b" name="z" gap="8"><text>c</text></tabItem></tabs>')).toMatchObject({
+      variant: "line",
+      items: ["a", "b"],
+      names: ["a", "z"],
+      selected: 1,
+      panels: [null, { gap: 8, children: [{ text: "c" }] }],
+    });
+    expect(first('<tabs><for count="2" counter="n"><tabItem title="{n}"><text>{n}</text></tabItem></for></tabs>')).toMatchObject({
+      items: ["1", "2"],
+      selected: 0,
+    });
+    expect(first('<tabs variant="box"><item>a</item></tabs>')).toMatchObject({ variant: "box", panels: null });
+  });
+
   it("br の所だけで改行し、前後の空白と、先頭と末尾の br を除く", () => {
     expect(first("<text>\n a\n b <br/>\n c<!-- 注 --><br/><br/>d\n</text>")).toMatchObject({ text: "a b\nc\n\nd" });
     expect(first("<button><br/>a<br/></button>")).toMatchObject({ text: "a" });
@@ -464,7 +479,7 @@ describe("警告", () => {
     ["<screen><td>a</td></screen>", "td", "<tr> の中にだけ"],
     ["<screen><box><dialog/></box></screen>", "dialog", "直下にだけ"],
     ["<screen><dialog><box><dialog/></box></dialog></screen>", "dialog", "直下にだけ"],
-    ["<screen><tabs>a</tabs></screen>", "a", "<item> で囲んで"],
+    ["<screen><tabs>a</tabs></screen>", "a", "<item> か <tabItem> で囲んで"],
     ["<screen><list><text>a</text></list></screen>", "text", "<item> だけです"],
     ["<screen><list><itm>a</itm></list></screen>", "itm", "という要素はありません"],
     ["<screen><table><td>a</td></table></screen>", "td", "<tr> だけです"],
@@ -474,6 +489,12 @@ describe("警告", () => {
     ['<screen><tabs><item selected="true">a</item></tabs></screen>', 'selected="true"', "という属性はありません"],
     ['<screen><tabs selected="x"><item>a</item></tabs></screen>', 'selected="x"', "項目はありません"],
     ['<screen><tabs selected="a"><item>a</item><item name="a">b</item></tabs></screen>', 'selected="a"', "複数あります"],
+    ["<screen><row><tabItem/></row></screen>", "tabItem", "<tabs> の中にだけ書けます"],
+    ["<screen><list><tabItem/></list></screen>", "tabItem", "<item> だけです"],
+    ["<screen><tabs><tabItem/></tabs></screen>", "tabItem", "タブの見出し"],
+    ['<screen><tabs><tabItem title="a">b</tabItem></tabs></screen>', "b", "<text> で囲んで"],
+    ['<screen><tabs><tabItem title="a"/><item>b</item></tabs></screen>', "item", "混ぜて書けません"],
+    ['<screen><tabs><tabItem title="a"/><tabItem title="b"><row><itm/></row></tabItem></tabs></screen>', "itm", "という要素はありません"],
     ["<screen><row><br/></row></screen>", "br", "文字の中にだけ書けます"],
     ["<screen><text>a<br>b</br></text></screen>", "br", "何も書けません"],
     ['<screen><text>a<br clear="all"/></text></screen>', 'clear="all"', "という属性はありません"],

@@ -4,7 +4,7 @@
 
 1行の入力欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 種類を選ぶ属性はありません。パスワードや日付などは、`value` に見せたい文字を書きます。
 - 入力できない欄は、`disabled="true"` と書きます。`<textarea>`・`<select>`・`<checkbox>`・`<radio>`・`<switch>`・`<slider>`・`<button>` にも使えます。
@@ -56,7 +56,7 @@
 
 複数行の入力欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - `value` と `placeholder` の中で改行するには、`&#10;` と書きます。コードの中で直接改行しても、空白として扱います。
 - 行が増えて収まらなければ、欄が下に伸びます。
@@ -83,7 +83,7 @@
 
 選択欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。選択中の項目だけを表示し、候補の一覧は開きません。
 
@@ -118,7 +118,7 @@
 
 チェックボックス。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -139,7 +139,7 @@
 
 単一選択のボタン。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 1つずつ独立して扱います。複数を選択中にしても警告しません。
 
@@ -163,7 +163,7 @@
 
 オンとオフの切り替え。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -184,7 +184,7 @@
 
 つまみで値を選ぶ欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - `min`・`max`・`value` は、つまみの位置を決めるためのものです。画面には表示しないため、見せるときは `<text>` を並べます。
 
@@ -220,7 +220,7 @@
 
 ボタン。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 横いっぱいに広げるには `width="fill"` と書きます。
 

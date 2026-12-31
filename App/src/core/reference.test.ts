@@ -97,6 +97,7 @@ it("共通部品と画面に分けた例は、組み合わせて表示する", (
 
 it("書ける場所と、中に書けるものを定義から作る", () => {
   expect(describeParents("item")).toBe("`<select>`・`<list>`・`<menu>`・`<tabs>`・`<for>`");
+  expect(describeParents("tabItem")).toBe("`<tabs>`・`<for>`");
   expect(describeParents("screen")).toBe("最上位・`<project>`");
   expect(describeParents("project")).toBe("最上位");
   expect(describeChildren("project")).toBe("`<screen>`・`<component>`");
@@ -164,7 +165,7 @@ describe("検索", () => {
   });
 
   it("空白で区切ると、すべての語を含むものに絞る", () => {
-    expect(names("selected 縦")).toEqual(["select", "menu", "tabs", "use"]);
+    expect(names("selected 縦")).toEqual(["select", "menu", "tabs", "tabItem", "use"]);
     expect(names("tabs 存在しない語")).toEqual([]);
   });
 

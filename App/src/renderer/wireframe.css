@@ -586,6 +586,26 @@
   border-bottom: 1px solid var(--wf-line);
 }
 
+.wf-tabs-area,
+.wf-tab-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 中身がなければ、見出しを部品の高さまで広げる */
+.wf-tab-body,
+.wf-tabs:only-child {
+  flex: 1 0 auto;
+}
+
+.wf-tab-body-box {
+  border: 1px solid var(--wf-line);
+}
+
+.wf-tabs-switch > .wf-choice {
+  cursor: pointer;
+}
+
 .wf-choice {
   padding: 6px 12px;
 }
@@ -613,6 +633,63 @@
 .wf-menu-row .wf-choice-on,
 .wf-tabs .wf-choice-on {
   border-bottom-color: var(--wf-strong);
+}
+
+/* 下の線は、すぐ下に置く枠の上の線に重ねる */
+.wf-tabs-box {
+  position: relative;
+  border-bottom: 0;
+}
+
+.wf-tabs-box::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--wf-line);
+  content: "";
+}
+
+.wf-tabs-box > .wf-choice {
+  padding: 4px 14px;
+  border: 1px solid var(--wf-line);
+  border-bottom: 0;
+  background: var(--wf-surface);
+}
+
+.wf-tabs-box > .wf-choice + .wf-choice {
+  margin-left: -1px;
+}
+
+/* 選んだタブで下の線を隠し、枠とつなげる */
+.wf-tabs-box > .wf-choice-on {
+  position: relative;
+  z-index: 1;
+  margin-bottom: -1px;
+  padding: 6px 14px 7px;
+  background: var(--wf-bg);
+}
+
+.wf-tabs-pill {
+  gap: 3px;
+  align-items: stretch;
+  padding: 3px;
+  border: 1px solid var(--wf-line);
+  border-radius: 6px;
+  background: var(--wf-surface);
+}
+
+.wf-tabs-pill > .wf-choice {
+  flex: 1 1 auto;
+  padding: 3px 14px;
+  border: 0;
+  border-radius: 4px;
+}
+
+.wf-tabs-pill > .wf-choice-on {
+  background: var(--wf-strong);
+  color: var(--wf-on-strong);
 }
 
 .wf-table {

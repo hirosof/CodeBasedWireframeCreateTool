@@ -18,6 +18,7 @@ import { guardClose, setWindowTheme, watchFileDrop } from "../platform";
 import { saveDraft, saveSnapshot } from "../platform/draftStore";
 import { flushSettings, settingsStorage } from "../platform/settingsStore";
 import type { FilePlatform } from "../platform/types";
+import { findTab } from "../renderer/parts";
 import { frameInsets } from "../renderer/style";
 import { toPng } from "../renderer/toPng";
 import WireframePreview from "../renderer/WireframePreview.vue";
@@ -47,6 +48,7 @@ import { ask, confirmRequest } from "./useConfirm";
 import { useClosedFolders } from "./useClosedFolders";
 import { useDefinition } from "./useDefinition";
 import { useDialogView } from "./useDialogView";
+import { useTabView } from "./useTabView";
 import { useEntries } from "./useEntries";
 import type { EntryView } from "./useEntries";
 import { useEntryActions } from "./useEntryActions";
@@ -108,7 +110,12 @@ const { code, text, project, selected, unsplit, dirty, displayName, revision } =
 const entries = useEntries(doc);
 const actions = useEntryActions(doc, entries);
 const { closed: closedFolders, toggle: toggleFolder, reveal: revealFolder } = useClosedFolders(entries.current, revision);
-const screen = computed(() => entries.current.value?.screen ?? null);
+/** 表示する画面。プレビューで選んだタブを反映している */
+const { shown: screen, choose: chooseTab } = useTabView(
+  computed(() => entries.current.value?.screen ?? null),
+  revision,
+  selected,
+);
 const broken = computed(() => entries.current.value?.broken ?? false);
 
 /** 起動したときの最小の画面のまま、何も書いていないか */
@@ -220,7 +227,7 @@ function listPngScopes(): PngScope[] {
     screen: item.broken ? null : item.screen,
   });
 
-  const { screen: shown } = source(current);
+  const shown = current.broken ? null : screen.value;
   const scopes: PngScope[] = [
     {
       label: "表示中の1枚",
@@ -502,9 +509,14 @@ const {
   triggers: () => [screen.value, actualHeight.value, previewWidth.value],
   entry: () => [revision.value, selected.value],
 });
-/** 調べている間は、押す操作を部品選びに使う */
+/** 調べている間は、押す操作を部品選びに使う。それ以外では、タブの見出しで切り替える */
 function pressPreview(event: MouseEvent) {
-  if (inspecting.value) pressPart(event);
+  if (inspecting.value) {
+    pressPart(event);
+    return;
+  }
+  const tab = findTab(event.composedPath());
+  if (tab) chooseTab(tab.key, tab.index);
   else if (narrow.value) void toggleScale(event);
 }
 

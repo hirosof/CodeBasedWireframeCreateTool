@@ -4,7 +4,7 @@
 
 画像の仮枠。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - ×印の枠に説明文を重ねます。実際の画像は表示できません。
 
@@ -23,7 +23,7 @@
 
 状態や件数を示す小さなラベル。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 縦並びの中でも、横いっぱいには広がりません。`<row>` で囲む必要はありません。
 
@@ -47,7 +47,7 @@
 
 進み具合を示す横棒。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 割合や件数は表示しません。見せるときは `<text>` を並べます。
 
@@ -72,7 +72,7 @@
 
 箇条書き。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -108,7 +108,7 @@
 
 表。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<tr>`・`<for>`
 - 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
 - 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
@@ -134,7 +134,7 @@
 
 メニュー。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -179,19 +179,46 @@
 
 ## tabs
 
-タブの見出し。
+タブ。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
-- 中に書けるもの：`<item>`・`<for>`
-- 項目は `<item>` で書きます。
-- 描くのは見出しだけです。選択中のタブの中身は、`<tabs>` の下に普通の部品として書きます。
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`・`<tabItem>`・`<for>`
+- 中身も書くときは `<tabItem>`、見出しだけなら `<item>` で書きます。1つの `<tabs>` の中で混ぜません。
+- `<tabItem>` では、選択中のタブの中身だけを表示します。プレビューで見出しを押すと、ほかのタブも見られます。コードの `selected` は変わりません。
+- `<item>` では、選択中のタブの中身を、`<tabs>` の下に普通の部品として書きます。`variant="box"` で枠とつなげるには、`<tabItem>` を使います。
+- Windows アプリのタブは `variant="box"`、「日・週・月」のような切り替えは `variant="pill"` が向いています。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
+| `variant` | 形。`box` は中身の枠とつながる形、`pill` は選択中を塗りつぶす形 | `box` / `pill` | 選択中に下線を引く形 |
 | `selected` | 選択中にする項目の名前 | 文字 | 最初の項目を選択中にする |
 | `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
 | `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
 | `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<tabs variant="box" selected="詳細">
+    <tabItem title="全般" padding="16" gap="12">
+        <input label="名前" value="営業部" />
+    </tabItem>
+    <tabItem title="詳細" padding="16" gap="12">
+        <checkbox checked="true">通知を受け取る</checkbox>
+        <checkbox>一覧に表示する</checkbox>
+    </tabItem>
+</tabs>
+```
+
+```xml
+<row align="center">
+    <heading level="3">予定</heading>
+    <spacer />
+    <tabs variant="pill" selected="月">
+        <item>日</item>
+        <item>週</item>
+        <item>月</item>
+    </tabs>
+</row>
+```
 
 ```xml
 <tabs selected="履歴">

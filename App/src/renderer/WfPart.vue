@@ -12,6 +12,10 @@ import WfTable from "./WfTable.vue";
 
 const props = defineProps<{ node: WfNode; placement: Placement }>();
 const size = computed(() => sizeStyle(props.node, props.placement));
+/** 選んでいるタブの中身 */
+const panel = computed(() =>
+  props.node.type === "tabs" ? (props.node.panels?.[props.node.selected ?? -1] ?? null) : null,
+);
 </script>
 
 <template>
@@ -113,13 +117,23 @@ const size = computed(() => sizeStyle(props.node, props.placement));
 
     <WfMenu v-else-if="node.type === 'menu'" :menu="node" />
 
-    <div v-else-if="node.type === 'tabs'" class="wf-tabs">
+    <div v-else-if="node.type === 'tabs'" class="wf-tabs-area">
+      <div :class="['wf-tabs', `wf-tabs-${node.variant}`, { 'wf-tabs-switch': node.viewKey }]">
+        <div
+          v-for="(item, i) in node.items"
+          :key="i"
+          :class="['wf-choice', { 'wf-choice-on': i === node.selected }]"
+        >
+          {{ item }}
+        </div>
+      </div>
       <div
-        v-for="(item, i) in node.items"
-        :key="i"
-        :class="['wf-choice', { 'wf-choice-on': i === node.selected }]"
+        v-if="panel"
+        :key="node.selected ?? -1"
+        :class="['wf-tab-body', { 'wf-tab-body-box': node.variant === 'box' }]"
+        :style="layoutStyle(panel)"
       >
-        {{ item }}
+        <WfChildren :nodes="panel.children" :placement="{ direction: 'column', align: panel.align, gap: panel.gap }" />
       </div>
     </div>
 

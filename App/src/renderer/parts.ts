@@ -24,6 +24,16 @@ export function findPart(path: readonly EventTarget[]): Element | null {
   return (found as Element | undefined) ?? null;
 }
 
+/** 押した場所が、切り替えられるタブの見出しなら、tabs の目印と項目の位置 */
+export function findTab(path: readonly EventTarget[]): { key: string; index: number } | null {
+  const at = path.findIndex((target) => target instanceof Element && target.matches(".wf-tabs-switch > .wf-choice"));
+  if (at < 0) return null;
+  const heading = path[at] as Element;
+  const part = path.slice(at).flatMap((target) => (target instanceof Element && drawn.get(target)) || [])[0];
+  if (!part || !("type" in part) || part.type !== "tabs" || part.viewKey === undefined) return null;
+  return { key: part.viewKey, index: [...heading.parentElement!.children].indexOf(heading) };
+}
+
 /** コードで、部品を書いた場所 */
 export interface PartSource {
   span: Span;

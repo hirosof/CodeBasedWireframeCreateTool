@@ -748,14 +748,44 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     ],
   },
   tabs: {
-    summary: "タブの見出し",
-    keywords: ["タブ", "切り替え"],
-    attrs: { selected: { summary: "選択中にする項目の名前", omitted: "最初の項目を選択中にする" } },
+    summary: "タブ",
+    keywords: ["タブ", "切り替え", "TabControl", "セグメント", "プロパティ"],
+    attrs: {
+      variant: {
+        summary: "形。`box` は中身の枠とつながる形、`pill` は選択中を塗りつぶす形",
+        omitted: "選択中に下線を引く形",
+      },
+      selected: { summary: "選択中にする項目の名前", omitted: "最初の項目を選択中にする" },
+    },
     notes: [
-      "項目は `<item>` で書きます。",
-      "描くのは見出しだけです。選択中のタブの中身は、`<tabs>` の下に普通の部品として書きます。",
+      "中身も書くときは `<tabItem>`、見出しだけなら `<item>` で書きます。1つの `<tabs>` の中で混ぜません。",
+      "`<tabItem>` では、選択中のタブの中身だけを表示します。プレビューで見出しを押すと、ほかのタブも見られます。コードの `selected` は変わりません。",
+      "`<item>` では、選択中のタブの中身を、`<tabs>` の下に普通の部品として書きます。`variant=\"box\"` で枠とつなげるには、`<tabItem>` を使います。",
+      "Windows アプリのタブは `variant=\"box\"`、「日・週・月」のような切り替えは `variant=\"pill\"` が向いています。",
     ],
     examples: [
+      {
+        xml: `<tabs variant="box" selected="詳細">
+    <tabItem title="全般" padding="16" gap="12">
+        <input label="名前" value="営業部" />
+    </tabItem>
+    <tabItem title="詳細" padding="16" gap="12">
+        <checkbox checked="true">通知を受け取る</checkbox>
+        <checkbox>一覧に表示する</checkbox>
+    </tabItem>
+</tabs>`,
+      },
+      {
+        xml: `<row align="center">
+    <heading level="3">予定</heading>
+    <spacer />
+    <tabs variant="pill" selected="月">
+        <item>日</item>
+        <item>週</item>
+        <item>月</item>
+    </tabs>
+</row>`,
+      },
       {
         xml: `<tabs selected="履歴">
     <item>基本情報</item>
@@ -920,6 +950,31 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         xml: `<tabs selected="history">
     <item name="basic">基本情報</item>
     <item name="history" text="変更履歴（過去1年分）" />
+</tabs>`,
+      },
+    ],
+  },
+  tabItem: {
+    summary: "中身のあるタブ",
+    keywords: ["タブ", "切り替え", "TabItem"],
+    attrs: {
+      title: { summary: "タブの見出し。必ず書く", omitted: "見出しが空になり、警告する" },
+      name: { summary: "`selected` で指定するときの名前", omitted: "`title` が名前になる" },
+    },
+    notes: [
+      "`<tabs>` の中に書きます。中の部品は縦に並びます。",
+      "見出しと中身の間は `padding` で空けます。",
+      "中身は省けます。`<tabItem title=\"履歴\" />` と書いたタブを選択中にすると、見出しだけを表示します。",
+      "表示していないタブの中身も、誤りがあれば知らせます。",
+    ],
+    examples: [
+      {
+        xml: `<tabs>
+    <tabItem title="基本情報" padding="16 0" gap="12">
+        <input label="氏名" value="山田太郎" />
+        <input label="部署" value="開発部" />
+    </tabItem>
+    <tabItem title="履歴" />
 </tabs>`,
       },
     ],
@@ -1497,7 +1552,7 @@ export const GROUPS: readonly { title: string; names: readonly ElementName[] }[]
   { title: "表示", names: ["image", "badge", "progress", "list", "table", "menu", "tabs"] },
   { title: "重ね表示", names: ["dialog"] },
   { title: "くり返し", names: ["for"] },
-  { title: "画面と項目", names: ["screen", "item", "tr", "th", "td"] },
+  { title: "画面と項目", names: ["screen", "item", "tabItem", "tr", "th", "td"] },
   { title: "プロジェクト", names: ["project", "component", "use", "param", "set"] },
 ];
 const ELEMENT_NAMES = GROUPS.flatMap((group) => group.names);

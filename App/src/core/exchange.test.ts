@@ -198,6 +198,10 @@ describe("書き出し", () => {
       '<project><component name="m"><tabs selected="c"><item>c</item><item>d</item></tabs><menu selected="a"><item>a</item><item open="false">b<menu><item>e</item></menu></item></menu></component><component name="n"><use component="m" selected="e"/></component><component name="d"><dialog><tabs><item>a</item><item>b</item></tabs></dialog></component><screen><use component="m" selected="d"/><use component="m" selected="e"/><use component="n"/><use component="n" selected="a"/><use component="n" selected="なし"/><use component="d" selected="b"/></screen></project>',
     ],
     [
+      "use の selected と tabItem の中身",
+      '<project><component name="b"><button>x</button></component><component name="m"><tabs variant="box"><tabItem title="c" padding="8"><use component="b"/></tabItem><tabItem title="d"><tabs><item>e</item><item>f</item></tabs></tabItem></tabs></component><screen><use component="m"/><use component="m" selected="d"/><use component="m" selected="f"/></screen></project>',
+    ],
+    [
       "値を渡す",
       `<project><component name="b"><param name="文" default="既定"/><param name="幅"/><text width="{幅}">{文}!{なし}</text><input value='"{文}"' label="{文}" textAlign="{幅}"/></component><component name="a" gap="{間}"><!-- 注 -->
         <param name="間" default="4"/><param name="x" default=""/> <param name="a&amp;b" default="&lt;"/>

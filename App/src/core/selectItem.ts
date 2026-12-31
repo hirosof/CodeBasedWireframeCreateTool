@@ -1,4 +1,5 @@
 import type { Dialog, MenuContent, MenuNode, TabsNode, WfNode } from "./model";
+import { innerNodes, mapInner } from "./nodes";
 
 interface Layer {
   children: WfNode[];
@@ -15,10 +16,7 @@ export interface ItemPlace {
 /** 中のすべての部品を、共通部品の中身も含めて書いた順に並べる。dialog の中は後にする */
 function listParts({ children, dialogs = [] }: Layer): WfNode[] {
   return [
-    ...children.flatMap((node) => {
-      if (node.type === "table") return node.rows.flat().flatMap(listParts);
-      return "children" in node ? [node, ...listParts(node)] : [node];
-    }),
+    ...children.flatMap((node) => [node, ...listParts({ children: innerNodes(node) })]),
     ...dialogs.flatMap(listParts),
   ];
 }
@@ -67,10 +65,9 @@ function selectInMenu<T extends MenuContent>(menu: T, path: readonly number[] | 
 export function selectItem<T extends Layer>(layer: T, { part, path }: ItemPlace): T {
   const visitNode = (node: WfNode): WfNode => {
     if (node === part) {
-      return node.type === "menu" ? selectInMenu(node, path) : { ...part, selected: path[0] } as TabsNode;
+      return node.type === "menu" ? selectInMenu(node, path) : { ...part, selected: path[0], selectedWritten: true } as TabsNode;
     }
-    if (node.type === "table") return { ...node, rows: node.rows.map((row) => row.map(visit)) };
-    return "children" in node ? visit(node) : node;
+    return mapInner(node, visitNode);
   };
   const visit = <L extends Layer>(target: L): L => ({
     ...target,

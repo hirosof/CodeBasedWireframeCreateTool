@@ -458,3 +458,28 @@ test("br の所で改行する。ボタンは自動では折り返さず、行�
   await expect(app.preview.locator(".wf-text").first()).toHaveCSS("height", "84px");
   await expect(app.preview.locator("td .wf-text").first()).toHaveCSS("height", "42px");
 });
+
+test("box のタブは、中身の枠とつながる。選んだタブの中身だけを描く", async ({ app }) => {
+  await app.write(`<screen version="1" name="タブ" width="400" height="300" gap="8">
+    <tabs variant="box" selected="b" height="120">
+        <tabItem title="a" padding="8"><text>中身1</text></tabItem>
+        <tabItem title="b" padding="8"><text>中身2</text></tabItem>
+    </tabs>
+    <row><tabs variant="pill"><item>日</item><item>週</item></tabs></row>
+    <tabs variant="pill"><item>日</item><item>週</item></tabs>
+</screen>`);
+  await expect(app.problems).toContainText("問題はありません");
+  await expect(app.preview.locator(".wf-text")).toHaveText(["中身2"]);
+  const area = await boxOf(app.preview.locator(".wf-tabs-area").first());
+  const chosen = await boxOf(app.preview.locator(".wf-choice-on").first());
+  const other = await boxOf(app.preview.locator(".wf-choice").first());
+  const body = await boxOf(app.preview.locator(".wf-tab-body"));
+  expect(area.height).toBe(120);
+  expect(body.y + body.height).toBe(area.y + 120);
+  // 選んだタブだけが、枠の上の線を隠す
+  expect(chosen.y + chosen.height).toBe(body.y + 1);
+  expect(other.y + other.height).toBe(body.y);
+  const pills = app.preview.locator(".wf-tabs-pill");
+  expect((await boxOf(pills.nth(0))).width).toBeLessThan(120);
+  expect((await boxOf(pills.nth(1))).width).toBe(400);
+});

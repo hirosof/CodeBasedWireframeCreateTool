@@ -252,6 +252,8 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 | `<checkbox>選ぶ</checkbox>` | 21 |
 | `<badge>状態</badge>` | 22 |
 | `<tabs><item>概要</item></tabs>` | 37 |
+| `<tabs variant="box"><item>概要</item></tabs>` | 34 |
+| `<tabs variant="pill"><item>概要</item></tabs>` | 35 |
 | `<list><item>項目</item></list>`（1項目あたり） | 21 |
 | `<menu><item>項目</item></menu>`（1項目あたり） | 33 |
 | `<tr><td>文字</td></tr>`（表の1行） | 34 |
@@ -266,7 +268,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 - **位置は、座標ではなく入れ子で決めます。** 横に並べるときは `<row>`、縦に並べるときは `<column>`、同じ幅の列で何段かに並べるときは `<grid>` に入れます。間隔は `gap`、内側の余白は `padding` で決めます
 - **色、書体、文字の大きさは指定できません。** 見た目は白黒とグレーだけです。強調は、見出しの `level` と、ボタンやバッジの `variant="primary"` で表します
 - **HTML の要素や属性は使えません。** `<div>`・`<p>`・`class`・`style` などは書かず、説明にある要素で書きます
-- 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>` や別の `<screen>` として書きます
+- 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>`、`<tabItem>`、別の `<screen>` として書きます。タブごとに画像が要るときは、画面を分けます
 - 特に指定がなければ、フォームは入力前の状態（`placeholder`）で描きます。編集画面や確認画面は、入力済みの値（`value`）で描きます。検索結果のある画面は、検索欄を入力済みで描きます
 - `<select>` の未選択は、最初の `<item>` を「選んでください」にして表します
 - 説明にない部品は、`<box>` や `<image>` に説明の文字を入れて代わりにします。グラフ、ガントチャート、カレンダー、時間割は、共通の話題「専用の部品がない画面」に例があります
@@ -279,7 +281,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 - 属性の値は、必ず引用符で囲む。`disabled` のように名前だけでは書けない。`disabled="true"` と書く
 - `version="1"` は、一番外側の要素だけに書く。`<project>` の中の `<screen>` には書かない
 - 大きさに `px` や `%` は付けない。`width="200"` や `width="fill"`、比率なら `width="2fr"` と書く
-- `padding` は、`<row>`・`<column>`・`<grid>`・`<box>`・`<main>` など、中に部品を並べる要素にだけ書ける。`<tabs>`・`<menu>`・`<table>`・`<button>` などの周りを空けるには、`margin` を使う
+- `padding` は、`<row>`・`<column>`・`<grid>`・`<box>`・`<main>`・`<tabItem>` など、中に部品を並べる要素にだけ書ける。`<tabs>`・`<menu>`・`<table>`・`<button>` などの周りを空けるには、`margin` を使う
 - `<row>`・`<column>`・`<box>`・`<screen>` などに、文字を直接書かない。`<text>` で囲む
 - `<dialog>` は、`<screen>`、`<dialog>`、`<component>` の直下にだけ書く。`<dialog>` を書いた共通部品の `<use>` は、`<screen>` か `<dialog>` の直下に書く
 - `<component>` と `<use>` は、`.wfproj` でだけ使う。画面の名前どうし、共通部品の名前どうしは重複できない
@@ -486,7 +488,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 中の部品を左から順に並べます。右端に寄せるには `justify` か `<spacer>` を使います。
 
@@ -511,7 +513,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - `<row>` の中に置くと、左右に分かれた画面を作れます。
 - 枠のない領域としても使えます（HTML の `div` に近いもの）。
@@ -543,7 +545,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 内容の違うものを、同じ幅の列に並べる格子。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 左上から右へ並べ、`columns` の数で次の段に移ります。最後の段の余りは空けます。
 - 列は、どれも同じ幅です。変えたいときは `<row>` を使います。中の部品は列の幅いっぱいに広がるため、`width` は要りません。
@@ -579,7 +581,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 画面や領域の上部。横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 上下中央に揃うほかは、`<row>` と同じです。書いた順に並ぶため、上部に置くには先頭に書きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
@@ -606,7 +608,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 画面や領域の下部。横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 上下中央に揃うほかは、`<row>` と同じです。画面の下端に付けるには、前に `<main>` を置きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
@@ -633,7 +635,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 主な内容の領域。残りを埋める。縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 大きさを省略すると残りの領域を埋めるほかは、`<column>` と同じです。
 - `<header>` と `<footer>` の間に置くと、`<footer>` が下端に付きます。
@@ -681,7 +683,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 左右に置くメニューなどの領域。縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 幅を省略すると200pxになるほかは、`<column>` と同じです。
 - `<row>` の中で `<main>` と並べます。右に置くには、`<main>` の後に書きます。
@@ -716,7 +718,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 枠付きの領域。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。
 - `titlePosition="border"` は、WPF などの GroupBox や HTML の fieldset の形です。`open` とは一緒に使えません。
@@ -767,7 +769,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 余白。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 大きさを1つも書かないと、並び方向の残りをすべて埋めます。残りがなければ広がりません。
 - 部品どうしの間隔を揃えるだけなら、親の `gap` を使います。
@@ -791,7 +793,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 区切り線。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 縦並びの中では横線、横並びの中では縦線になります。
 
@@ -819,7 +821,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 見出し。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -841,7 +843,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 本文。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 幅に収まらない文字は折り返します。決まった所で改行するには、`<br />` と書きます。
 - 入力の決まりや更新日時などの添え書きは、`variant="note"` と書きます。1つの文の一部だけを薄くすることはできません。`<row>` に `<text>` を並べます。
@@ -879,7 +881,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 リンク。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 見た目だけです。押しても移動しません。
 
@@ -931,7 +933,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 1行の入力欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 種類を選ぶ属性はありません。パスワードや日付などは、`value` に見せたい文字を書きます。
 - 入力できない欄は、`disabled="true"` と書きます。`<textarea>`・`<select>`・`<checkbox>`・`<radio>`・`<switch>`・`<slider>`・`<button>` にも使えます。
@@ -983,7 +985,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 複数行の入力欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - `value` と `placeholder` の中で改行するには、`&#10;` と書きます。コードの中で直接改行しても、空白として扱います。
 - 行が増えて収まらなければ、欄が下に伸びます。
@@ -1010,7 +1012,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 選択欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。選択中の項目だけを表示し、候補の一覧は開きません。
 
@@ -1045,7 +1047,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 チェックボックス。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -1066,7 +1068,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 単一選択のボタン。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 1つずつ独立して扱います。複数を選択中にしても警告しません。
 
@@ -1090,7 +1092,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 オンとオフの切り替え。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -1111,7 +1113,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 つまみで値を選ぶ欄。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - `min`・`max`・`value` は、つまみの位置を決めるためのものです。画面には表示しないため、見せるときは `<text>` を並べます。
 
@@ -1147,7 +1149,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 ボタン。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 横いっぱいに広げるには `width="fill"` と書きます。
 
@@ -1181,7 +1183,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 画像の仮枠。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - ×印の枠に説明文を重ねます。実際の画像は表示できません。
 
@@ -1200,7 +1202,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 状態や件数を示す小さなラベル。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字・`<br>`
 - 縦並びの中でも、横いっぱいには広がりません。`<row>` で囲む必要はありません。
 
@@ -1224,7 +1226,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 進み具合を示す横棒。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 割合や件数は表示しません。見せるときは `<text>` を並べます。
 
@@ -1249,7 +1251,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 箇条書き。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -1285,7 +1287,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 表。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<tr>`・`<for>`
 - 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
 - 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
@@ -1311,7 +1313,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 メニュー。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -1356,19 +1358,46 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 ### tabs
 
-タブの見出し。
+タブ。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
-- 中に書けるもの：`<item>`・`<for>`
-- 項目は `<item>` で書きます。
-- 描くのは見出しだけです。選択中のタブの中身は、`<tabs>` の下に普通の部品として書きます。
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：`<item>`・`<tabItem>`・`<for>`
+- 中身も書くときは `<tabItem>`、見出しだけなら `<item>` で書きます。1つの `<tabs>` の中で混ぜません。
+- `<tabItem>` では、選択中のタブの中身だけを表示します。プレビューで見出しを押すと、ほかのタブも見られます。コードの `selected` は変わりません。
+- `<item>` では、選択中のタブの中身を、`<tabs>` の下に普通の部品として書きます。`variant="box"` で枠とつなげるには、`<tabItem>` を使います。
+- Windows アプリのタブは `variant="box"`、「日・週・月」のような切り替えは `variant="pill"` が向いています。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
+| `variant` | 形。`box` は中身の枠とつながる形、`pill` は選択中を塗りつぶす形 | `box` / `pill` | 選択中に下線を引く形 |
 | `selected` | 選択中にする項目の名前 | 文字 | 最初の項目を選択中にする |
 | `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
 | `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
 | `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<tabs variant="box" selected="詳細">
+    <tabItem title="全般" padding="16" gap="12">
+        <input label="名前" value="営業部" />
+    </tabItem>
+    <tabItem title="詳細" padding="16" gap="12">
+        <checkbox checked="true">通知を受け取る</checkbox>
+        <checkbox>一覧に表示する</checkbox>
+    </tabItem>
+</tabs>
+```
+
+```xml
+<row align="center">
+    <heading level="3">予定</heading>
+    <spacer />
+    <tabs variant="pill" selected="月">
+        <item>日</item>
+        <item>週</item>
+        <item>月</item>
+    </tabs>
+</row>
+```
 
 ```xml
 <tabs selected="履歴">
@@ -1441,7 +1470,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 同じ形のくり返し。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<dialog>`・`<for>`・`<screen>`・`<tr>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<tr>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：外側の要素に書けるもの（`<dialog>` を除く）
 - `count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。
 - 総数が決まっているものを格子に並べるには、`<grid>` の中で `count` を使います。段数や、最後の段の余りを計算せずに済みます。
@@ -1579,6 +1608,36 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 <tabs selected="history">
     <item name="basic">基本情報</item>
     <item name="history" text="変更履歴（過去1年分）" />
+</tabs>
+```
+
+### tabItem
+
+中身のあるタブ。
+
+- 書ける場所：`<tabs>`・`<for>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- `<tabs>` の中に書きます。中の部品は縦に並びます。
+- 見出しと中身の間は `padding` で空けます。
+- 中身は省けます。`<tabItem title="履歴" />` と書いたタブを選択中にすると、見出しだけを表示します。
+- 表示していないタブの中身も、誤りがあれば知らせます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `title` | タブの見出し。必ず書く | 文字 | 見出しが空になり、警告する |
+| `name` | `selected` で指定するときの名前 | 文字 | `title` が名前になる |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+
+```xml
+<tabs>
+    <tabItem title="基本情報" padding="16 0" gap="12">
+        <input label="氏名" value="山田太郎" />
+        <input label="部署" value="開発部" />
+    </tabItem>
+    <tabItem title="履歴" />
 </tabs>
 ```
 
@@ -1761,7 +1820,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 共通部品を呼び出して置く。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<set>`
 - `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
 - 中身を入れた `<column>` と同じように並びます。

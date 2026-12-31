@@ -103,3 +103,15 @@ test("フォルダーごと選び、ZIP の中も同じように分ける", asyn
   await dialog.getByRole("checkbox", { name: "スマホ", exact: true }).click();
   await expect(list).toHaveText(["一覧（スマホ）.png"]);
 });
+
+test("押して選んだタブで描く。コードを変えなければ、もう一度押すと戻る", async ({ app, page }) => {
+  await app.paste(`<screen version="1" name="タブ" width="400" height="300">
+    <tabs><tabItem title="空" /><tabItem title="ボタン"><button variant="primary" width="200" height="100">b</button></tabItem></tabs>
+</screen>`);
+  const heading = (name: string) => app.preview.locator(".wf-choice", { hasText: name });
+  expect((await exportPng(app, page, ["等倍"])).drawn).toBeLessThan(BUTTON / 2);
+  await heading("ボタン").click();
+  expect((await exportPng(app, page, ["等倍"])).drawn).toBeGreaterThan(BUTTON / 2);
+  await heading("空").click();
+  await expect(app.preview.locator(".wf-button")).toHaveCount(0);
+});

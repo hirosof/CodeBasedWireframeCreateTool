@@ -88,6 +88,36 @@
 </tabs>
 ```
 
+## tabItem
+
+中身のあるタブ。
+
+- 書ける場所：`<tabs>`・`<for>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- `<tabs>` の中に書きます。中の部品は縦に並びます。
+- 見出しと中身の間は `padding` で空けます。
+- 中身は省けます。`<tabItem title="履歴" />` と書いたタブを選択中にすると、見出しだけを表示します。
+- 表示していないタブの中身も、誤りがあれば知らせます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `title` | タブの見出し。必ず書く | 文字 | 見出しが空になり、警告する |
+| `name` | `selected` で指定するときの名前 | 文字 | `title` が名前になる |
+| `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `align` | 並びと直交する方向の揃え | `start` / `center` / `end` / `stretch` | `stretch`（いっぱいに広げる） |
+| `justify` | 並び方向の揃え。`between` は両端に寄せて等間隔 | `start` / `center` / `end` / `between` | `start` |
+
+```xml
+<tabs>
+    <tabItem title="基本情報" padding="16 0" gap="12">
+        <input label="氏名" value="山田太郎" />
+        <input label="部署" value="開発部" />
+    </tabItem>
+    <tabItem title="履歴" />
+</tabs>
+```
+
 ## tr
 
 表の行。

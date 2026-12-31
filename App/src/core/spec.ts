@@ -84,7 +84,7 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   list: { marker: { kind: "enum", values: ["bullet", "number"] } },
   table: {},
   menu: { direction: DIRECTION, selected: STRING },
-  tabs: { selected: STRING },
+  tabs: { variant: { kind: "enum", values: ["box", "pill"] }, selected: STRING },
 };
 
 export const PART_NAMES = Object.keys(PART_ATTRS) as WfNode["type"][];
@@ -113,7 +113,7 @@ const PART_CHILDREN: Partial<Record<WfNode["type"], readonly string[]>> = {
   select: ["item", "for"],
   list: ["item", "for"],
   menu: ["item", "for"],
-  tabs: ["item", "for"],
+  tabs: ["item", "tabItem", "for"],
   table: ["tr", "for"],
 };
 
@@ -166,6 +166,7 @@ export const STRUCTURE_SPECS = {
   },
   // 内側に書けるのは、項目を持つ部品と同じものだけ。解析で確かめる
   item: { attrs: { name: STRING, text: STRING, open: BOOLEAN }, children: ["list", "menu", ...IN_TEXT] },
+  tabItem: { attrs: { title: STRING, name: STRING, ...LAYOUT }, children: [...PART_NAMES, "for"] },
   br: { attrs: {}, children: [] },
   tr: { attrs: {}, children: ["th", "td", "for"] },
   th: CELL,
@@ -183,7 +184,7 @@ export const STRUCTURE_SPECS = {
       rowCounter: STRING,
       columnCounter: STRING,
     },
-    children: [...PART_NAMES, "item", "tr", "th", "td", "for", ...IN_TEXT],
+    children: [...PART_NAMES, "item", "tabItem", "tr", "th", "td", "for", ...IN_TEXT],
   },
 } satisfies Record<string, ElementSpec>;
 

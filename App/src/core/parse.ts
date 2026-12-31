@@ -16,6 +16,8 @@ import type {
   ScreenFrame,
   Span,
   TableCell,
+  TabPanel,
+  TabsNode,
   TextAlign,
   TitleAlign,
   WfNode,
@@ -67,6 +69,8 @@ function describeMisplaced(name: string): string {
       return "<dialog> は <screen> か <dialog> の直下にだけ書けます";
     case "item":
       return "<item> は <list>、<menu>、<tabs>、<select> の中にだけ書けます";
+    case "tabItem":
+      return "<tabItem> は <tabs> の中にだけ書けます";
     case "tr":
       return "<tr> は <table> の中にだけ書けます";
     case "th":
@@ -454,9 +458,9 @@ function parseRoot(
     });
   }
 
-  function readItems(element: XmlElement): ItemSource[] {
+  function readItems(element: XmlElement, written = pickChildren(element, ["item"])): ItemSource[] {
     const nestable = element.name === "list" || element.name === "menu";
-    return pickChildren(element, ["item"]).map((item) => {
+    return written.map((item) => {
       const attrs = readAttrs(item, STRUCTURE_SPECS.item);
       let nested: XmlElement | null = null;
       const text = readText(
@@ -530,12 +534,39 @@ function parseRoot(
   }
 
   /** 最初の項目を既定とする部品の、項目と選択中の項目を読む */
-  function readChoices(element: XmlElement, attrs: Attrs): Choices {
-    const items = readItems(element);
+  function readChoices(element: XmlElement, attrs: Attrs, items = readItems(element)): Choices {
     return {
       items: items.map((item) => item.text),
       names: items.map((item) => item.name),
       selected: findSelected(element, attrs, items, items.length > 0 ? 0 : null),
+    };
+  }
+
+  function readTabs(element: XmlElement, attrs: Attrs): Choices & Pick<TabsNode, "panels"> {
+    const written = pickChildren(element, ["item", "tabItem"]);
+    if (!written.some(({ name }) => name === "tabItem")) {
+      return { ...readChoices(element, attrs, readItems(element, written)), panels: null };
+    }
+    const mixed = written.find(({ name }) => name === "item");
+    if (mixed) {
+      warn(mixed.nameSpan, "<item> と <tabItem> は混ぜて書けません。<item> は、中身のないタブになります");
+    }
+    const tabs = written.map((tab) => (tab.name === "item" ? { ...readItems(element, [tab])[0], panel: null } : readTab(tab)));
+    return { ...readChoices(element, attrs, tabs), panels: tabs.map(({ panel }) => panel) };
+  }
+
+  /** 表示しないタブの中身も、誤りを調べるために読む */
+  function readTab(element: XmlElement): ItemSource & { panel: TabPanel | null } {
+    const attrs = readAttrs(element, STRUCTURE_SPECS.tabItem);
+    const text = normalize(attrs.get("title") ?? "");
+    if (text === "") warn(element.nameSpan, "「title」に、タブの見出しを書いてください");
+    const children = readChildren(element);
+    return {
+      name: normalize(attrs.get("name") ?? text),
+      text,
+      nested: null,
+      open: true,
+      panel: children.length > 0 ? { ...readLayout(attrs), children } : null,
     };
   }
 
@@ -841,7 +872,13 @@ function parseRoot(
         };
       }
       case "tabs":
-        return { ...base, type, ...readChoices(element, attrs) };
+        return {
+          ...base,
+          type,
+          variant: (attrs.get("variant") ?? "line") as TabsNode["variant"],
+          selectedWritten: attrs.has("selected"),
+          ...readTabs(element, attrs),
+        };
       case "menu":
         return { ...base, type, ...readMenu(element, attrs) };
       case "table":
