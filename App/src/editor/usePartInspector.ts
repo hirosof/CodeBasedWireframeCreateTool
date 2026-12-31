@@ -1,8 +1,8 @@
-import { useEventListener } from "@vueuse/core";
+import { useEventListener, useMediaQuery } from "@vueuse/core";
 import { ref, shallowRef, watch } from "vue";
 import type { Ref } from "vue";
 import type { Dialog } from "../core/model";
-import { drawnPart, findPart, findPartsAt } from "../renderer/parts";
+import { drawnPart, findPart, findPartsAt, findSource } from "../renderer/parts";
 import { describePart } from "./partSize";
 
 /** 縮小した後の、画面の左上からの位置（px） */
@@ -19,6 +19,10 @@ export interface Inspection {
   text: string;
   /** スクロールで見えている範囲 */
   visible: Rect;
+  /** マウスを重ねた部品で、押すとコードへ移れるか */
+  pressable: boolean;
+  /** コードへ移るボタンを出すか。マウスでは、部品を押すだけで移る */
+  hasButton: boolean;
 }
 
 interface Options {
@@ -30,6 +34,9 @@ interface Options {
   body: Readonly<Ref<HTMLElement | null>>;
   layers: Readonly<Ref<readonly Dialog[]>>;
   scale: Readonly<Ref<number>>;
+  code: () => string;
+  /** コードのその位置へ移る。指では、キーボードが出ないように、入力を始めない */
+  jump: (position: number, byMouse: boolean) => void;
   /** コードのカーソルの位置 */
   cursor: () => number | undefined;
   /** 表示中の内容が、今のコードを検査したものか。書いた直後と、XML が壊れている間は違う */
@@ -46,7 +53,11 @@ export function usePartInspector(options: Options) {
   const active = ref(false);
   const inspection = shallowRef<Inspection | null>(null);
 
+  const touchScreen = useMediaQuery("(pointer: coarse)");
+
   let pointed: Element | null = null;
+  /** pointed を選んだときの、内側から並べた要素 */
+  let pointedPath: EventTarget[] = [];
   /** 最後の操作が指か。JavaScript の click() は、押す位置を動かさないため、指と同じに扱う */
   let byMouse = false;
   let atCursor: Element[] = [];
@@ -82,8 +93,11 @@ export function usePartInspector(options: Options) {
     const [{ left, top, right, bottom }] = frames;
     const scale = options.scale.value;
     const view = body.getBoundingClientRect();
+    const usable = options.state() !== "broken";
     inspection.value = {
       frames,
+      pressable: usable && byMouse && pointed !== null,
+      hasButton: usable && !byMouse && (touchScreen.value || pointed !== null),
       text: describePart(part, (right - left) / scale, (bottom - top) / scale, elements.length),
       // スクロールバーの分を除く
       visible: place({
@@ -131,13 +145,37 @@ export function usePartInspector(options: Options) {
     if (pointerType !== "touch") point(null);
   });
 
-  /** 押した部品を選ぶ。マウスでは、重ねるだけで選んでいる */
-  function press(event: MouseEvent) {
-    if (!byMouse || event.detail === 0) {
-      byMouse = false;
-      point(findPart(event.composedPath()));
-    }
+  function jumpFrom(path: readonly EventTarget[]) {
+    // 位置が合わない間は移らない
+    if (options.state() !== "latest") return;
+    const source = findSource(path, options.layers.value);
+    if (!source) return;
+    const { from, to } = source.span;
+    const written = options.code().slice(from, to);
+    // 要素は、続けて属性を足せるように、名前の直後に移る
+    const [skipped] = (source.isText ? /^\s*/ : /^<[^\s/>]*/).exec(written) ?? [""];
+    options.jump(from + skipped.length, byMouse);
   }
 
-  return { active, inspection, press };
+  /** 部品を押したとき。マウスではコードへ移り、指では部品を選ぶ */
+  function press(event: MouseEvent) {
+    const path = event.composedPath();
+    if (byMouse && event.detail > 0) {
+      jumpFrom(path);
+      return;
+    }
+    byMouse = false;
+    pointed = findPart(path);
+    pointedPath = path;
+    measure();
+  }
+
+  /** コードへ移るボタンを押したとき。カーソルの部品なら、今のカーソルの位置を見せる */
+  function pressButton() {
+    const position = options.cursor();
+    if (pointed) jumpFrom(pointedPath);
+    else if (position !== undefined) options.jump(position, false);
+  }
+
+  return { active, inspection, press, pressButton };
 }

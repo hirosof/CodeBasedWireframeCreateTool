@@ -428,7 +428,19 @@ async function toggleScale(event?: MouseEvent) {
 }
 
 const preview = useTemplateRef("preview");
-const { active: inspecting, inspection, press: pressPart } = usePartInspector({
+const {
+  active: inspecting,
+  inspection,
+  press: pressPart,
+  pressButton: jumpToCode,
+} = usePartInspector({
+  code: () => code.value,
+  jump: async (position, byMouse) => {
+    if (narrow.value) showPane("code");
+    codeHidden.value = false;
+    await nextTick();
+    editor.value?.moveTo(position, byMouse);
+  },
   root: () => preview.value?.root,
   origin: () => previewScreen.value,
   body: previewBody,
@@ -697,7 +709,7 @@ watch(
                 icon="i-lucide-square-dashed-mouse-pointer"
                 aria-label="調べる"
                 :aria-pressed="inspecting"
-                title="部品の大きさを調べる"
+                title="部品の大きさと、コードの場所を調べる"
                 @click="inspecting = !inspecting"
               >
                 <span v-if="!narrow" class="tool-label">調べる</span>
@@ -729,7 +741,7 @@ watch(
             <!-- 縮めても元の大きさの場所を取るため、外側で縮めた後の大きさにする -->
             <div
               v-if="screen"
-              :class="['preview-area', { fitted: scale < 1 }]"
+              :class="['preview-area', { fitted: scale < 1, pressable: inspection?.pressable }]"
               :style="scale < 1 ? { height: `${actualHeight * scale}px` } : {}"
               @click="pressPreview"
             >
@@ -755,7 +767,7 @@ watch(
                 </div>
               </div>
               <!-- 数値の文字が縮まないよう、縮める要素の外に描く -->
-              <InspectionOverlay v-if="inspection" :inspection="inspection" />
+              <InspectionOverlay v-if="inspection" :inspection="inspection" @jump="jumpToCode" />
             </div>
           </div>
           <ReferencePane
@@ -1017,6 +1029,10 @@ watch(
 
 .preview-area {
   position: relative;
+}
+
+.preview-area.pressable {
+  cursor: pointer;
 }
 
 .preview-screen {

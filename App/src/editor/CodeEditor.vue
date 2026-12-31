@@ -165,6 +165,17 @@ function reveal({ from, to }: Span) {
   view.focus();
 }
 
+/** カーソルを移し、見えていなければスクロールする */
+function moveTo(position: number, focus: boolean) {
+  if (!view) return;
+  const anchor = Math.min(position, view.state.doc.length);
+  view.dispatch({
+    selection: { anchor },
+    effects: EditorView.scrollIntoView(anchor, { y: "nearest", yMargin: 40 }),
+  });
+  if (focus) view.focus();
+}
+
 /** カーソルを囲む要素と属性。要素の外なら null */
 const locateCursor = () => view && locate(view.state.doc.toString(), view.state.selection.main.head);
 const hasFocus = () => view?.hasFocus ?? false;
@@ -177,6 +188,7 @@ function runFromButton(command: Command) {
 }
 defineExpose({
   reveal,
+  moveTo,
   locateCursor,
   hasFocus,
   canUndo,

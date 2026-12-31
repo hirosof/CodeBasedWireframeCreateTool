@@ -24,6 +24,31 @@ export function findPart(path: readonly EventTarget[]): Element | null {
   return (found as Element | undefined) ?? null;
 }
 
+/** コードで、部品を書いた場所 */
+export interface PartSource {
+  span: Span;
+  /** 表のセルに直接書いた文字か。要素なら false */
+  isText: boolean;
+}
+
+/**
+ * イベントの起きた場所の部品を、今の画面のコードで書いた場所。部品がなければ null。
+ * 共通部品の中なら、一番外側の use の場所にする。
+ */
+export function findSource(path: readonly EventTarget[], layers: readonly Dialog[]): PartSource | null {
+  const parts = path.flatMap((target) => (target instanceof Element && drawn.get(target)) || []);
+  if (parts.length === 0) return null;
+  // 触れられるのは、一番手前の dialog だけ
+  const called = layers.find(({ use }) => use)?.use;
+  if (called) return { span: called, isText: false };
+  const use = [...parts].reverse().find((part) => "component" in part);
+  if (use) return { span: use.span, isText: false };
+  const [inner] = parts;
+  if ("type" in inner && inner.type === "text" && inner.generated) return { span: inner.span, isText: true };
+  const written = parts.find(isWritten);
+  return written ? { span: written.span, isText: false } : null;
+}
+
 /**
  * コードの position を囲む、一番内側の部品。くり返しでは、同じ場所から描いたものをすべて返す。
  * layers は表示している dialog で、あれば一番手前の中だけを探す。

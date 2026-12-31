@@ -4,6 +4,7 @@ import type { CSSProperties } from "vue";
 import type { Inspection } from "./usePartInspector";
 
 const props = defineProps<{ inspection: Inspection }>();
+const emit = defineEmits<{ jump: [] }>();
 
 const label = useTemplateRef<HTMLElement>("label");
 const size = ref({ width: 0, height: 0 });
@@ -42,7 +43,11 @@ const GAP = 3;
       class="frame"
       :style="{ left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` }"
     ></div>
-    <div ref="label" class="label" :style="place">{{ inspection.text }}</div>
+    <div ref="label" class="tag" :style="place">
+      <span class="label">{{ inspection.text }}</span>
+      <!-- 下の部品を押したことにしない -->
+      <button v-if="inspection.hasButton" type="button" class="jump" @click.stop="emit('jump')">コードへ</button>
+    </div>
   </div>
 </template>
 
@@ -61,9 +66,28 @@ const GAP = 3;
   background: rgb(59 130 246 / 12%);
 }
 
-.label {
+.tag {
   position: absolute;
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
   width: max-content;
+}
+
+.jump {
+  flex: none;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #fff;
+  border-radius: 6px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.label {
   padding: 1px 6px;
   border-radius: 3px;
   background: #1d4ed8;

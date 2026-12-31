@@ -1,4 +1,9 @@
 /* エディタの補助表示。PNG 出力には含めないため、部品のスタイルと分ける */
+/* 調べるモードで変えるマウスの形を、中の部品にも伝える */
+.wf-screen {
+  cursor: inherit;
+}
+
 [data-stretched] {
   position: relative;
 }

@@ -150,6 +150,60 @@ test("表は全体で1つとし、セルに置いた部品は調べられる", a
   await expect(labelOf(app)).toHaveText(/^text 190 × /);
 });
 
+test("マウスで押すと、コードのその部品へ移る", async ({ app, page }) => {
+  await app.paste(`<project version="1" name="確認">
+    <screen name="一覧" width="400" height="300" padding="10" gap="10">
+        <use component="カード" />
+        <table><tr><td>セルの文</td></tr></table>
+        <for count="2" counter="n"><box title="くり返し{n}" /></for>
+        <use component="確認" />
+    </screen>
+    <component name="カード"><box title="カードの枠"><text>カードの中身</text></box></component>
+    <component name="確認"><dialog title="確認" width="200" padding="20"><text>確認の中身</text></dialog></component>
+</project>`);
+  /** 移った先に1文字足して、カーソルの場所を確かめ、元に戻す */
+  const jumped = async (expected: string) => {
+    await expect(app.code).toBeFocused();
+    await page.keyboard.press("Q");
+    await expect(app.code).toContainText(expected);
+    await page.keyboard.press("Backspace");
+    await expect(app.code).not.toContainText("Q");
+    await expect(app.problems).toContainText("問題はありません");
+  };
+  const repeated = app.preview.locator(".wf-box", { hasText: "くり返し2" });
+  await repeated.click();
+  await expect(app.code).not.toBeFocused();
+
+  await toggle(app).click();
+  await repeated.click();
+  await jumped("<boxQ title=");
+  await app.preview.getByText("カードの中身").click();
+  await jumped('<useQ component="カード"');
+  await app.preview.getByText("セルの文").click();
+  await jumped("<td>Qセルの文</td>");
+
+  // 部品のない所と、XML が壊れている間は移らない
+  await app.preview.locator(".wf-screen-body").click({ position: { x: 200, y: 290 } });
+  await expect(app.code).not.toBeFocused();
+  await app.code.press("Control+End");
+  await app.code.pressSequentially("<a");
+  await expect(app.preview.getByText("XML に誤りがあるため")).toBeVisible();
+  await repeated.click();
+  await expect(app.code).not.toBeFocused();
+  await app.code.press("Backspace");
+  await app.code.press("Backspace");
+  await expect(app.problems).toContainText("問題はありません");
+
+  // コードを隠していても、表示して移る
+  await app.preview.getByRole("combobox", { name: "表示するダイアログ" }).click();
+  await page.getByRole("option", { name: "確認", exact: true }).click();
+  await page.getByRole("button", { name: "コードを隠す" }).click();
+  await expect(app.code).toBeHidden();
+  await app.preview.getByText("確認の中身").click();
+  await expect(app.code).toBeVisible();
+  await jumped('<useQ component="確認"');
+});
+
 test.describe("狭い画面", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -180,5 +234,27 @@ test.describe("狭い画面", () => {
     await expect(labelOf(app)).toHaveText("row 800 × 100");
     await toggle(app).tap();
     await expect(labelOf(app)).toHaveCount(0);
+  });
+
+  test("「コードへ」で移り、入力は始めない", async ({ app, page }) => {
+    await app.write(
+      `<screen version="1" name="狭い" width="800" height="600">
+    <box title="上" height="100" />
+    <box title="下" height="100" />
+</screen>`,
+    );
+    await page.getByRole("navigation", { name: "表示の切り替え" }).getByRole("button", { name: "プレビュー", exact: true }).tap();
+    await toggle(app).tap();
+    await app.preview.locator(".wf-box", { hasText: "下" }).tap();
+    await expect(app.code).toBeHidden();
+    const jump = app.preview.getByRole("button", { name: "コードへ", exact: true });
+    expect((await jump.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    await jump.tap();
+    await expect(app.code).toBeVisible();
+    await expect(app.code).not.toBeFocused();
+    await expect(app.code.locator(".cm-activeLine")).toContainText('title="下"');
+    // 戻ると、モードもそのまま
+    await page.getByRole("navigation", { name: "表示の切り替え" }).getByRole("button", { name: "プレビュー", exact: true }).tap();
+    await expect(labelOf(app)).toHaveText("box 800 × 100");
   });
 });
