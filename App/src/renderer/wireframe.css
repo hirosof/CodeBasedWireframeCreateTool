@@ -492,6 +492,8 @@
   border: 1px solid var(--wf-control-line);
   border-radius: 11px;
   font-size: 12px;
+  /* 狭い表のセルなどで、短い数字が1文字ずつに折れないようにする */
+  overflow-wrap: normal;
 }
 
 .wf-primary {

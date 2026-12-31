@@ -252,6 +252,21 @@ test("for の格子は、文字の長さによらず列の幅をそろえ、最�
   expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
 });
 
+test("狭い所でも、バッジの数字は途中で折れず、日本語は折り返す", async ({ app }) => {
+  await app.write(
+    `<screen version="1" name="バッジ" width="390" height="auto" gap="8">
+    <row><badge>12</badge></row>
+    <table><tr>${'<th width="50">月</th>'.repeat(7)}</tr><tr><td><badge>34</badge></td>${"<td>5</td>".repeat(6)}</tr></table>
+    <row><column width="60"><badge>とても長いバッジ</badge></column></row>
+</screen>`,
+  );
+  await expect(app.problems).toContainText("問題はありません");
+  const heightOf = async (text: string) => (await boxOf(app.preview.locator(".wf-badge", { hasText: text }))).height;
+  const single = await heightOf("12");
+  expect(await heightOf("34")).toBeCloseTo(single, 0);
+  expect(await heightOf("とても長いバッジ")).toBeGreaterThan(single * 1.5);
+});
+
 test("for で、一覧の項目と表の行をくり返す", async ({ app }) => {
   await app.write(
     `<screen version="1" name="項目" width="400" height="auto">
