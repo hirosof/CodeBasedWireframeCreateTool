@@ -33,6 +33,8 @@ interface NodeBase {
   width: Size;
   height: Size;
   margin: Edges;
+  /** 前の部品との間隔（px）。`for` の `gap` があるときだけ、親の `gap` の代わりに使う */
+  gapBefore?: number;
 }
 
 export interface ContainerNode extends NodeBase, Layout {

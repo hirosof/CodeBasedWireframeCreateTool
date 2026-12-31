@@ -39,6 +39,15 @@ it("端に置く dialog は、その辺の長さいっぱいに広げる", () =>
   expect(style('position="bottom" height="90"')).toMatchObject({ alignSelf: "end", width: "100%", minHeight: "90px" });
 });
 
+it("for の gap は、親の gap との差を、前の余白で足し引きする", () => {
+  const second = (attrs: string) => screenOf(`<for count="2" gap="8"><text ${attrs}>a</text></for>`).children[1];
+  const margin = (attrs: string, direction: "row" | "column", gap: number) =>
+    sizeStyle(second(attrs), { direction, align: "stretch", gap }).margin;
+  expect(margin("", "column", 24)).toBe("-16px 0px 0px 0px");
+  expect(margin("", "row", 0)).toBe("0px 0px 0px 8px");
+  expect(margin('margin="4"', "row", 16)).toBe("4px 4px 4px -4px");
+});
+
 it("閉じた box は、横並びの高さまで広げない", () => {
   const inRow = (attrs: string) => sizeStyle(boxOf(attrs), { direction: "row", align: "stretch" }).alignSelf;
   expect(inRow('title="a" open="false"')).toBe("flex-start");

@@ -6,6 +6,8 @@ export interface Placement {
   /** grid は、同じ幅の列に並べる格子。align は使わない */
   direction: "row" | "column" | "grid";
   align: Align;
+  /** 親の gap（px）。省略すると0 */
+  gap?: number;
 }
 
 const FLEX_POSITION = {
@@ -80,14 +82,17 @@ function gridItemStyle(node: WfNode): CSSProperties {
 }
 
 /** 親の並べ方に応じた、部品自身のサイズと外側の余白 */
-export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSProperties {
+export function sizeStyle(node: WfNode, { direction, align, gap = 0 }: Placement): CSSProperties {
   if (direction === "grid") return gridItemStyle(node);
   const horizontal = direction === "row";
   const main = horizontal ? node.width : node.height;
   const cross = horizontal ? node.height : node.width;
   const verticalSlider = node.type === "slider" && node.direction === "column";
   const defaultWidth = verticalSlider ? undefined : DEFAULT_WIDTH[node.type];
-  const style: CSSProperties = { margin: edges(node.margin) };
+  const margin = { ...node.margin };
+  // 親の gap との差を、前の余白で足し引きする
+  if (node.gapBefore !== undefined) margin[horizontal ? "left" : "top"] += node.gapBefore - gap;
+  const style: CSSProperties = { margin: edges(margin) };
 
   if (main.kind === "px") {
     if (horizontal) {

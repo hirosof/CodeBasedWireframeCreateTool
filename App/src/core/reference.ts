@@ -1080,7 +1080,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     keywords: ["くり返し", "繰り返し", "ループ", "格子", "グリッド", "番号", "連番", "カウンター", "repeat", "loop", "grid"],
     attrs: {
       count: {
-        summary: "くり返す回数。中身をその回数だけ書いたのと同じで、並ぶ向きと間隔は親に従う",
+        summary: "くり返す回数。中身をその回数だけ書いたのと同じで、並ぶ向きは親に従う。間隔も、`gap` を省略すれば親に従う",
         omitted: "`columns` と `rows` を使う。どれもなければ警告し、1回だけ描く",
       },
       columns: {
@@ -1095,7 +1095,10 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         summary: "格子の、最後の段に並べる数。`columns` までの数を書く。右側の余りは空け、列の幅は変えない",
         omitted: "最後の段も、すべて埋める",
       },
-      gap: { summary: "格子の、列と段の両方の間隔", omitted: "0" },
+      gap: {
+        summary: "並べた部品どうしの間隔。格子では、列と段の両方の間隔",
+        omitted: "`count` では、親の `gap` に従う。格子では0",
+      },
       counter: {
         summary: '通し番号の名前。`counter="n"` と書くと、中の `{n}` が番号になる',
         omitted: "通し番号を使わない",
@@ -1112,6 +1115,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "`count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。",
+      "`count` に `gap` を書いても、前後の部品との間隔は、親の `gap` のままです。",
+      "`count` の `gap` は、`gap` のある要素の直下で使えます。項目、行、セルの中と、`<grid>` の直下では使えません。",
       "格子の列は、どれも同じ幅です。中の部品は列の幅いっぱいに広がるため、`width` は要りません。",
       "格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>` の中では `count` を使います。",
       "番号は、文字と属性の値に使えます。計算はできません。",
@@ -1134,6 +1139,14 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         <tr><td>{n}</td><td>利用者{n}</td></tr>
     </for>
 </table>`,
+      },
+      {
+        xml: `<column gap="24">
+    <heading level="2">お知らせ</heading>
+    <for count="3" counter="n" gap="8">
+        <text>お知らせ{n}</text>
+    </for>
+</column>`,
       },
     ],
   },

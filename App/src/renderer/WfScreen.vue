@@ -41,7 +41,7 @@ const insets = computed(() => frameInsets(props.screen));
     <div class="wf-screen-body" :style="[{ minHeight: `${minHeight}px` }, layoutStyle(screen)]">
       <WfChildren
         :nodes="screen.children"
-        :placement="{ direction: 'column', align: screen.align }"
+        :placement="{ direction: 'column', align: screen.align, gap: screen.gap }"
       />
     </div>
     <div v-for="(dialog, i) in dialogs" :key="i" class="wf-overlay">
@@ -57,7 +57,7 @@ const insets = computed(() => frameInsets(props.screen));
           <div class="wf-box-body" :style="layoutStyle(dialog)">
             <WfChildren
               :nodes="dialog.children"
-              :placement="{ direction: 'column', align: dialog.align }"
+              :placement="{ direction: 'column', align: dialog.align, gap: dialog.gap }"
             />
           </div>
         </div>

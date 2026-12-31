@@ -49,6 +49,44 @@ describe("count で並べる", () => {
     );
   });
 
+  it("gap は、並べた部品どうしの間だけに使う", () => {
+    const gaps = (inner: string) => {
+      const { nodes, messages } = parse(inner);
+      expect(messages).toEqual([]);
+      return nodes.map(({ gapBefore }) => gapBefore ?? null);
+    };
+    const x = "<text>x</text>";
+    expect(gaps(`${x}<for count="3" gap="8">${x}</for>${x}`)).toEqual([null, null, 8, 8, null]);
+    expect(gaps(`<for count="2" gap="0">${x}${x}</for>`)).toEqual([null, 0, 0, 0]);
+    // 続けて書いた <for> の間には使わない
+    expect(gaps(`<for count="2" gap="8">${x}</for><for count="2" gap="4">${x}</for>`)).toEqual([null, 8, null, 4]);
+    // 入れ子では、内側で省略すれば外側に従う
+    expect(gaps(`<for count="2" gap="8"><for count="2" gap="4">${x}</for></for>`)).toEqual([null, 4, 8, 4]);
+    expect(gaps(`<for count="2" gap="8"><for count="2">${x}</for></for>`)).toEqual([null, 8, 8, 8]);
+    expect(gaps(`<for count="2"><for count="2" gap="4">${x}</for></for>`)).toEqual([null, 4, null, 4]);
+    // 格子は、全体で1つの部品として並ぶ。マスの中には使わない
+    const grid = `<for columns="2" rows="1">${x}${x}</for>`;
+    expect(gaps(`<for count="2" gap="8">${grid}</for>`)).toEqual([null, 8]);
+    expect(JSON.stringify(strip(parse(`<for count="1" gap="8">${grid}</for>`).nodes))).not.toContain("gapBefore");
+  });
+
+  it("gap は、中の部品には伝わらない", () => {
+    const { nodes } = parse('<for count="1" gap="8"><row><text>a</text><text>b</text></row></for>');
+    expect(JSON.stringify(nodes)).not.toContain("gapBefore");
+  });
+
+  it("gap は、間隔を変えられない所では警告する", () => {
+    const message = (name: string) => `<${name}> の直下では、「count」で並べる <for> に「gap」を使えません`;
+    const item = '<for count="2" gap="8"><item>x</item></for>';
+    for (const name of ["list", "menu", "tabs", "select"]) {
+      expect(parse(`<${name}>${item}</${name}>`).messages).toEqual([message(name)]);
+    }
+    expect(parse('<table><tr><td><for count="2" gap="4"><badge>x</badge></for></td></tr></table>').messages).toEqual([message("td")]);
+    const { nodes, messages } = parse('<grid columns="2"><for count="2" gap="8"><text>x</text></for></grid>');
+    expect(messages).toEqual([`${message("grid")}。間隔は、<grid> の「gap」で決めます`]);
+    expect(JSON.stringify(nodes)).not.toContain("gapBefore");
+  });
+
   it("番号を宣言しなければ、{ } は普通の文字のまま", () => {
     same('<for count="1"><text>{n}</text></for>', "<text>{n}</text>");
   });
@@ -80,7 +118,8 @@ describe("誤り", () => {
     ['columns="0" rows="2"', "「columns」に「0」は指定できません。1以上の整数で指定してください", 2],
     ['columns="2" rows="2" lastColumns="3"', "「lastColumns」に「3」は指定できません。1〜2の整数で指定してください", 4],
     ['count="3" columns="2"', "「columns」と「rows」は、「count」と一緒には使えません。「count」だけを使います", 3],
-    ['count="2" gap="8"', "「gap」は、「columns」と「rows」で並べるときだけ使えます", 2],
+    ['count="2" rowCounter="r"', "「rowCounter」は、「columns」と「rows」で並べるときだけ使えます", 2],
+    ['count="2" gap="-1"', "「gap」に「-1」は指定できません。0以上の数値で指定してください", 2],
     ['count="2" start="5"', "「start」は、「counter」を書いたときだけ使えます", 2],
     ['count="2" counter="a b"', "番号の名前は、空白と「{」「}」を使わずに書いてください", 2],
     ['columns="1" rows="2" counter="n" rowCounter="n"', "「n」という番号が、ほかにもあります。最初のものを使います", 2],
@@ -175,6 +214,20 @@ describe("共通部品と書き出し", () => {
     expect(messages).toEqual([]);
     expect(source).toContain("商品3-3");
     expect(source).not.toContain("<for");
+  });
+
+  it("count の gap は、書き出しで展開しても残す", () => {
+    const { messages, source } = run(`
+    <row gap="16">
+        <text>前</text>
+        <for count="2" counter="n" gap="8">
+            <use component="カード" width="fill" />
+            <for count="2" gap="4"><badge>{n}</badge></for>
+        </for>
+    </row>
+    <row><for count="2" gap="8"><use component="カード" /></for></row>`);
+    expect(messages).toEqual([]);
+    expect(source).toContain('<for count="1" gap="8">');
   });
 
   it("中に use のない for は、そのまま書き出す", () => {

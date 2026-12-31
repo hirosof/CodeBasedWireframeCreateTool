@@ -165,7 +165,9 @@ export interface Budget {
 /** <for> の並べ方 */
 export interface Repeat {
   /** 格子で並べるときの形。count で並べるときは null */
-  grid: { columns: number; rows: number; lastColumns: number; gap: string | null } | null;
+  grid: { columns: number; rows: number; lastColumns: number } | null;
+  /** 格子では列と段の間隔、count では並べた部品どうしの間隔。省略すると null */
+  gap: string | null;
   count: number;
   start: number;
   counter: string | null;
@@ -173,8 +175,8 @@ export interface Repeat {
   columnCounter: string | null;
 }
 
-/** 値を入れた後の <for> を読む。original は、値を入れる前のもの */
-export function readRepeat(element: XmlElement, original: XmlElement, warn: Warn = ignore): Repeat {
+/** 値を入れた後の <for> を読む。original は値を入れる前のもの、parent は外側の要素の名前 */
+export function readRepeat(element: XmlElement, original: XmlElement, parent: string, warn: Warn = ignore): Repeat {
   const attrs = checkAttrs(element, STRUCTURE_SPECS.for, warn);
   const spanOf = (name: string) => findAttr(element, name)?.span ?? element.nameSpan;
   const isWritten = (name: string) => findAttr(original, name) !== undefined;
@@ -198,17 +200,23 @@ export function readRepeat(element: XmlElement, original: XmlElement, warn: Warn
   const count = number("count");
   const columns = number("columns");
   const rows = number("rows");
+  const gap = attrs.get("gap") ?? null;
   if (count !== null || (columns === null && rows === null)) {
     const shape = ["columns", "rows"].find((name) => attrs.has(name));
     if (shape) warn(spanOf(shape), "「columns」と「rows」は、「count」と一緒には使えません。「count」だけを使います");
-    for (const name of ["lastColumns", "gap", "rowCounter", "columnCounter"]) {
+    for (const name of ["lastColumns", "rowCounter", "columnCounter"]) {
       if (attrs.has(name)) warn(spanOf(name), `「${name}」は、「columns」と「rows」で並べるときだけ使えます`);
+    }
+    const usesGap = gap === null || acceptsGap(parent);
+    if (!usesGap) {
+      const reason = parent === "grid" ? "。間隔は、<grid> の「gap」で決めます" : "";
+      warn(spanOf("gap"), `<${parent}> の直下では、「count」で並べる <for> に「gap」を使えません${reason}`);
     }
     // 値の誤りか、値が決まらないために使えないときは、重ねて警告しない
     if (!["count", "columns", "rows"].some(isWritten)) {
       warn(element.nameSpan, "「count」か、「columns」と「rows」を書いてください。1回だけ描きます");
     }
-    return { ...common, grid: null, count: count ?? 1, rowCounter: null, columnCounter: null };
+    return { ...common, grid: null, gap: usesGap ? gap : null, count: count ?? 1, rowCounter: null, columnCounter: null };
   }
 
   for (const [name, value, unit] of [["columns", columns, "列"], ["rows", rows, "段"]] as const) {
@@ -222,7 +230,8 @@ export function readRepeat(element: XmlElement, original: XmlElement, warn: Warn
   }
   return {
     ...common,
-    grid: { columns: width, rows: rows ?? 1, lastColumns, gap: attrs.get("gap") ?? null },
+    grid: { columns: width, rows: rows ?? 1, lastColumns },
+    gap,
     count: width * ((rows ?? 1) - 1) + lastColumns,
     rowCounter: readName("rowCounter"),
     columnCounter: readName("columnCounter"),
@@ -266,6 +275,26 @@ const childrenOf = (name: string): readonly string[] => ALL_ELEMENTS[name]?.chil
 export const acceptsRepeat = (parent: string) => childrenOf(parent).includes("for");
 /** 格子で並べられる要素か */
 export const acceptsGrid = (parent: string) => childrenOf(parent).includes("column");
+/** count で並べる <for> の gap で、中の部品の間隔を変えられる要素か。grid は、自身の gap だけでマスを並べる */
+const acceptsGap = (parent: string) => parent !== "grid" && Object.hasOwn(ALL_ELEMENTS[parent]?.attrs ?? {}, "gap");
+
+/** <for> の gap。同じ <for> から並べた部品どうしの間に使う */
+export interface Spacing {
+  gap: number;
+  /** 外側の <for> の gap */
+  outer: Spacing | null;
+}
+const withSpacing = (element: XmlElement, spacing: Spacing | null): XmlElement =>
+  spacing ? ({ ...element, spacing } as XmlElement) : element;
+export const spacingOf = (element: XmlElement) => (element as XmlElement & { spacing?: Spacing }).spacing ?? null;
+
+/** 隣り合う2つの部品の間に使う <for> の gap。同じ <for> から並べたものでなければ null */
+export function sharedGap(before: Spacing | null, after: Spacing | null): number | null {
+  for (let a = before; a; a = a.outer) {
+    for (let b = after; b; b = b.outer) if (a === b) return a.gap;
+  }
+  return null;
+}
 
 /** 何回目のくり返しか */
 export interface Turn {
@@ -310,6 +339,7 @@ interface Scope {
   /** 使える名前の種類。見つからないときの説明に使う */
   kinds: readonly string[];
   path: readonly number[];
+  spacing: Spacing | null;
 }
 
 /**
@@ -377,13 +407,14 @@ export function expandElement(
       if (child.kind === "text") return [visitText(child, scope)];
       const tag = visitTag(child, scope);
       if (child.name === "for" && acceptsRepeat(parent)) return visitRepeat(child, tag, parent, scope);
-      return [{ ...tag, children: visitChildren(child.children, child.name, scope) }];
+      const children = visitChildren(child.children, child.name, { ...scope, spacing: null });
+      return [withSpacing({ ...tag, children }, scope.spacing)];
     });
   }
 
   function visitRepeat(original: XmlElement, tag: XmlElement, parent: string, scope: Scope): XmlElement["children"] {
-    const repeat = readRepeat(tag, original, warn);
-    const { grid } = repeat;
+    const repeat = readRepeat(tag, original, parent, warn);
+    const { grid, gap } = repeat;
     if (grid && !acceptsGrid(parent)) {
       warn(tag.nameSpan, `<${parent}> の中では、「columns」と「rows」で並べられません。「count」を使ってください`);
       return [];
@@ -395,11 +426,13 @@ export function expandElement(
       warn(span, `「${name}」は、外側の番号か <param> と同じ名前です。この <for> の中では、内側の番号を使います`);
     }
 
+    const own = gap === null ? scope.spacing : { gap: Number(gap), outer: scope.spacing };
     const { rows, blanks, cut } = runRepeat(repeat, budget, (counters, index) => {
       const inner: Scope = {
         values: counters.size > 0 ? new Map([...scope.values, ...counters]) : scope.values,
         kinds: counters.size > 0 ? [...new Set([...scope.kinds, "番号"])] : scope.kinds,
         path: [...scope.path, index],
+        spacing: grid ? null : own,
       };
       return visitChildren(original.children, grid ? "column" : parent, inner).filter((child) => {
         if (child.kind === "text" || child.name !== "dialog") return true;
@@ -424,12 +457,12 @@ export function expandElement(
     const cell = (children: XmlElement["children"]) => build("column", { width: "fill" }, children);
     const lines = rows.map((cells, i) => {
       const empty = Array.from({ length: i === rows.length - 1 ? blanks : 0 }, () => cell([]));
-      return build("row", { gap: grid.gap }, [...cells.map(cell), ...empty]);
+      return build("row", { gap }, [...cells.map(cell), ...empty]);
     });
-    return [build("column", { width: "fill", gap: grid.gap }, lines)];
+    return [withSpacing(build("column", { width: "fill", gap }, lines), scope.spacing)];
   }
 
-  const scope: Scope = { values, kinds: values.size > 0 ? [" <param> "] : [], path: [] };
+  const scope: Scope = { values, kinds: values.size > 0 ? [" <param> "] : [], path: [], spacing: null };
   const tag = visitTag(root, scope);
   return { root: { ...tag, children: visitChildren(root.children, root.name, scope) }, turns: budget.used };
 }

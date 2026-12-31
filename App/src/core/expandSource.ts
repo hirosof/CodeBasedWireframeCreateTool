@@ -131,8 +131,8 @@ export function expandSource(
 
   function expandRepeat(element: XmlElement, parent: string, scope: Values): string {
     const attrs = element.attrs.flatMap((attr) => fillAttr(element.name, attr, scope).attr ?? []);
-    const repeat = readRepeat({ ...element, attrs }, element, ignore);
-    const { grid } = repeat;
+    const repeat = readRepeat({ ...element, attrs }, element, parent, ignore);
+    const { grid, gap } = repeat;
     if (grid && !acceptsGrid(parent)) return "";
 
     const span = innerSpan(source, element);
@@ -147,17 +147,20 @@ export function expandSource(
       const isBlock = /^[ \t]*\n/.test(source.slice(span.from, span.to));
       const texts = rows.flat();
       const joined = isBlock ? texts.map(trimLines).filter(Boolean).join("\n") : texts.join("");
-      return indentLike(joined, source, element.span.from);
+      if (gap === null || joined === "") return indentLike(joined, source, element.span.from);
+      // 並べた部品どうしの間隔を残すため、1回だけの <for> で囲む
+      const tag = `for count="1" gap="${gap}"`;
+      return indentLike(isBlock ? wrap(tag, joined) : `<${tag}>${joined}</for>`, source, element.span.from);
     }
     if (rows.length === 0) return "";
-    const gap = grid.gap === null ? "" : ` gap="${grid.gap}"`;
+    const gapAttr = gap === null ? "" : ` gap="${gap}"`;
     const blank = '<column width="fill" />';
     const lines = rows.map((cells, i) => {
       const filled = cells.map((cell) => (cell.trim() === "" ? blank : wrap('column width="fill"', trimLines(cell))));
       const empty = Array.from({ length: i === rows.length - 1 ? blanks : 0 }, () => blank);
-      return wrap(`row${gap}`, [...filled, ...empty].join("\n"));
+      return wrap(`row${gapAttr}`, [...filled, ...empty].join("\n"));
     });
-    return indentLike(wrap(`column width="fill"${gap}`, lines.join("\n")), source, element.span.from);
+    return indentLike(wrap(`column width="fill"${gapAttr}`, lines.join("\n")), source, element.span.from);
   }
 
   const root = parseXml(source, kind).root!;

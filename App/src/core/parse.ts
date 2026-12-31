@@ -31,9 +31,11 @@ import {
   mergeTurns,
   readParams,
   readSets,
+  sharedGap,
+  spacingOf,
   turnOf,
 } from "./template";
-import type { Params, Turn, Values } from "./template";
+import type { Params, Spacing, Turn, Values } from "./template";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -80,6 +82,21 @@ function describeMisplaced(name: string): string {
 const MAX_COLUMNS = 100;
 
 const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
+
+/** 書いた要素から作った部品を順に足す。同じ <for> から並べた部品どうしには、その gap を持たせる */
+function collectNodes() {
+  const nodes: WfNode[] = [];
+  let previous: Spacing | null = null;
+  const add = (element: XmlElement, made: readonly WfNode[]) => {
+    for (const node of made) {
+      const spacing = spacingOf(element);
+      const gapBefore = sharedGap(previous, spacing);
+      nodes.push(gapBefore === null ? node : { ...node, gapBefore });
+      previous = spacing;
+    }
+  };
+  return { nodes, add };
+}
 
 /**
  * 共通部品を名前で探す。使えないときは理由を返す。
@@ -270,16 +287,16 @@ function parseRoot(
   });
 
   function readChildren(element: XmlElement): WfNode[] {
-    const nodes: WfNode[] = [];
+    const { nodes, add } = collectNodes();
     for (const child of element.children) {
       if (child.kind === "text") {
         if (child.text.trim() !== "") {
           warn(child.span, `<${element.name}> に直接書いた文字は表示されません。<text> で囲んでください`);
         }
       } else if (isPart(child.name)) {
-        nodes.push(readPart(child, child.name));
+        add(child, [readPart(child, child.name)]);
       } else if (child.name === "use") {
-        nodes.push(...placeUse(child));
+        add(child, placeUse(child));
       } else {
         warn(child.nameSpan, describeMisplaced(child.name));
       }
@@ -791,7 +808,7 @@ function parseRoot(
 
   /** 中の部品と、上に重ねる dialog を分けて読む。dialog は書いた順に並べる */
   function readLayers(element: XmlElement) {
-    const children: WfNode[] = [];
+    const { nodes: children, add } = collectNodes();
     const dialogs: Dialog[] = [];
     /** dialog を書いた場所 */
     const places: Span[] = [];
@@ -811,10 +828,11 @@ function parseRoot(
           dialogs.push(...use.content.dialogs);
           places.push(child.nameSpan);
         } else if (use) {
-          children.push(placeParts(child, use.attrs, use.content));
+          add(child, [placeParts(child, use.attrs, use.content)]);
         }
       } else {
-        children.push(...readChildren({ ...element, children: [child] }));
+        const made = readChildren({ ...element, children: [child] });
+        if (child.kind === "element") add(child, made);
       }
     }
     return { children, dialogs, places };

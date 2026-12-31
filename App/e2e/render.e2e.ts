@@ -272,6 +272,35 @@ test("for の格子は、文字の長さによらず列の幅をそろえ、最�
   expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
 });
 
+test("for の count の gap は、並べた部品どうしの間隔だけを変え、幅の分け方は変えない", async ({ app }) => {
+  await app.write(
+    `<screen version="1" name="間隔" width="600" height="auto" gap="24">
+    <box title="前" />
+    <for count="2" counter="n" gap="8"><box title="縦{n}" /></for>
+    <box title="後" />
+    <row gap="20">
+        <box title="左" width="fill" />
+        <for count="2" counter="n" gap="4"><box title="横{n}" width="fill" /></for>
+    </row>
+</screen>`,
+  );
+  await expect(app.problems).toContainText("問題はありません");
+  const box = (title: string) => boxOf(app.preview.locator(".wf-box", { hasText: title }));
+  const [before, v1, v2, after] = [await box("前"), await box("縦1"), await box("縦2"), await box("後")];
+  // プレビューの縮小に左右されないよう、比で比べる
+  const scale = before.width / 600;
+  expect((v1.y - before.y - before.height) / scale).toBeCloseTo(24, 0);
+  expect((v2.y - v1.y - v1.height) / scale).toBeCloseTo(8, 0);
+  expect((after.y - v2.y - v2.height) / scale).toBeCloseTo(24, 0);
+
+  const [left, h1, h2] = [await box("左"), await box("横1"), await box("横2")];
+  expect((h1.x - left.x - left.width) / scale).toBeCloseTo(20, 0);
+  expect((h2.x - h1.x - h1.width) / scale).toBeCloseTo(4, 0);
+  expect(h1.width).toBeCloseTo(left.width, 0);
+  expect(h2.width).toBeCloseTo(left.width, 0);
+  expect(h2.x + h2.width).toBeCloseTo(before.x + before.width, 0);
+});
+
 test("grid は、同じ幅の列に折り返して並べ、段の高さを一番高い部品に合わせる", async ({ app }) => {
   await app.write(
     `<screen version="1" name="格子" width="400" height="400">

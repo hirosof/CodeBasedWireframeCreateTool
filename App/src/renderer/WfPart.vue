@@ -32,7 +32,7 @@ const size = computed(() => sizeStyle(props.node, props.placement));
         <div v-if="node.open !== null">{{ node.open ? "▾" : "▸" }}</div>
       </div>
       <div v-if="node.open !== false" class="wf-box-body" :style="layoutStyle(node)">
-        <WfChildren :nodes="node.children" :placement="{ direction: 'column', align: node.align }" />
+        <WfChildren :nodes="node.children" :placement="{ direction: 'column', align: node.align, gap: node.gap }" />
       </div>
     </div>
 
@@ -41,7 +41,7 @@ const size = computed(() => sizeStyle(props.node, props.placement));
     </div>
 
     <div v-else-if="'children' in node" :class="`wf-${node.direction}`" :style="layoutStyle(node)">
-      <WfChildren :nodes="node.children" :placement="{ direction: node.direction, align: node.align }" />
+      <WfChildren :nodes="node.children" :placement="{ direction: node.direction, align: node.align, gap: node.gap }" />
     </div>
 
     <div
