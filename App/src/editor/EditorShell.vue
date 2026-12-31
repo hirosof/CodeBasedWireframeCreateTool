@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
-import { useElementSize, useEventListener, useStorage, watchDebounced } from "@vueuse/core";
+import { useElementSize, useEventListener, useMediaQuery, useStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { imageTitle } from "../core/dialogs";
 import { groupByFolder } from "../core/folders";
@@ -44,6 +44,7 @@ import SettingsDialog from "./SettingsDialog.vue";
 import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
 import { useClosedFolders } from "./useClosedFolders";
+import { useDefinition } from "./useDefinition";
 import { useDialogView } from "./useDialogView";
 import { useEntries } from "./useEntries";
 import type { EntryView } from "./useEntries";
@@ -175,6 +176,27 @@ async function openProblem(id: number | null, span: Span) {
   await nextTick();
   editor.value?.reveal(span);
 }
+
+const touchScreen = useMediaQuery("(pointer: coarse)");
+const {
+  reference: usePoint,
+  names: linkable,
+  target: definition,
+  origin: definitionOrigin,
+  open: openDefinition,
+  back: leaveDefinition,
+} = useDefinition({
+  code: () => (project.value ? code.value : null),
+  cursor: () => editor.value?.cursor,
+  items: entries.items,
+  selected,
+  revision,
+  shown: (position) => {
+    // 指では、キーボードが出ないように、入力を始めない
+    if (position !== null) editor.value?.moveTo(position, !touchScreen.value);
+    else if (!touchScreen.value) editor.value?.focus();
+  },
+});
 
 const {
   views: dialogViews,
@@ -504,6 +526,14 @@ useEventListener(window, "keydown", (event) => {
     if (!event.repeat && !event.isComposing) handleHelpKey();
     return;
   }
+  if (event.key === "F12" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    // <use> の中と、戻る先があるときだけ使い、ほかではブラウザの動きのままにしておく
+    const usable = event.shiftKey ? definitionOrigin.value : usePoint.value;
+    if (covered.value || !editor.value?.hasFocus() || !usable) return;
+    event.preventDefault();
+    if (!event.repeat && !event.isComposing) void (event.shiftKey ? leaveDefinition() : openDefinition());
+    return;
+  }
   if (event.key === "Escape") {
     // 候補やメニューを閉じる操作と、変換の取り消しには反応しない
     const used = event.defaultPrevented || event.isComposing || document.querySelector("[data-reka-popper-content-wrapper]");
@@ -609,6 +639,30 @@ watch(
               />
               <span>コード</span>
             </div>
+            <div class="definition-tools">
+              <UButton
+                v-if="definitionOrigin"
+                class="definition-back"
+                size="xs"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-arrow-left"
+                :aria-label="`「${label(definitionOrigin.name)}」に戻る`"
+                :title="`「${label(definitionOrigin.name)}」に戻る（Shift+F12）`"
+                @click="leaveDefinition()"
+              >
+                <span class="definition-label">「{{ label(definitionOrigin.name) }}」に戻る</span>
+              </UButton>
+              <UButton
+                v-if="definition"
+                class="min-w-0"
+                size="xs"
+                variant="soft"
+                :title="`「${label(definition.name)}」を開く（F12）`"
+                :label="`「${label(definition.name)}」を開く`"
+                @click="openDefinition()"
+              />
+            </div>
             <CodeTools
               class="ml-auto"
               :can-undo="editor?.canUndo ?? false"
@@ -641,7 +695,9 @@ watch(
               :wrap="settings.wrapLines"
               @toggle-wrap="settings.wrapLines = !settings.wrapLines"
               :scope="completionScope"
+              :linkable="project ? linkable : null"
               @format-failed="notifyFormatFailed"
+              @open-definition="openDefinition()"
             />
           </div>
         </section>
@@ -899,6 +955,40 @@ watch(
   gap: 4px;
   align-items: center;
   margin-left: -6px;
+}
+
+/* 長い名前は途中で省き、右のボタンを押し出さない */
+.definition-tools {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  padding-inline: 8px;
+}
+
+.definition-tools:first-child {
+  padding-left: 0;
+}
+
+.definition-back {
+  flex: 0 1 auto;
+  min-width: 28px;
+}
+
+.definition-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container pane (width < 480px) {
+  .definition-back {
+    flex: none;
+  }
+
+  .definition-label {
+    display: none;
+  }
 }
 
 .show-code {

@@ -23,6 +23,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import { formatXml } from "../core/format";
 import { locate } from "../core/locate";
 import type { Diagnostic, Span } from "../core/model";
+import { definitionLink } from "./definitionLink";
 import { completeDialogButtons } from "./dialogButtons";
 import { diffLines } from "./diffLines";
 import { lineWrap } from "./lineWrap";
@@ -39,8 +40,15 @@ const props = defineProps<{
   /** 長い行を折り返すか */
   wrap: boolean;
   scope: CompletionScope;
+  /** <use> から開ける共通部品の名前。プロジェクトでなければ null */
+  linkable: ReadonlySet<string> | null;
 }>();
-const emit = defineEmits<{ formatFailed: [error: Diagnostic]; toggleWrap: [] }>();
+const emit = defineEmits<{
+  formatFailed: [error: Diagnostic];
+  toggleWrap: [];
+  /** <use> か <set> のタグを Ctrl+クリックした。カーソルは、押した所に移してある */
+  openDefinition: [];
+}>();
 const host = useTemplateRef<HTMLElement>("host");
 let view: EditorView | undefined;
 const canUndo = ref(false);
@@ -124,6 +132,11 @@ const createState = (doc: string) =>
         { key: "Shift-Alt-f", run: formatDocument, preventDefault: true },
         { key: "Alt-z", run: toggleWrap, preventDefault: true },
       ]),
+      definitionLink({
+        enabled: () => props.linkable !== null,
+        canOpen: (name) => props.linkable?.has(name) ?? false,
+        open: () => emit("openDefinition"),
+      }),
       EditorView.contentAttributes.of({ "aria-label": "XML コード" }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) code.value = update.state.doc.toString();
@@ -179,6 +192,7 @@ function moveTo(position: number, focus: boolean) {
 /** カーソルを囲む要素と属性。要素の外なら null */
 const locateCursor = () => view && locate(view.state.doc.toString(), view.state.selection.main.head);
 const hasFocus = () => view?.hasFocus ?? false;
+const focus = () => view?.focus();
 
 /** ボタンから実行し、続けて入力できるようにカーソルをコード欄に戻す */
 function runFromButton(command: Command) {
@@ -191,6 +205,7 @@ defineExpose({
   moveTo,
   locateCursor,
   hasFocus,
+  focus,
   canUndo,
   canRedo,
   cursor,

@@ -1,0 +1,79 @@
+import type { SyntaxNode } from "@lezer/common";
+import { parser } from "@lezer/xml";
+import type { Span } from "./model";
+import { normalize } from "./project";
+import { unescapeAttr } from "./projectEdit";
+
+/** コードの <use> が呼び出している共通部品 */
+export interface Reference {
+  component: string;
+  /** <set> の中なら、渡している値の名前 */
+  param: string | null;
+  /** その <use> か <set> の開始タグ */
+  tag: Span;
+}
+
+const tagOf = (element: SyntaxNode) => element.getChild("OpenTag") ?? element.getChild("SelfClosingTag");
+
+function readTagName(source: string, element: SyntaxNode): string | null {
+  const name = tagOf(element)?.getChild("TagName");
+  return name ? source.slice(name.from, name.to) : null;
+}
+
+function readAttr(source: string, element: SyntaxNode, name: string): string {
+  for (const attr of tagOf(element)?.getChildren("Attribute") ?? []) {
+    const key = attr.getChild("AttributeName");
+    const value = attr.getChild("AttributeValue");
+    if (key && value && source.slice(key.from, key.to) === name) {
+      return normalize(unescapeAttr(source.slice(value.from + 1, value.to - 1)));
+    }
+  }
+  return "";
+}
+
+function closest(node: SyntaxNode | null): SyntaxNode | null {
+  while (node && node.name !== "Element") node = node.parent;
+  return node;
+}
+
+function depthOf(node: SyntaxNode | null | undefined): number {
+  let depth = 0;
+  for (; node; node = node.parent) depth++;
+  return depth;
+}
+
+/**
+ * 指定した位置が <use> か、その中の <set> にあれば、呼び出している共通部品を調べる。
+ * XML が書きかけでもよい。onTag なら、タグの上だけを対象にする。
+ */
+export function findReference(source: string, position: number, onTag = false): Reference | null {
+  const top = parser.parse(source).topNode;
+  const [left, right] = ([-1, 1] as const).map((side) => closest(top.resolveInner(position, side)));
+  // 要素の端では、内側にあるほうを選ぶ
+  const element = depthOf(left) > depthOf(right) ? left : right;
+  if (!element) return null;
+
+  if (onTag) {
+    const tags = [tagOf(element), element.getChild("CloseTag")];
+    if (!tags.some((tag) => tag && tag.from <= position && position <= tag.to)) return null;
+  }
+  const name = readTagName(source, element);
+  const open = tagOf(element);
+  if (!open) return null;
+  const tag = { from: open.from, to: open.to };
+  if (name === "use") return { component: readAttr(source, element, "component"), param: null, tag };
+  const parent = name === "set" ? closest(element.parent) : null;
+  if (!parent || readTagName(source, parent) !== "use") return null;
+  return { component: readAttr(source, parent, "component"), param: readAttr(source, element, "name") || null, tag };
+}
+
+/** 共通部品のコードで、値を宣言している <param> の、名前の直後の位置。なければ null */
+export function findParam(source: string, name: string): number | null {
+  const root = parser.parse(source).topNode.getChild("Element");
+  for (const element of root?.getChildren("Element") ?? []) {
+    if (readTagName(source, element) === "param" && readAttr(source, element, "name") === name) {
+      return tagOf(element)!.getChild("TagName")!.to;
+    }
+  }
+  return null;
+}

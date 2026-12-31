@@ -1,0 +1,51 @@
+import { expect, it } from "vitest";
+import { findParam, findReference } from "./definition";
+
+function at(marked: string, onTag = false) {
+  return findReference(marked.replace("|", ""), marked.indexOf("|"), onTag);
+}
+
+it.each([
+  ['<screen><u|se component="カード" /></screen>', null],
+  ['<screen>|<use component="カード" /></screen>', null],
+  ['<screen><use component="カード" />|</screen>', null],
+  ['<screen><use component="カー|ド"></use></screen>', null],
+  ['<screen><use component="カード">\n  |\n</use></screen>', null],
+  ['<screen><use component="カード"></u|se></screen>', null],
+  ['<screen><use component="カード"><set name="名|前" value="a" /></use></screen>', "名前"],
+  ['<screen><use component="カード"><set value="a|" /></use></screen>', null],
+  ['<screen><use component=" カード " wid|', null],
+])("%s", (source, param) => {
+  expect(at(source)).toMatchObject({ component: "カード", param });
+});
+
+it("文字参照を戻して読む", () => {
+  expect(at('<use component="A &amp; B"| />')?.component).toBe("A & B");
+});
+
+it.each(['<screen>|<text>a</text></screen>', '<screen><te|xt>a</text><use component="a" /></screen>', '<set na|me="a" />', "|"])(
+  "use の外：%s",
+  (source) => expect(at(source)).toBeNull(),
+);
+
+it("タグの上だけを対象にできる", () => {
+  expect(at('<use component="a">\n | \n</use>', true)).toBeNull();
+  expect(at('<use compo|nent="a"></use>', true)).not.toBeNull();
+  expect(at('<use component="a"></u|se>', true)).not.toBeNull();
+});
+
+it("開始タグの範囲を返す", () => {
+  const source = '<use component="a"><set name="b" value="c" /></use>';
+  const text = (position: number) => {
+    const { from, to } = findReference(source, position)!.tag;
+    return source.slice(from, to);
+  };
+  expect(text(source.length - 2)).toBe('<use component="a">');
+  expect(text(source.indexOf("value"))).toBe('<set name="b" value="c" />');
+});
+
+it("param の場所を、名前の直後で返す", () => {
+  const source = '<component name="カード"><param name="題" /><param name="名前" /><box title="{名前}" /></component>';
+  expect(source.slice(findParam(source, "名前")!)).toMatch(/^ name="名前"/);
+  expect(findParam(source, "ない")).toBeNull();
+});

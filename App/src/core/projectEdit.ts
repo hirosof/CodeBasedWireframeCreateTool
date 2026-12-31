@@ -11,7 +11,7 @@ import type { EntryKind, Project, ProjectEntry } from "./project";
 const DEFAULT_INDENT = " ".repeat(4);
 const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
 const ENTITIES: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&amp;": "&" };
-const unescapeAttr = (raw: string) => raw.replace(/&(?:lt|gt|quot|apos|amp);/g, (e) => ENTITIES[e]);
+export const unescapeAttr = (raw: string) => raw.replace(/&(?:lt|gt|quot|apos|amp);/g, (e) => ENTITIES[e]);
 
 interface Tag {
   name: string;
