@@ -83,3 +83,38 @@ test("サンプルは一覧だけを出し、押すとすぐ開く", async ({ ap
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(app.code).toContainText('name="設定"');
 });
+
+test("高さを超えると、サイズを押して理由を見られ、画面の破線が目立つ", async ({ app, page }) => {
+  const pane = (name: string) =>
+    page.getByRole("navigation", { name: "表示の切り替え" }).getByRole("button", { name, exact: true });
+  const screenOf = (attrs: string) =>
+    `<screen version="1" name="高さ" width="480" ${attrs}><box title="箱" height="60"><image height="300">図</image></box></screen>`;
+  await app.write(screenOf('height="200"'));
+  await pane("プレビュー").tap();
+  const size = page.getByRole("button", { name: /^480 × \d+、高さを超えた理由$/ });
+  const line = page.locator(".fold");
+  const thickness = async () => parseFloat(await line.evaluate((node) => getComputedStyle(node).borderTopWidth));
+  const before = await thickness();
+  await expect(line.locator(".fold-label")).toBeHidden();
+  expect((await size.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+
+  await size.tap();
+  await expect(page.getByText("指定した高さ：200", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^実際の高さ：\d+（\d+ 超えています）$/)).toBeVisible();
+  await expect(line.locator(".fold-label")).toBeInViewport();
+  await expect(line.locator(".fold-label")).toHaveText("200");
+  expect(await thickness()).toBeGreaterThan(before);
+  const [mark, label] = [(await line.boundingBox())!, (await line.locator(".fold-label").boundingBox())!];
+  expect(label.x + label.width).toBeCloseTo(mark.x + mark.width, 0);
+
+  await size.tap();
+  await expect(page.getByText("指定した高さ：200", { exact: true })).toHaveCount(0);
+  await expect(line.locator(".fold-label")).toBeHidden();
+
+  // 収まっていれば押せない
+  await pane("コード").tap();
+  await app.write(screenOf('height="500"'));
+  await pane("プレビュー").tap();
+  await expect(page.locator(".screen-size")).toHaveText("480 × 500");
+  await expect(size).toHaveCount(0);
+});

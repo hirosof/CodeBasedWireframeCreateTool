@@ -10,8 +10,17 @@ export interface ScreenSize {
     height: number;
     /** 基準の高さではなく、maxHeight で決めた上限か */
     isLimit: boolean;
+    /** 超えた分（px） */
+    extra: number;
   } | null;
 }
+
+/** 高さを超えた理由。破線は、部品のものと区別できるように書く */
+export const explainExceeded = ({ height, isLimit, extra }: NonNullable<ScreenSize["exceeded"]>): string[] => [
+  `${isLimit ? "高さの上限" : "指定した高さ"}：${height}`,
+  `実際の高さ：${height + extra}（${extra} 超えています）`,
+  `画面の端から端まで通る、太い破線が${height}の位置です。`,
+];
 
 /** プレビューに出す画面の大きさ。actual は描画された高さ（px） */
 export function describeScreenSize(
@@ -25,7 +34,7 @@ export function describeScreenSize(
     return {
       text: `${width} × ${base + extra}`,
       detail: `（${isLimit ? "上限" : "指定"} ${base}、+${extra}）`,
-      exceeded: { height: base, isLimit },
+      exceeded: { height: base, isLimit, extra },
     };
   }
   if (height !== null) return { text: `${width} × ${height}`, detail: "", exceeded: null };

@@ -39,6 +39,7 @@ import type { PngImages, PngScope, PngStyle } from "./PngDialog.vue";
 import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
+import ScreenSizeLabel from "./ScreenSizeLabel.vue";
 import SampleGuide from "./SampleGuide.vue";
 import SettingsDialog from "./SettingsDialog.vue";
 import { EVEN, clampRatio } from "./splitRatio";
@@ -427,6 +428,18 @@ const screenSize = computed(() =>
     : null,
 );
 
+// 見出しが狭いときは、サイズの補足を省く。狭い画面では、選択欄と同じ行に並ぶため、早めに省く
+const { width: headerWidth } = useElementSize(useTemplateRef("previewHeader"), undefined, { box: "border-box" });
+const compactSize = computed(() => headerWidth.value < (narrow.value ? 580 : 420));
+/** 選択欄の幅を残せないときは、押せることを示す印を省く */
+const sizeMarked = computed(() => !narrow.value || dialogViews.value.length === 0 || headerWidth.value >= 360);
+/** 高さを超えた理由を出しているか。その間は、画面の破線を目立たせる */
+const sizeNoteOpen = ref(false);
+watch(
+  [selected, revision, referenceVisible, compactSize, () => screenSize.value?.exceeded == null],
+  () => (sizeNoteOpen.value = false),
+);
+
 // 狭いときは、画面を幅に合わせて縮める。押すと等倍と切り替える
 const { width: previewWidth } = useElementSize(previewBody);
 const fitScale = computed(() =>
@@ -706,7 +719,7 @@ watch(
           :class="['pane', { concealed: narrow && codeShown }]"
           :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'"
         >
-          <header v-if="!narrow || !referenceVisible" class="pane-header pane-tabs">
+          <header ref="previewHeader" v-if="!narrow || !referenceVisible" class="pane-header pane-tabs">
             <UButton
               v-if="!narrow && codeHidden"
               ref="showButton"
@@ -751,12 +764,13 @@ watch(
               }}
             </span>
             <div v-if="!referenceVisible" class="pane-tools">
-              <span
+              <ScreenSizeLabel
                 v-if="screenSize"
-                :class="['screen-size', { extended: screenSize.exceeded, 'over-limit': screenSize.exceeded?.isLimit }]"
-                :title="screenSize.text + screenSize.detail"
-                >{{ screenSize.text }}<span class="pane-detail">{{ screenSize.detail }}</span></span
-              >
+                v-model:open="sizeNoteOpen"
+                :size="screenSize"
+                :compact="compactSize"
+                :marked="sizeMarked"
+              />
               <UButton
                 v-if="screen"
                 size="xs"
@@ -815,8 +829,8 @@ watch(
                 />
                 <div
                   v-if="screenSize?.exceeded"
-                  :class="['fold', { 'over-limit': screenSize.exceeded.isLimit }]"
-                  :style="{ top: `${screenSize.exceeded.height + insets.top}px` }"
+                  :class="['fold', { 'over-limit': screenSize.exceeded.isLimit, strong: sizeNoteOpen }]"
+                  :style="{ top: `${screenSize.exceeded.height + insets.top}px`, '--unscale': 1 / scale }"
                   aria-hidden="true"
                 >
                   <span class="fold-label">{{ screenSize.exceeded.height }}</span>
@@ -1056,20 +1070,13 @@ watch(
   padding-left: 12px;
 }
 
-/* 見出しが狭いときは、サイズの補足を省く */
 @container pane (width < 420px) {
-  .pane-detail,
   .tool-label {
     display: none;
   }
 }
 
-/* 選択欄と同じ行に並ぶため、早めに省く */
 @container pane (width < 580px) {
-  .narrow .pane-detail {
-    display: none;
-  }
-
   .narrow .pane-tools {
     gap: 8px;
   }
@@ -1079,15 +1086,6 @@ watch(
   display: flex;
   align-items: center;
   padding-block: 4px;
-}
-
-.screen-size {
-  flex: none;
-}
-
-.screen-size.extended {
-  color: var(--ui-warning);
-  font-weight: bold;
 }
 
 .unsplit {
@@ -1170,8 +1168,38 @@ watch(
   border-top-color: #dc2626;
 }
 
-.screen-size.over-limit,
 .over-limit .fold-label {
   color: var(--ui-error);
+}
+
+/* 高さを超えた理由を出している間。縮小していても同じ太さと大きさで、見えている範囲の右端に数値を出す */
+.fold.strong {
+  display: flex;
+  border-top-width: calc(4px * var(--unscale));
+}
+
+.fold.strong .fold-label {
+  position: sticky;
+  right: 0;
+  left: auto;
+  display: block;
+  height: fit-content;
+  margin-left: auto;
+  padding: calc(3px * var(--unscale)) calc(6px * var(--unscale));
+  border-radius: calc(4px * var(--unscale));
+  background: #b45309;
+  color: #fff;
+  font-size: calc(13px * var(--unscale));
+  font-weight: bold;
+  transform: translateY(calc(-50% - 2px * var(--unscale)));
+}
+
+/* 縮めた要素の中では、sticky の位置がずれる。幅に収まっているため、右端に置くだけでよい */
+.fitted .fold.strong .fold-label {
+  position: static;
+}
+
+.fold.strong.over-limit .fold-label {
+  background: #dc2626;
 }
 </style>
