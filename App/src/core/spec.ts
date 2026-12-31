@@ -59,6 +59,7 @@ const BOOLEAN = { kind: "enum", values: ["true", "false"] } satisfies AttrSpec;
 const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   row: LAYOUT,
   column: LAYOUT,
+  grid: { columns: { kind: "integer", min: 1 }, gap: LAYOUT.gap, padding: LAYOUT.padding },
   header: LAYOUT,
   footer: LAYOUT,
   main: LAYOUT,
@@ -91,6 +92,7 @@ export const PART_NAMES = Object.keys(PART_ATTRS) as WfNode["type"][];
 const PART_CHILDREN: Partial<Record<WfNode["type"], readonly string[]>> = {
   row: [...PART_NAMES, "for"],
   column: [...PART_NAMES, "for"],
+  grid: [...PART_NAMES, "for"],
   header: [...PART_NAMES, "for"],
   footer: [...PART_NAMES, "for"],
   main: [...PART_NAMES, "for"],

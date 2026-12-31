@@ -129,6 +129,7 @@
 |---|---|---|
 | 配置 | `row` | 横並び |
 | | `column` | 縦並び。枠のない領域としても使える |
+| | `grid` | 同じ幅の列に並べる格子（[5.15](#515-格子)） |
 | | `header`・`footer` | 上部と下部。横並び（[5.7](#57-headerfootermain)） |
 | | `main` | 主な内容の領域。縦並びで、残りを埋める（[5.7](#57-headerfootermain)） |
 | | `sidebar` | 左右に置くメニューなどの領域。縦並び（[5.7](#57-headerfootermain)） |
@@ -156,7 +157,7 @@
 | 重ね表示 | `dialog` | 画面の中央か端に重ねる。`screen` か `dialog` の直下のみ（[5.6](#56-dialog-の切り替えと重ね合わせ)） |
 
 - `list`・`menu`・`tabs`・`select` の項目は `item` で書きます。
-- `item`・`tr`・`th`・`td` は部品の一部、`project`・`screen`・`component`・`use` は構造用の要素なので、28種には数えません。`param`・`set`・`for` も同じです。
+- `item`・`tr`・`th`・`td` は部品の一部、`project`・`screen`・`component`・`use` は構造用の要素なので、29種には数えません。`param`・`set`・`for` も同じです。
 - `tabs` は見出しだけを描きます。選択中のタブの中身は、`tabs` の下に普通の部品として書きます。別のタブを選んだ状態は、別の画面として書きます。
 
 ### 5.1 文字の書き方
@@ -807,6 +808,55 @@
 - 番号の名前を固定しないのは、文字としての `{ }`、入れ子、`param` の名前との重なりを避けるためです。
 - `count` に `{名前}` を書けるようにしたのは、属性の値ならどこにも書ける決まりにそろえるためです。
 
+### 5.15 格子
+
+`grid` で、内容の違うものを、同じ幅の列に並べます。段階11で加えました。
+
+```xml
+<project version="1" name="ヘルプ">
+  <component name="カテゴリ一覧">
+    <param name="列数" default="3" />
+    <grid columns="{列数}" gap="12">
+      <box title="アカウント" height="fill" padding="12"><text>登録、ログイン</text></box>
+      <box title="料金" height="fill" padding="12"><text>プラン、支払い</text></box>
+      <box title="トラブル" height="fill" padding="12"><text>エラー、不具合</text></box>
+    </grid>
+  </component>
+
+  <screen name="ホーム（PC）" device="desktop">
+    <use component="カテゴリ一覧" />
+  </screen>
+  <screen name="ホーム（スマホ）" device="phone">
+    <use component="カテゴリ一覧"><set name="列数" value="1" /></use>
+  </screen>
+</project>
+```
+
+| 項目 | 動き |
+|---|---|
+| 並び順 | 左上から右へ並べ、`columns` の数で次の段に移る |
+| 列の幅 | 等分だけ |
+| 最後の段の余り | 空ける。残りを引き伸ばさない |
+| 部品の幅 | 省略すると列いっぱい。数値なら、その幅で左に寄せる。`fill` と比率は、どれも列いっぱい。`button`・`badge` は、省略すると文字の幅 |
+| 段の高さ | その段で一番高い部品に合わせる。`grid` の高さが余っても、段は広げない |
+| 部品の高さ | 省略すると中身のまま。`height="fill"` で段の高さにそろう |
+| `gap` | 列と段の両方の間隔 |
+
+- 属性は、`columns`・`gap`・`padding` と、部品に共通の `width`・`height`・`margin` です。`align` と `justify` はありません。
+- `columns` は1から100までの整数です。省略や誤りは警告して1列で描き、100を超えたら警告して100列で描きます。上限は、桁の打ち間違いで画面が固まらないようにするためです。
+- 書ける場所と、中に書けるものは、`row`・`column` と同じです。
+- 中に置いた `use` は、中身がいくつあっても1つのマスに入ります。`for` を `count` で書くと1回分ずつ別のマスに、`columns` と `rows` で書くと格子全体が1つのマスに入ります。
+- `spacer` を置くと、そのマスが空きます。
+- 要素を足しただけなので、`version` は `1` のままです。`1.4.0` までの版で開くと、`grid` の部分は警告が出て表示されません。
+
+#### 格子を加えた理由
+
+- 内容の違うカードを2段以上に並べるには、`row` を段の数だけ書く必要があり、1つ足すと書き直しになりました。
+- 同じ内容を、PC では4列、スマートフォンでは1列に並べるには、中身を2回書く必要がありました。列の数を値で渡せば、1つの共通部品で済みます。AI の試用では、同じカード4枚を、画面の幅ごとに3回書いた例がありました。
+- `for` の格子は同じ形のくり返しに、`grid` は内容の違うものに使います。`for` に `count` と `columns` を組み合わせる形は、[5.14](#514-くり返し) で選ばなかったため、別の要素にしました。
+- 並べる向きを値で渡す形（`<box direction="…">` など）は選びませんでした。横では `width="1fr"`、縦では幅いっぱいのように、中に書く幅も向きで変わるためです。
+- 列ごとに違う幅、2列や2段にまたがる配置、画面の幅に合わせて列の数が自動で変わる仕組みは作りません。足し始めると広がりやすいため、困る場面が出るまで見送ります。
+
 ## 6. 配置とサイズ
 
 配置は入れ子と自動計算で決まります。**座標の指定は設けません。**
@@ -817,11 +867,11 @@
 | | `auto` | 内容に合わせる | 部品と、`screen` の `height` |
 | | `fill` | 残り全部（`1fr` と同じ） | 部品 |
 | | `2fr` など | 比率で分配 | 部品 |
-| `gap` | 数値 | 子同士の間隔 | `row`・`column`・`header`・`footer`・`main`・`sidebar`・`box`・`screen`・`dialog` |
+| `gap` | 数値 | 子同士の間隔 | `row`・`column`・`grid`・`header`・`footer`・`main`・`sidebar`・`box`・`screen`・`dialog` |
 | `padding` | `8` / `8 16` / `8 16 24 16` | 内側の余白 | 同上 |
-| `align` | `start` / `center` / `end` / `stretch` | 並びと直交する方向の揃え | 同上 |
-| `justify` | `start` / `center` / `end` / `between` | 並び方向の揃え | 同上 |
-| `margin` | `padding` と同じ | 外側の余白 | `dialog` を除く27種の部品 |
+| `align` | `start` / `center` / `end` / `stretch` | 並びと直交する方向の揃え | 同上（`grid` を除く） |
+| `justify` | `start` / `center` / `end` / `between` | 並び方向の揃え | 同上（`grid` を除く） |
+| `margin` | `padding` と同じ | 外側の余白 | `dialog` を除く28種の部品 |
 
 ### 6.1 余白
 

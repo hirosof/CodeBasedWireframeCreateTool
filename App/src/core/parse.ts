@@ -76,6 +76,9 @@ function describeMisplaced(name: string): string {
   }
 }
 
+/** 桁を打ち間違えても画面が固まらないよう、列の数に上限を設ける */
+const MAX_COLUMNS = 100;
+
 const normalize = (text: string) => text.replace(/[ \t\r\n]+/g, " ").trim();
 
 /**
@@ -245,6 +248,20 @@ function parseRoot(
       align: (attrs.get("align") ?? defaultAlign) as Align,
       justify: (attrs.get("justify") ?? "start") as Justify,
     };
+  }
+
+  function readColumns(element: XmlElement, attrs: Attrs): number {
+    const columns = attrs.get("columns");
+    if (columns === undefined) {
+      // 値の誤りは、属性の検査で警告している
+      if (!element.attrs.some(({ name }) => name === "columns")) {
+        warn(element.nameSpan, "「columns」に列の数を書いてください。1列で描きます");
+      }
+      return 1;
+    }
+    if (Number(columns) <= MAX_COLUMNS) return Number(columns);
+    warn(attrSpan(element, "columns"), `「columns」は${MAX_COLUMNS}までです。${MAX_COLUMNS}列で描きます`);
+    return MAX_COLUMNS;
   }
 
   const readSize = (attrs: Attrs, omitted: { width?: string; height?: string } = {}) => ({
@@ -638,6 +655,10 @@ function parseRoot(
           ...readLayout(attrs),
           children: readChildren(element),
         };
+      case "grid": {
+        const { gap, padding } = readLayout(attrs);
+        return { ...base, type, columns: readColumns(element, attrs), gap, padding, children: readChildren(element) };
+      }
       case "header":
       case "footer":
         return {

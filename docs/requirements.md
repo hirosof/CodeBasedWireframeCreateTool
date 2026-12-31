@@ -44,6 +44,7 @@
   - [5.12 textarea の中の改行](requirements/format.md#512-textarea-の中の改行)
   - [5.13 box の見出しの位置](requirements/format.md#513-box-の見出しの位置)
   - [5.14 くり返し](requirements/format.md#514-くり返し)
+  - [5.15 格子](requirements/format.md#515-格子)
 - [6. 配置とサイズ](requirements/format.md#6-配置とサイズ)
   - [6.1 余白](requirements/format.md#61-余白)
   - [6.2 画面サイズ](requirements/format.md#62-画面サイズ)
@@ -130,7 +131,7 @@ AI は本ツールの**開発**に使用します。ツール自体に AI 機能
 ### 2.1 初版に含めるもの
 
 - XML のコード欄と、プレビューの表示
-- 部品（[5. 部品](requirements/format.md#5-部品)）。`1.0.0` では23種、`1.1.0` で27種、`1.2.0` で28種
+- 部品（[5. 部品](requirements/format.md#5-部品)）。`1.0.0` では23種、`1.1.0` で27種、`1.2.0` で28種、`1.5.0` で29種
 - `.wfdata` と `.wfproj` の作成、読み込み、保存
 - 画面と共通部品の一覧
 - タグと属性の補完、エラーと警告の表示

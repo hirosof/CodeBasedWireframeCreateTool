@@ -137,7 +137,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 | 場合 | 書き方 |
 |---|---|
-| 形は同じで、名前や状態などの内容が違う | 共通部品にして、`<param>` で値を宣言し、`<use>` の中の `<set>` で渡す |
+| 形は同じで、名前や状態などの内容が違う | 共通部品にして、`<param>` で値を宣言し、`<use>` の中の `<set>` で渡す。2段以上に並べるときは、`<grid>` に入れる |
 | 形も内容もほぼ同じで、番号だけが違う | `<for>` でくり返す |
 | 1、2回しか出てこない | そのまま書く |
 
@@ -226,7 +226,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 ## 決まり
 
-- **位置は、座標ではなく入れ子で決めます。** 横に並べるときは `<row>`、縦に並べるときは `<column>` に入れます。間隔は `gap`、内側の余白は `padding` で決めます
+- **位置は、座標ではなく入れ子で決めます。** 横に並べるときは `<row>`、縦に並べるときは `<column>`、同じ幅の列で何段かに並べるときは `<grid>` に入れます。間隔は `gap`、内側の余白は `padding` で決めます
 - **色、書体、文字の大きさは指定できません。** 見た目は白黒とグレーだけです。強調は、見出しの `level` と、ボタンやバッジの `variant="primary"` で表します
 - **HTML の要素や属性は使えません。** `<div>`・`<p>`・`class`・`style` などは書かず、説明にある要素で書きます
 - 動きは書けません。ダイアログを開いた状態や、別のタブを選んだ状態は、`<dialog>` や別の `<screen>` として書きます
@@ -242,7 +242,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 - 属性の値は、必ず引用符で囲む。`disabled` のように名前だけでは書けない。`disabled="true"` と書く
 - `version="1"` は、一番外側の要素だけに書く。`<project>` の中の `<screen>` には書かない
 - 大きさに `px` や `%` は付けない。`width="200"` や `width="fill"`、比率なら `width="2fr"` と書く
-- `padding` は、`<row>`・`<column>`・`<box>`・`<main>` など、中に部品を並べる要素にだけ書ける。`<tabs>`・`<menu>`・`<table>`・`<button>` などの周りを空けるには、`margin` を使う
+- `padding` は、`<row>`・`<column>`・`<grid>`・`<box>`・`<main>` など、中に部品を並べる要素にだけ書ける。`<tabs>`・`<menu>`・`<table>`・`<button>` などの周りを空けるには、`margin` を使う
 - `<row>`・`<column>`・`<box>`・`<screen>` などに、文字を直接書かない。`<text>` で囲む
 - `<dialog>` は、`<screen>` か `<dialog>` の直下にだけ書く
 - `<component>` と `<use>` は、`.wfproj` でだけ使う。画面の名前どうし、共通部品の名前どうしは重複できない
@@ -431,7 +431,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 中の部品を左から順に並べます。右端に寄せるには `justify` か `<spacer>` を使います。
 
@@ -456,7 +456,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - `<row>` の中に置くと、左右に分かれた画面を作れます。
 - 枠のない領域としても使えます（HTML の `div` に近いもの）。
@@ -484,11 +484,47 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 </row>
 ```
 
+### grid
+
+内容の違うものを、同じ幅の列に並べる格子。
+
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 左上から右へ並べ、`columns` の数で次の段に移ります。最後の段の余りは空けます。
+- 列は、どれも同じ幅です。変えたいときは `<row>` を使います。中の部品は列の幅いっぱいに広がるため、`width` は要りません。
+- 段の高さは、その段で一番高い部品に合わせます。部品の高さをそろえるには、`height="fill"` と書きます。
+- 同じ形をくり返すだけなら、`<for>` の `columns` と `rows` を使います。
+- 共通部品の中で、`columns` を `<param>` で受け取ると、同じ中身を、画面の幅に合わせた列の数で並べられます。
+
+| 属性 | 説明 | 値 | 省略したとき |
+| --- | --- | --- | --- |
+| `columns` | 列の数。100まで | 整数（1以上） | 警告し、1列で描く |
+| `gap` | 列と段の両方の間隔 | 数値（px） | 0 |
+| `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+| `width` | 幅 | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。縦並びの中では横いっぱい |
+| `height` | 高さ | 数値（px） / `auto` / `fill` / 比率（例: `2fr`） | 内容に合わせる。横並びの中では並びの高さに揃える |
+| `margin` | 外側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |
+
+```xml
+<grid columns="2" gap="8">
+    <box title="アカウント" height="fill" padding="8">
+        <text>登録、ログイン、設定</text>
+    </box>
+    <box title="料金" height="fill" padding="8">
+        <text>プラン</text>
+        <text>支払い</text>
+    </box>
+    <box title="お問い合わせ" height="fill" padding="8">
+        <text>電話、メール</text>
+    </box>
+</grid>
+```
+
 ### header
 
 画面や領域の上部。横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 上下中央に揃うほかは、`<row>` と同じです。書いた順に並ぶため、上部に置くには先頭に書きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
@@ -515,7 +551,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 画面や領域の下部。横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 上下中央に揃うほかは、`<row>` と同じです。画面の下端に付けるには、前に `<main>` を置きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
@@ -542,7 +578,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 主な内容の領域。残りを埋める。縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 大きさを省略すると残りの領域を埋めるほかは、`<column>` と同じです。
 - `<header>` と `<footer>` の間に置くと、`<footer>` が下端に付きます。
@@ -590,7 +626,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 左右に置くメニューなどの領域。縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 幅を省略すると200pxになるほかは、`<column>` と同じです。
 - `<row>` の中で `<main>` と並べます。右に置くには、`<main>` の後に書きます。
@@ -625,7 +661,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 枠付きの領域。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：すべての部品・`<for>`・`<use>`
 - 中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。
 - `titlePosition="border"` は、WPF などの GroupBox や HTML の fieldset の形です。`open` とは一緒に使えません。
@@ -676,7 +712,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 余白。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 大きさを1つも書かないと、並び方向の残りをすべて埋めます。残りがなければ広がりません。
 - 部品どうしの間隔を揃えるだけなら、親の `gap` を使います。
@@ -700,7 +736,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 区切り線。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 縦並びの中では横線、横並びの中では縦線になります。
 
@@ -728,7 +764,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 見出し。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -749,7 +785,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 本文。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - 幅に収まらない文字は折り返します。改行を指定する書き方はないため、行を分けるときは `<text>` を分けます。
 
@@ -768,7 +804,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 リンク。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - 見た目だけです。押しても移動しません。
 
@@ -789,7 +825,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 1行の入力欄。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 種類を選ぶ属性はありません。パスワードや日付などは、`value` に見せたい文字を書きます。
 - 入力できない欄は、`disabled="true"` と書きます。`<textarea>`・`<select>`・`<checkbox>`・`<radio>`・`<switch>`・`<slider>`・`<button>` にも使えます。
@@ -841,7 +877,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 複数行の入力欄。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - `value` と `placeholder` の中で改行するには、`&#10;` と書きます。コードの中で直接改行しても、空白として扱います。
 - 行が増えて収まらなければ、欄が下に伸びます。
@@ -868,7 +904,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 選択欄。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。選択中の項目だけを表示し、候補の一覧は開きません。
 
@@ -903,7 +939,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 チェックボックス。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -924,7 +960,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 単一選択のボタン。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - 1つずつ独立して扱います。複数を選択中にしても警告しません。
 
@@ -948,7 +984,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 オンとオフの切り替え。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -969,7 +1005,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 つまみで値を選ぶ欄。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - `min`・`max`・`value` は、つまみの位置を決めるためのものです。画面には表示しないため、見せるときは `<text>` を並べます。
 
@@ -1005,7 +1041,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 ボタン。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - 横いっぱいに広げるには `width="fill"` と書きます。
 
@@ -1039,7 +1075,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 画像の仮枠。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - ×印の枠に説明文を重ねます。実際の画像は表示できません。
 
@@ -1058,7 +1094,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 状態や件数を示す小さなラベル。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - 縦並びの中でも、横いっぱいには広がりません。`<row>` で囲む必要はありません。
 
@@ -1082,7 +1118,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 進み具合を示す横棒。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 割合や件数は表示しません。見せるときは `<text>` を並べます。
 
@@ -1107,7 +1143,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 箇条書き。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -1143,7 +1179,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 表。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<tr>`・`<for>`
 - 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
 - 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
@@ -1167,7 +1203,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 メニュー。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -1214,7 +1250,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 タブの見出し。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - 描くのは見出しだけです。選択中のタブの中身は、`<tabs>` の下に普通の部品として書きます。
@@ -1297,14 +1333,14 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 同じ形のくり返し。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<dialog>`・`<for>`・`<screen>`・`<tr>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<dialog>`・`<for>`・`<screen>`・`<tr>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：外側の要素に書けるもの（`<dialog>` を除く）
 - `count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。
 - 格子の列は、どれも同じ幅です。中の部品は列の幅いっぱいに広がるため、`width` は要りません。
 - 格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>` の中では `count` を使います。
 - 番号は、文字と属性の値に使えます。計算はできません。
 - 入れ子にすると、外側の番号を内側でも使えます。共通部品には、`<set>` の `value` に書いて渡します。
-- 回ごとに違う内容にしたいときは、`<for>` を使わず、値を渡せる共通部品を並べます。
+- 回ごとに違う内容にしたいときは、`<for>` を使わず、値を渡せる共通部品を並べます。格子にするには `<grid>` を使います。
 - くり返しは、1画面で合計1000回までです。格子で空けたマスも数えます。
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -1605,7 +1641,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 共通部品を呼び出して置く。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<set>`
 - `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
 - 中身を入れた `<column>` と同じように並びます。

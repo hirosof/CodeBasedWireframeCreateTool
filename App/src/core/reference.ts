@@ -116,6 +116,37 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
     ],
   },
+  grid: {
+    summary: "内容の違うものを、同じ幅の列に並べる格子",
+    keywords: ["格子", "グリッド", "カード", "タイル", "折り返し", "並べる", "列", "レスポンシブ", "配置", "レイアウト"],
+    attrs: {
+      columns: { summary: "列の数。100まで", omitted: "警告し、1列で描く" },
+      gap: { summary: "列と段の両方の間隔", omitted: "0" },
+    },
+    notes: [
+      "左上から右へ並べ、`columns` の数で次の段に移ります。最後の段の余りは空けます。",
+      "列は、どれも同じ幅です。変えたいときは `<row>` を使います。中の部品は列の幅いっぱいに広がるため、`width` は要りません。",
+      "段の高さは、その段で一番高い部品に合わせます。部品の高さをそろえるには、`height=\"fill\"` と書きます。",
+      "同じ形をくり返すだけなら、`<for>` の `columns` と `rows` を使います。",
+      "共通部品の中で、`columns` を `<param>` で受け取ると、同じ中身を、画面の幅に合わせた列の数で並べられます。",
+    ],
+    examples: [
+      {
+        xml: `<grid columns="2" gap="8">
+    <box title="アカウント" height="fill" padding="8">
+        <text>登録、ログイン、設定</text>
+    </box>
+    <box title="料金" height="fill" padding="8">
+        <text>プラン</text>
+        <text>支払い</text>
+    </box>
+    <box title="お問い合わせ" height="fill" padding="8">
+        <text>電話、メール</text>
+    </box>
+</grid>`,
+      },
+    ],
+  },
   header: {
     summary: "画面や領域の上部。横並び",
     keywords: ["ヘッダー", "ヘッダ", "上部", "配置", "レイアウト"],
@@ -1085,7 +1116,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "格子にできるのは、部品を並べられる所だけです。`<list>`・`<menu>`・`<tabs>`・`<select>`・`<table>`・`<tr>` の中では `count` を使います。",
       "番号は、文字と属性の値に使えます。計算はできません。",
       "入れ子にすると、外側の番号を内側でも使えます。共通部品には、`<set>` の `value` に書いて渡します。",
-      "回ごとに違う内容にしたいときは、`<for>` を使わず、値を渡せる共通部品を並べます。",
+      "回ごとに違う内容にしたいときは、`<for>` を使わず、値を渡せる共通部品を並べます。格子にするには `<grid>` を使います。",
       "くり返しは、1画面で合計1000回までです。格子で空けたマスも数えます。",
     ],
     examples: [
@@ -1369,7 +1400,7 @@ export const TOPIC_IDS = Object.keys(TOPIC_DOCS) as TopicId[];
 
 /** 一覧での分類と並び順 */
 export const GROUPS: readonly { title: string; names: readonly ElementName[] }[] = [
-  { title: "配置", names: ["row", "column", "header", "footer", "main", "sidebar", "box", "spacer", "divider"] },
+  { title: "配置", names: ["row", "column", "grid", "header", "footer", "main", "sidebar", "box", "spacer", "divider"] },
   { title: "文字", names: ["heading", "text", "link"] },
   { title: "入力", names: ["input", "textarea", "select", "checkbox", "radio", "switch", "slider", "button"] },
   { title: "表示", names: ["image", "badge", "progress", "list", "table", "menu", "tabs"] },

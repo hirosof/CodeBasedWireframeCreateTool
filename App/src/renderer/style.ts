@@ -1,9 +1,10 @@
 import type { CSSProperties } from "vue";
-import type { Align, Dialog, Edges, Layout, Screen, Size, WfNode } from "../core/model";
+import type { Align, Dialog, Edges, GridNode, Layout, Screen, Size, WfNode } from "../core/model";
 
 /** 部品が置かれている親の並べ方 */
 export interface Placement {
-  direction: "row" | "column";
+  /** grid は、同じ幅の列に並べる格子。align は使わない */
+  direction: "row" | "column" | "grid";
   align: Align;
 }
 
@@ -38,6 +39,16 @@ export function layoutStyle(layout: Layout): CSSProperties {
   };
 }
 
+/** 格子の並べ方。段の高さは、残りの高さまで広げず、中の部品に合わせる */
+export function gridStyle({ columns, gap, padding }: GridNode): CSSProperties {
+  return {
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+    alignContent: "start",
+    gap: `${gap}px`,
+    padding: edges(padding),
+  };
+}
+
 /** 数値で指定された高さ。中身が収まらなければ伸ばすため、最小値として扱う */
 function fixedHeight(value: number): CSSProperties {
   return { minHeight: `${value}px`, "--wf-height": `${value}px` };
@@ -51,8 +62,26 @@ function rowWidth(value: number, shrink: 0 | 1): CSSProperties {
   return { flex: `0 ${shrink} auto`, width: `${value}px`, minWidth: "0" };
 }
 
+/** 格子のマスの中での、部品自身のサイズと外側の余白 */
+function gridItemStyle(node: WfNode): CSSProperties {
+  const { width, height, margin } = node;
+  const style: CSSProperties = { margin: edges(margin), minWidth: "0" };
+  if (width.kind === "px") {
+    style.width = `${width.value}px`;
+  } else if (width.kind === "auto") {
+    const verticalSlider = node.type === "slider" && node.direction === "column";
+    // 広げる指定がない限り、文字やつまみの大きさに合わせる
+    if (node.type === "button" || node.type === "badge" || verticalSlider) style.justifySelf = "start";
+  }
+  if (height.kind !== "fr") style.alignSelf = "start";
+  if (height.kind === "px") Object.assign(style, fixedHeight(height.value));
+  else if (node.type === "divider" && height.kind === "auto") style.height = "1px";
+  return style;
+}
+
 /** 親の並べ方に応じた、部品自身のサイズと外側の余白 */
 export function sizeStyle(node: WfNode, { direction, align }: Placement): CSSProperties {
+  if (direction === "grid") return gridItemStyle(node);
   const horizontal = direction === "row";
   const main = horizontal ? node.width : node.height;
   const cross = horizontal ? node.height : node.width;

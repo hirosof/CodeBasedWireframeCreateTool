@@ -4,7 +4,7 @@
 
 見出し。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -25,7 +25,7 @@
 
 本文。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - 幅に収まらない文字は折り返します。改行を指定する書き方はないため、行を分けるときは `<text>` を分けます。
 
@@ -44,7 +44,7 @@
 
 リンク。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - 見た目だけです。押しても移動しません。
 

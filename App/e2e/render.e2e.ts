@@ -8,6 +8,7 @@ import { expect, screenWith, test } from "./app";
 const PARTS: Record<WfNode["type"], string> = {
   row: "<row><text>横並び</text></row>",
   column: "<column><text>縦並び</text></column>",
+  grid: '<grid columns="2"><text>格子</text></grid>',
   header: "<header><text>ヘッダー</text></header>",
   footer: "<footer><text>フッター</text></footer>",
   main: "<main><text>メイン</text></main>",
@@ -269,6 +270,37 @@ test("for の格子は、文字の長さによらず列の幅をそろえ、最�
   expect(boxes[3].x).toBeCloseTo(boxes[0].x, 0);
   expect(boxes[4].x).toBeCloseTo(boxes[1].x, 0);
   expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height);
+});
+
+test("grid は、同じ幅の列に折り返して並べ、段の高さを一番高い部品に合わせる", async ({ app }) => {
+  await app.write(
+    `<screen version="1" name="格子" width="400" height="400">
+    <grid columns="2" gap="10" padding="5" height="fill">
+        <box title="a" height="fill"><text>とても長い文字とても長い文字とても長い文字とても長い文字</text></box>
+        <box title="b" height="fill" />
+        <box title="c" height="90" />
+        <column><box title="d" /></column>
+        <button>e</button>
+    </grid>
+</screen>`,
+  );
+  await expect(app.problems).toContainText("問題はありません");
+  const cells = app.preview.locator(".wf-grid > .wf-cell");
+  await expect(cells).toHaveCount(5);
+  const [a, b, c, d, e] = await Promise.all([0, 1, 2, 3, 4].map((i) => boxOf(cells.nth(i))));
+  const grid = await boxOf(app.preview.locator(".wf-grid"));
+  expect(a.x - grid.x).toBeCloseTo(5, 0);
+  for (const { width } of [a, b, c, d]) expect(width).toBeCloseTo(190, 0);
+  expect(b.x - a.x).toBeCloseTo(200, 0);
+  expect(b.height).toBeCloseTo(a.height, 0);
+  expect(c.x).toBeCloseTo(a.x, 0);
+  expect(c.y).toBeCloseTo(a.y + a.height + 10, 0);
+  expect(c.height).toBeCloseTo(90, 0);
+  // 高さを書かなければ、中身のまま
+  expect(d.height).toBeLessThan(60);
+  // 残りの高さがあっても、段は広げない。ボタンは文字の幅のまま
+  expect(e.y).toBeCloseTo(c.y + 90 + 10, 0);
+  expect(e.width).toBeLessThan(100);
 });
 
 test("狭い所でも、バッジの数字は途中で折れず、日本語は折り返す", async ({ app }) => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { WfNode } from "../core/model";
-import { layoutStyle, sizeStyle } from "./style";
+import { gridStyle, layoutStyle, sizeStyle } from "./style";
 import type { Placement } from "./style";
 import WfChildren from "./WfChildren.vue";
 import WfField from "./WfField.vue";
@@ -34,6 +34,10 @@ const size = computed(() => sizeStyle(props.node, props.placement));
       <div v-if="node.open !== false" class="wf-box-body" :style="layoutStyle(node)">
         <WfChildren :nodes="node.children" :placement="{ direction: 'column', align: node.align }" />
       </div>
+    </div>
+
+    <div v-else-if="node.type === 'grid'" class="wf-grid" :style="gridStyle(node)">
+      <WfChildren :nodes="node.children" :placement="{ direction: 'grid', align: 'stretch' }" />
     </div>
 
     <div v-else-if="'children' in node" :class="`wf-${node.direction}`" :style="layoutStyle(node)">

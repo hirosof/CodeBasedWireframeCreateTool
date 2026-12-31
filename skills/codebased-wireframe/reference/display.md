@@ -4,7 +4,7 @@
 
 画像の仮枠。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - ×印の枠に説明文を重ねます。実際の画像は表示できません。
 
@@ -23,7 +23,7 @@
 
 状態や件数を示す小さなラベル。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：文字
 - 縦並びの中でも、横いっぱいには広がりません。`<row>` で囲む必要はありません。
 
@@ -47,7 +47,7 @@
 
 進み具合を示す横棒。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：なし
 - 割合や件数は表示しません。見せるときは `<text>` を並べます。
 
@@ -72,7 +72,7 @@
 
 箇条書き。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<list>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -108,7 +108,7 @@
 
 表。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<tr>`・`<for>`
 - 行は `<tr>`、見出しのセルは `<th>`、通常のセルは `<td>` で書きます。
 - 数値の列は、一番上の行の `<th>` に `textAlign="end"` を書くと、列全体を右に寄せられます。
@@ -132,7 +132,7 @@
 
 メニュー。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<item>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - `<item>` の中に `<menu>` を書くと、入れ子になります。内側では `width`・`height`・`margin` を使えません。
@@ -179,7 +179,7 @@
 
 タブの見出し。
 
-- 書ける場所：`<row>`・`<column>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<th>`・`<td>`・`<component>`
 - 中に書けるもの：`<item>`・`<for>`
 - 項目は `<item>` で書きます。
 - 描くのは見出しだけです。選択中のタブの中身は、`<tabs>` の下に普通の部品として書きます。

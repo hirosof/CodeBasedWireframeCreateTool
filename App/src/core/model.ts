@@ -42,6 +42,15 @@ export interface ContainerNode extends NodeBase, Layout {
   children: WfNode[];
 }
 
+/** 中の部品を、左上から右へ、同じ幅の列に並べる */
+export interface GridNode extends NodeBase {
+  type: "grid";
+  columns: number;
+  gap: number;
+  padding: Edges;
+  children: WfNode[];
+}
+
 /** 文字を寄せる向き */
 export type TextAlign = "start" | "center" | "end";
 /** 見出しを置く位置 */
@@ -194,6 +203,7 @@ export interface TableNode extends NodeBase {
 
 export type WfNode =
   | ContainerNode
+  | GridNode
   | BoxNode
   | HeadingNode
   | TextNode

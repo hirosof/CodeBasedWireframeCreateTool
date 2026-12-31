@@ -90,6 +90,23 @@ describe("部品", () => {
     });
   });
 
+  it("grid の列の数と間隔を読む", () => {
+    expect(first('<grid columns="3" gap="8" padding="4"><text>a</text><for count="2"><text>b</text></for></grid>')).toMatchObject({
+      type: "grid", columns: 3, gap: 8, padding: { top: 4 }, children: [{ text: "a" }, { text: "b" }, { text: "b" }],
+    });
+  });
+
+  it.each([
+    ["<grid/>", 1, "「columns」に列の数を書いてください"],
+    ['<grid columns="0"/>', 1, "「columns」"],
+    ['<grid columns="101"/>', 100, "「columns」は100までです"],
+  ])("grid の列の数の誤りを警告する: %s", (xml, columns, message) => {
+    const { screen, diagnostics } = parseScreen(`<screen version="1">${xml}</screen>`);
+    expect(screen!.children[0]).toMatchObject({ columns });
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({ severity: "warning", message: expect.stringContaining(message) });
+  });
+
   it("sidebar は縦並びで、幅を省略すると200にする", () => {
     expect(first("<sidebar><text>a</text></sidebar>")).toMatchObject({
       type: "sidebar", direction: "column", align: "stretch",
