@@ -6,7 +6,7 @@ import { expect, test } from "./app";
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 const screen = (height: number, width = 1280) =>
-  `<screen version="1" name="画面" width="${width}" height="${height}"><row><spacer /><text>右端</text></row></screen>`;
+  `<screen version="1" name="画面" width="${width}" height="${height}"><row><spacer /><text width="40">右端</text></row></screen>`;
 const body = (page: Page) =>
   page.locator(".preview").evaluate((element) => ({
     overflow: element.scrollWidth - element.clientWidth,
@@ -33,7 +33,7 @@ test("幅に合わせて縮め、選んだほうを再読み込みの後も使�
   // 調べた大きさは、縮める前の数値
   await app.preview.getByRole("button", { name: "調べる" }).click();
   await app.preview.getByText("右端").hover();
-  await expect(app.preview.getByText(/^text 28 × /)).toBeVisible();
+  await expect(app.preview.getByText(/^text 40 × /)).toBeVisible();
 
   // 枠が狭くなると高さの補足は省くが、割合は残す
   await app.write(screen(800).replace("<row>", '<box height="1000" /><row>'));
