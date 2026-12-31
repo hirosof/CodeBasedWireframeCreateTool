@@ -321,9 +321,21 @@ describe("入力と表示の部品", () => {
     });
   });
 
+  it("省略したときと同じ形を、値でも書ける", () => {
+    const strip = (xml: string) => JSON.stringify(first(xml), (key, value) => (key === "span" ? undefined : value));
+    for (const [open, rest] of [["<button", ">a</button>"], ["<badge", ">a</badge>"], ["<text", ">a</text>"], ["<tabs", "><item>a</item></tabs>"]]) {
+      expect(strip(`${open} variant="default"${rest}`)).toBe(strip(open + rest));
+    }
+    const framed = parseScreen('<screen frame="none"/>');
+    expect(framed).toMatchObject({ screen: { frame: null }, diagnostics: [] });
+    expect(parseScreen('<screen frame="none" title="a"/>').diagnostics.map(({ message }) => message)).toEqual([
+      "「title」は、「frame」で枠を付けた <screen> でだけ使えます",
+    ]);
+  });
+
   it("tabItem の見出しと中身を読む。item だけの tabs には中身がない", () => {
     expect(first('<tabs selected="z"><tabItem title="a"/><tabItem title="b" name="z" gap="8"><text>c</text></tabItem></tabs>')).toMatchObject({
-      variant: "line",
+      variant: "default",
       items: ["a", "b"],
       names: ["a", "z"],
       selected: 1,
@@ -536,7 +548,7 @@ describe("警告", () => {
     ['<screen><dialog position="right" height="80"/></screen>', 'height="80"', "高さいっぱい"],
     ['<screen><dialog position="top" width="80"/></screen>', 'width="80"', "幅いっぱい"],
     ['<screen><dialog position="middle"/></screen>', 'position="middle"', "center、left、right、top、bottom"],
-    ['<screen title="a"/>', 'title="a"', "「frame」を指定した"],
+    ['<screen title="a"/>', 'title="a"', "「frame」で枠を付けた"],
     ['<screen url="a"/>', 'url="a"', "「browser」の"],
     ['<screen frame="window" url="a"/>', 'url="a"', "「browser」の"],
     ['<screen frame="chrome" title="a" url="b"/>', 'frame="chrome"', "window、browser"],

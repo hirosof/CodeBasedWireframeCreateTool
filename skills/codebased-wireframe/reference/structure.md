@@ -22,8 +22,8 @@
 | `device` | 定型の画面サイズ。`phone` は390×844、`tablet` は820×1180、`desktop` は1280×800 | `phone` / `tablet` / `desktop` | `desktop` |
 | `minHeight` | 高さの下限。画面の高さを中身に合わせ、少なくてもこの高さを確保する。数値の `height` とは一緒に使えない | 数値（px） | 100。`maxHeight` のほうが小さければ、その値 |
 | `maxHeight` | 高さの上限。画面の高さを中身に合わせ、超えたらプレビューに赤い破線を出す。数値の `height` とは一緒に使えない | 数値（px） | 上限なし |
-| `frame` | 画面の外側に付ける枠。`window` はウィンドウ、`browser` はブラウザ | `window` / `browser` | 枠なし |
-| `title` | 枠の題名か、タブに出す文字。`frame` があるときだけ使える | 文字 | `name` を使う |
+| `frame` | 画面の外側に付ける枠。`window` はウィンドウ、`browser` はブラウザ | `none` / `window` / `browser` | `none`（枠なし） |
+| `title` | 枠の題名か、タブに出す文字。`frame` で枠を付けたときだけ使える | 文字 | `name` を使う |
 | `url` | アドレス欄に出す文字。`frame="browser"` でだけ使える | 文字 | 空 |
 | `gap` | 中の部品どうしの間隔 | 数値（px） | 0 |
 | `padding` | 内側の余白 | 数値（px）を1つ、2つ、4つ（例: `8 16`） | 0 |

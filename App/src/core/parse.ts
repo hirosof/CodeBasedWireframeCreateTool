@@ -180,14 +180,15 @@ function readFrame(
   name: string,
   diagnostics: Diagnostic[],
 ): ScreenFrame | null {
-  const type = attrs.get("frame") as ScreenFrame["type"] | undefined;
+  const frame = attrs.get("frame") as ScreenFrame["type"] | "none" | undefined;
+  const type = frame === "none" ? undefined : frame;
   const warn = (attr: string, message: string) => {
     const span = root.attrs.find((item) => item.name === attr)!.span;
     diagnostics.push({ from: span.from, to: span.to, severity: "warning", message });
   };
   // frame の値が誤っていれば、その警告だけを出す
-  if (type || !root.attrs.some((attr) => attr.name === "frame")) {
-    if (attrs.has("title") && !type) warn("title", "「title」は、「frame」を指定した <screen> でだけ使えます");
+  if (frame || !root.attrs.some((attr) => attr.name === "frame")) {
+    if (attrs.has("title") && !type) warn("title", "「title」は、「frame」で枠を付けた <screen> でだけ使えます");
     if (attrs.has("url") && type !== "browser") {
       warn("url", "「url」は、「frame」が「browser」の <screen> でだけ使えます");
     }
@@ -875,7 +876,7 @@ function parseRoot(
         return {
           ...base,
           type,
-          variant: (attrs.get("variant") ?? "line") as TabsNode["variant"],
+          variant: (attrs.get("variant") ?? "default") as TabsNode["variant"],
           selectedWritten: attrs.has("selected"),
           ...readTabs(element, attrs),
         };

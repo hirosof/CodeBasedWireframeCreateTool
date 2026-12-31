@@ -367,7 +367,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "本文",
     keywords: ["文字", "文章", "テキスト", "段落", "補足", "注釈", "説明", "更新日時", "中央寄せ", "空の状態"],
     attrs: {
-      variant: { summary: "`note` で、小さく薄い補足の文字にする", omitted: "普通の文字" },
+      variant: { summary: "`note` で、小さく薄い補足の文字にする", omitted: "`default`（普通の文字）" },
       textAlign: OWN_TEXT_ALIGN,
     },
     notes: [
@@ -589,7 +589,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "ボタン",
     keywords: ["押す", "操作", "送信", "無効", "押せない"],
     attrs: {
-      variant: { summary: "`primary` で主要なボタンにする", omitted: "通常のボタン（枠線のみ）" },
+      variant: { summary: "`primary` で主要なボタンにする", omitted: "`default`（枠線のみ）" },
       width: { summary: "幅", omitted: "文字の幅に合わせる" },
       height: { summary: "高さ", omitted: "文字の高さに合わせる" },
     },
@@ -614,7 +614,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     summary: "状態や件数を示す小さなラベル",
     keywords: ["バッジ", "ラベル", "タグ", "状態", "ステータス", "件数"],
     attrs: {
-      variant: { summary: "`primary` で濃い背景にする", omitted: "枠線のみ" },
+      variant: { summary: "`primary` で濃い背景にする", omitted: "`default`（枠線のみ）" },
       width: { summary: "幅", omitted: "文字の幅に合わせる" },
       height: { summary: "高さ", omitted: "文字の高さに合わせる" },
     },
@@ -753,7 +753,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     attrs: {
       variant: {
         summary: "形。`box` は中身の枠とつながる形、`pill` は選択中を塗りつぶす形",
-        omitted: "選択中に下線を引く形",
+        omitted: "`default`（選択中に下線を引く形）",
       },
       selected: { summary: "選択中にする項目の名前", omitted: "最初の項目を選択中にする" },
     },
@@ -886,9 +886,9 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
       frame: {
         summary: "画面の外側に付ける枠。`window` はウィンドウ、`browser` はブラウザ",
-        omitted: "枠なし",
+        omitted: "`none`（枠なし）",
       },
-      title: { summary: "枠の題名か、タブに出す文字。`frame` があるときだけ使える", omitted: "`name` を使う" },
+      title: { summary: "枠の題名か、タブに出す文字。`frame` で枠を付けたときだけ使える", omitted: "`name` を使う" },
       url: { summary: "アドレス欄に出す文字。`frame=\"browser\"` でだけ使える", omitted: "空" },
     },
     notes: [

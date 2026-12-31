@@ -49,7 +49,7 @@ const COMMON = {
 } satisfies Record<string, AttrSpec>;
 
 const DIRECTION = { kind: "enum", values: ["column", "row"] } satisfies AttrSpec;
-const VARIANT = { kind: "enum", values: ["primary"] } satisfies AttrSpec;
+const VARIANT = { kind: "enum", values: ["default", "primary"] } satisfies AttrSpec;
 const TEXT_ALIGN = { kind: "enum", values: ["start", "center", "end"] } satisfies AttrSpec;
 const TITLE_ALIGN = { kind: "enum", values: ["start", "center"] } satisfies AttrSpec;
 const TITLE_POSITION = { kind: "enum", values: ["inside", "border"] } satisfies AttrSpec;
@@ -68,7 +68,7 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   spacer: {},
   divider: {},
   heading: { level: { kind: "enum", values: ["1", "2", "3"] }, textAlign: TEXT_ALIGN, text: STRING },
-  text: { variant: { kind: "enum", values: ["note"] }, textAlign: TEXT_ALIGN, text: STRING },
+  text: { variant: { kind: "enum", values: ["default", "note"] }, textAlign: TEXT_ALIGN, text: STRING },
   link: { text: STRING },
   input: { label: STRING, placeholder: STRING, value: STRING, textAlign: TEXT_ALIGN, disabled: BOOLEAN },
   textarea: { label: STRING, placeholder: STRING, value: STRING, disabled: BOOLEAN },
@@ -84,7 +84,7 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
   list: { marker: { kind: "enum", values: ["bullet", "number"] } },
   table: {},
   menu: { direction: DIRECTION, selected: STRING },
-  tabs: { variant: { kind: "enum", values: ["box", "pill"] }, selected: STRING },
+  tabs: { variant: { kind: "enum", values: ["default", "box", "pill"] }, selected: STRING },
 };
 
 export const PART_NAMES = Object.keys(PART_ATTRS) as WfNode["type"][];
@@ -145,7 +145,7 @@ export const STRUCTURE_SPECS = {
       height: { kind: "screenHeight" },
       minHeight: NUMBER,
       maxHeight: NUMBER,
-      frame: { kind: "enum", values: ["window", "browser"] },
+      frame: { kind: "enum", values: ["none", "window", "browser"] },
       title: STRING,
       url: STRING,
       ...LAYOUT,

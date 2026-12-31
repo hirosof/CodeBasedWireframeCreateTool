@@ -181,7 +181,7 @@ export interface TabPanel extends Layout {
 
 export interface TabsNode extends NodeBase, Choices {
   type: "tabs";
-  variant: "line" | "box" | "pill";
+  variant: "default" | "box" | "pill";
   /** 項目ごとの中身。空の tabItem では null。見出しだけを書く `item` の tabs では、全体が null */
   panels: (TabPanel | null)[] | null;
   /** `selected` を書いているか。最初の項目を書き足したことにも気づけるようにする */

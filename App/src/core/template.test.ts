@@ -126,7 +126,7 @@ describe("値の誤り", () => {
     ]);
     expect(b.problems).toEqual([]);
     expect(screen.problems).toEqual([
-      'warning|component="b"|「b」に渡した値で、中に誤りが出ます。「a」に渡した値で、中に誤りが出ます。「variant」に「赤」は指定できません。使える値は primary です',
+      'warning|component="b"|「b」に渡した値で、中に誤りが出ます。「a」に渡した値で、中に誤りが出ます。「variant」に「赤」は指定できません。使える値は default、primary です',
       'warning|component="a"|「a」に渡した値で、中に誤りが出ます。「width」に「小」は指定できません。数値、auto、fill、2fr のような比率のいずれかで指定してください（ほか1件）',
     ]);
   });
