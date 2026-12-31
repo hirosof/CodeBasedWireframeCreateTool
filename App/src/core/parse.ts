@@ -28,6 +28,7 @@ import {
   bindValues,
   childrenNamed,
   expandElement,
+  isGenerated,
   mergeTurns,
   readParams,
   readSets,
@@ -374,12 +375,13 @@ function parseRoot(
   }
 
   /** 普通の部品として置く。中身を入れた column と同じ扱いにする */
-  function placeParts(element: XmlElement, attrs: Attrs, content: ComponentContent): WfNode {
+  function placeParts(element: XmlElement, { name: component, attrs, content }: NonNullable<ReturnType<typeof readUse>>): WfNode {
     const { dialogs: _, ...parts } = content;
     return {
       type: "column",
       direction: "column",
       span: element.span,
+      component,
       ...readSize(attrs),
       margin: parseEdges(attrs.get("margin") ?? "0")!,
       ...parts,
@@ -389,7 +391,7 @@ function parseRoot(
   function placeUse(element: XmlElement): WfNode[] {
     const use = readUse(element);
     if (!use) return [];
-    if (use.content.dialogs.length === 0) return [placeParts(element, use.attrs, use.content)];
+    if (use.content.dialogs.length === 0) return [placeParts(element, use)];
     warn(
       attrSpan(element, "component"),
       `「${use.name}」は <dialog> を入れた共通部品のため、<screen> か <dialog> の直下にだけ書けます`,
@@ -573,6 +575,7 @@ function parseRoot(
           height: AUTO,
           margin: NO_EDGES,
           text: normalize(pending.text),
+          generated: true,
         });
       }
       pending = null;
@@ -661,6 +664,7 @@ function parseRoot(
       span: element.span,
       ...readSize(attrs, OMITTED_SIZE[type]),
       margin: parseEdges(attrs.get("margin") ?? "0")!,
+      ...(isGenerated(element) ? { generated: true as const } : {}),
     };
     switch (type) {
       case "row":
@@ -825,10 +829,10 @@ function parseRoot(
             if (!use.attrs.has(name)) continue;
             warn(attrSpan(child, name), `<dialog> を入れた共通部品の呼び出しでは、「${name}」は使えません`);
           }
-          dialogs.push(...use.content.dialogs);
+          dialogs.push(...use.content.dialogs.map((dialog) => ({ ...dialog, use: child.span })));
           places.push(child.nameSpan);
         } else if (use) {
-          add(child, [placeParts(child, use.attrs, use.content)]);
+          add(child, [placeParts(child, use)]);
         }
       } else {
         const made = readChildren({ ...element, children: [child] });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { WfNode } from "../core/model";
+import { bindPart } from "./parts";
 import { gridStyle, layoutStyle, sizeStyle } from "./style";
 import type { Placement } from "./style";
 import WfChildren from "./WfChildren.vue";
@@ -15,7 +16,7 @@ const size = computed(() => sizeStyle(props.node, props.placement));
 
 <template>
   <!-- 余白や枠線が比率の計算に混ざらないよう、サイズは外枠が受け持つ -->
-  <div :class="['wf-cell', { 'wf-divider': node.type === 'divider' }]" :style="size">
+  <div :ref="(element) => bindPart(element, node)" :class="['wf-cell', { 'wf-divider': node.type === 'divider' }]" :style="size">
     <div v-if="node.type === 'box'" :class="['wf-box', { 'wf-box-group': node.titleOnBorder }]">
       <div v-if="node.titleOnBorder" :class="['wf-group-title', `wf-group-title-${node.titleAlign}`]">
         <div>{{ node.title }}</div>

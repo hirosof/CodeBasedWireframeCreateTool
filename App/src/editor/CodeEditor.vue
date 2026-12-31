@@ -45,6 +45,8 @@ const host = useTemplateRef<HTMLElement>("host");
 let view: EditorView | undefined;
 const canUndo = ref(false);
 const canRedo = ref(false);
+/** カーソルの位置（先頭からの文字数） */
+const cursor = ref(0);
 
 const theme = new Compartment();
 const themeExtension = () => (props.dark ? oneDark : []);
@@ -126,6 +128,7 @@ const createState = (doc: string) =>
       EditorView.updateListener.of((update) => {
         if (update.docChanged) code.value = update.state.doc.toString();
         showHistory(update.state);
+        cursor.value = update.state.selection.main.head;
       }),
     ],
   });
@@ -178,6 +181,7 @@ defineExpose({
   hasFocus,
   canUndo,
   canRedo,
+  cursor,
   undo: () => runFromButton(undo),
   redo: () => runFromButton(redo),
   format: () => runFromButton(formatDocument),
@@ -218,6 +222,7 @@ watch([() => props.entry, code], ([entry, value], [previous]) => {
       });
     }
     showHistory(view.state);
+    cursor.value = view.state.selection.main.head;
     showDiagnostics();
   }
   // 一覧で名前を変えたときなど、外からの変更を反映する。Ctrl+Z では戻さない

@@ -28,6 +28,9 @@ onMounted(() => {
   mountPoint.value = container;
 });
 
+/** 部品を描いている場所 */
+defineExpose({ root: mountPoint });
+
 // 描画が済んでから測る。大きさの監視は、初回の描画と非表示からの復帰のため
 const { height } = useElementSize(host);
 watch(

@@ -65,6 +65,7 @@
   - [7.9 左右の幅](requirements/editor.md#79-左右の幅)
   - [7.10 狭い画面](requirements/editor.md#710-狭い画面)
   - [7.11 指で操作する端末](requirements/editor.md#711-指で操作する端末)
+  - [7.12 部品の大きさを調べる](requirements/editor.md#712-部品の大きさを調べる)
 - [8. エラーと警告](requirements/editor.md#8-エラーと警告)
 - [9. 保存と出力](requirements/editor.md#9-保存と出力)
   - [9.1 操作](requirements/editor.md#91-操作)

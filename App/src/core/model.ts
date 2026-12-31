@@ -35,6 +35,10 @@ interface NodeBase {
   margin: Edges;
   /** 前の部品との間隔（px）。`for` の `gap` があるときだけ、親の `gap` の代わりに使う */
   gapBefore?: number;
+  /** `use` で呼び出した共通部品の名前。中の部品の位置は、共通部品のコードのもの */
+  component?: string;
+  /** 格子のくり返しやセルの文字のために補った部品。コードには書かれていない */
+  generated?: true;
 }
 
 export interface ContainerNode extends NodeBase, Layout {
@@ -226,6 +230,8 @@ export type WfNode =
 export interface Dialog extends Layout {
   position: "center" | "left" | "right" | "top" | "bottom";
   span: Span;
+  /** 共通部品に入れたものなら、呼び出した `use` の位置。span は共通部品のコードのもの */
+  use?: Span;
   /** プレビューで選ぶときの名前。省略時は空文字 */
   name: string;
   /** 書き出すファイル名に、名前の代わりに使う文字。省略時は空文字 */

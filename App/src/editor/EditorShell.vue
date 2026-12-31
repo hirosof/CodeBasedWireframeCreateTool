@@ -28,6 +28,7 @@ import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
 import EntryList from "./EntryList.vue";
 import ImportDialog from "./ImportDialog.vue";
+import InspectionOverlay from "./InspectionOverlay.vue";
 import NameDialog from "./NameDialog.vue";
 import NewDialog from "./NewDialog.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
@@ -53,6 +54,7 @@ import { askNewFile, newRequest } from "./useNewPrompt";
 import { pasteRequest } from "./usePastePrompt";
 import type { CompletionScope } from "./schema";
 import type { Params } from "../core/template";
+import { usePartInspector } from "./usePartInspector";
 import { useReference } from "./useReference";
 import { useNarrow } from "./useNarrow";
 import { colorMode, settings, wireframeDark } from "./useSettings";
@@ -425,6 +427,25 @@ async function toggleScale(event?: MouseEvent) {
   body.scrollTo(x * scale.value - body.clientWidth / 2, y * scale.value - body.clientHeight / 2);
 }
 
+const preview = useTemplateRef("preview");
+const { active: inspecting, inspection, press: pressPart } = usePartInspector({
+  root: () => preview.value?.root,
+  origin: () => previewScreen.value,
+  body: previewBody,
+  layers: dialogLayers,
+  scale,
+  cursor: () => editor.value?.cursor,
+  state: () => {
+    const current = entries.current.value;
+    if (!current || current.broken) return "broken";
+    return current.code === code.value ? "latest" : "stale";
+  },
+  triggers: () => [screen.value, actualHeight.value, previewWidth.value],
+  entry: () => [revision.value, selected.value],
+});
+/** 調べている間は、押す操作を部品選びに使う */
+const pressPreview = (event: MouseEvent) => (inspecting.value ? pressPart(event) : toggleScale(event));
+
 // 左右の幅の割合。ウィンドウが狭い間だけ最小の幅に合わせ、保存した割合は変えない
 const savedRatio = useStorage("wireframe-split", EVEN, settingsStorage);
 const { width: panesWidth } = useElementSize(useTemplateRef("panes"));
@@ -469,6 +490,12 @@ useEventListener(window, "keydown", (event) => {
     // ブラウザのヘルプを開かせない
     event.preventDefault();
     if (!event.repeat && !event.isComposing) handleHelpKey();
+    return;
+  }
+  if (event.key === "Escape") {
+    // 候補やメニューを閉じる操作と、変換の取り消しには反応しない
+    const used = event.defaultPrevented || event.isComposing || document.querySelector("[data-reka-popper-content-wrapper]");
+    if (!used && !settingsOpen.value && !covered.value) inspecting.value = false;
     return;
   }
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -663,6 +690,19 @@ watch(
                 >{{ screenSize.text }}<span class="pane-detail">{{ screenSize.detail }}</span></span
               >
               <UButton
+                v-if="screen"
+                size="xs"
+                :color="inspecting ? 'primary' : 'neutral'"
+                :variant="inspecting ? 'solid' : 'ghost'"
+                icon="i-lucide-square-dashed-mouse-pointer"
+                aria-label="調べる"
+                :aria-pressed="inspecting"
+                title="部品の大きさを調べる"
+                @click="inspecting = !inspecting"
+              >
+                <span v-if="!narrow" class="tool-label">調べる</span>
+              </UButton>
+              <UButton
                 v-if="fitScale < 1"
                 size="xs"
                 color="neutral"
@@ -689,9 +729,9 @@ watch(
             <!-- 縮めても元の大きさの場所を取るため、外側で縮めた後の大きさにする -->
             <div
               v-if="screen"
-              :class="{ fitted: scale < 1 }"
+              :class="['preview-area', { fitted: scale < 1 }]"
               :style="scale < 1 ? { height: `${actualHeight * scale}px` } : {}"
-              @click="toggleScale"
+              @click="pressPreview"
             >
               <div
                 ref="previewScreen"
@@ -699,6 +739,7 @@ watch(
                 :style="scale < 1 ? { transform: `scale(${scale})` } : {}"
               >
                 <WireframePreview
+                  ref="preview"
                   :screen="screen"
                   :dialogs="dialogLayers"
                   :dark="wireframeDark"
@@ -713,6 +754,8 @@ watch(
                   <span class="fold-label">{{ screenSize.exceeded.height }}</span>
                 </div>
               </div>
+              <!-- 数値の文字が縮まないよう、縮める要素の外に描く -->
+              <InspectionOverlay v-if="inspection" :inspection="inspection" />
             </div>
           </div>
           <ReferencePane
@@ -913,7 +956,8 @@ watch(
 
 /* 見出しが狭いときは、サイズの補足を省く */
 @container pane (width < 420px) {
-  .pane-detail {
+  .pane-detail,
+  .tool-label {
     display: none;
   }
 }
@@ -969,6 +1013,10 @@ watch(
   overflow: auto;
   padding: 16px;
   background: var(--ui-bg-accented);
+}
+
+.preview-area {
+  position: relative;
 }
 
 .preview-screen {

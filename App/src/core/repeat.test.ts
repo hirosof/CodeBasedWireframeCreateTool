@@ -11,9 +11,10 @@ const parse = (inner: string) => {
   return { nodes: screen!.children, messages: diagnostics.map(({ message }) => message) };
 };
 
-/** 位置を除いて比べる */
+/** 位置と、何から作った部品かを除いて比べる */
+const IGNORED = ["span", "nameSpan", "component", "generated"];
 const strip = (value: unknown): unknown =>
-  JSON.parse(JSON.stringify(value, (key, item) => (key === "span" || key === "nameSpan" ? undefined : item)));
+  JSON.parse(JSON.stringify(value, (key, item) => (IGNORED.includes(key) ? undefined : item)));
 
 /** くり返さずに書いたものと、同じ表示になるか */
 function same(inner: string, expected: string) {

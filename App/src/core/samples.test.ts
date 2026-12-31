@@ -34,7 +34,7 @@ describe.each(SAMPLES.filter(isProjectSample))("プロジェクトのサンプ�
     const { entries } = split.project;
     const views = createProjectParser()(entries);
     /** 位置を除いて比べる */
-    const strip = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) => (key === "span" ? undefined : item)));
+    const strip = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) => (["span", "use", "component", "generated"].includes(key) ? undefined : item)));
     for (const { id } of entries.filter(({ kind }) => kind === "screen")) {
       const exported = exportScreen(entries, id);
       if ("error" in exported) throw new Error(exported.error);

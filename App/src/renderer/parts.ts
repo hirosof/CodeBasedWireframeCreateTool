@@ -1,0 +1,63 @@
+import type { Dialog, Span, WfNode } from "../core/model";
+
+/*
+ * 描いた要素と、元の部品の対応。部品を調べるモードで使う。
+ * 部品の大きさは、外枠の .wf-cell か、dialog の .wf-dialog が受け持つ。
+ */
+
+export type DrawnPart = WfNode | Dialog;
+
+const drawn = new WeakMap<Element, DrawnPart>();
+
+/** 描くたびに呼び、要素に部品を結び付ける。取り除かれるときは要素が null になる */
+export function bindPart(element: unknown, part: DrawnPart) {
+  if (element instanceof Element) drawn.set(element, part);
+}
+export const drawnPart = (element: Element): DrawnPart | undefined => drawn.get(element);
+
+const isWritten = (part: DrawnPart | undefined): part is DrawnPart =>
+  part !== undefined && !("type" in part && part.generated);
+
+/** イベントの起きた場所の、一番内側の部品。path は内側から並ぶ */
+export function findPart(path: readonly EventTarget[]): Element | null {
+  const found = path.find((target) => target instanceof Element && isWritten(drawn.get(target)));
+  return (found as Element | undefined) ?? null;
+}
+
+/**
+ * コードの position を囲む、一番内側の部品。くり返しでは、同じ場所から描いたものをすべて返す。
+ * layers は表示している dialog で、あれば一番手前の中だけを探す。
+ */
+export function findPartsAt(root: ParentNode, layers: readonly Dialog[], position: number): Element[] {
+  const inside = ({ from, to }: Span) => from <= position && position <= to;
+  const top = layers.at(-1);
+  const area = top ? [...root.querySelectorAll(".wf-dialog")].at(-1) : root.querySelector(".wf-screen-body");
+  if (!area) return [];
+  // 共通部品から来た dialog の中の位置は、共通部品のコードのもの
+  const called = layers.findIndex(({ use }) => use);
+  if (called >= 0) return called === layers.length - 1 && inside(layers[called].use!) ? [area] : [];
+  // 表示していない dialog の中
+  if (top?.dialogs.some(({ use, span }) => inside(use ?? span))) return [];
+
+  /** 共通部品の中に描いたもの */
+  const foreign = new Set<Element>();
+  let best = -1;
+  let found: Element[] = [];
+  for (const element of [...(top ? [area] : []), ...area.querySelectorAll(".wf-cell")]) {
+    const outer = element.parentElement?.closest(".wf-cell");
+    const caller = outer && drawn.get(outer);
+    if (outer && (foreign.has(outer) || (caller && "component" in caller))) {
+      foreign.add(element);
+      continue;
+    }
+    const part = drawn.get(element);
+    if (!isWritten(part) || !inside(part.span)) continue;
+    // 内側の部品ほど、後から始まる
+    if (part.span.from > best) {
+      best = part.span.from;
+      found = [];
+    }
+    if (part.span.from === best) found.push(element);
+  }
+  return found;
+}

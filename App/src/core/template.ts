@@ -288,6 +288,9 @@ const withSpacing = (element: XmlElement, spacing: Spacing | null): XmlElement =
   spacing ? ({ ...element, spacing } as XmlElement) : element;
 export const spacingOf = (element: XmlElement) => (element as XmlElement & { spacing?: Spacing }).spacing ?? null;
 
+/** 格子のくり返しのために補った要素か */
+export const isGenerated = (element: XmlElement) => (element as XmlElement & { generated?: true }).generated === true;
+
 /** 隣り合う2つの部品の間に使う <for> の gap。同じ <for> から並べたものでなければ null */
 export function sharedGap(before: Spacing | null, after: Spacing | null): number | null {
   for (let a = before; a; a = a.outer) {
@@ -446,14 +449,15 @@ export function expandElement(
     }
     if (!grid) return rows.flat(2);
 
-    const build = (name: string, attrs: Record<string, string | null>, children: XmlElement["children"]): XmlElement => ({
+    const build = (name: string, attrs: Record<string, string | null>, children: XmlElement["children"]) => ({
       ...tag,
       name,
       attrs: Object.entries(attrs).flatMap(([attr, value]) =>
         value === null ? [] : [{ name: attr, value, span: tag.nameSpan, valueSpan: tag.nameSpan }],
       ),
       children,
-    });
+      generated: true,
+    }) as XmlElement;
     const cell = (children: XmlElement["children"]) => build("column", { width: "fill" }, children);
     const lines = rows.map((cells, i) => {
       const empty = Array.from({ length: i === rows.length - 1 ? blanks : 0 }, () => cell([]));

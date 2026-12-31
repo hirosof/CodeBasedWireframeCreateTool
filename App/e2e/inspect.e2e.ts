@@ -1,0 +1,184 @@
+import type { Locator } from "@playwright/test";
+import { expect, test } from "./app";
+import type { App } from "./app";
+
+const labelOf = (app: App) => app.preview.locator(".inspection .label");
+const framesOf = (app: App) => app.preview.locator(".inspection .frame");
+const toggle = (app: App) => app.preview.getByRole("button", { name: "調べる", exact: true });
+
+/** コードの行の先頭にカーソルを置く。1行目を1とする */
+async function goToLine(app: App, line: number) {
+  await app.code.press("Control+Home");
+  for (let i = 1; i < line; i++) await app.code.press("ArrowDown");
+  await app.code.press("Home");
+}
+
+async function sameBox(a: Locator, b: Locator) {
+  const [first, second] = [(await a.boundingBox())!, (await b.boundingBox())!];
+  for (const key of ["x", "y", "width", "height"] as const) expect(first[key]).toBeCloseTo(second[key], 0);
+}
+
+test("マウスを重ねた部品の大きさを出し、超えた高さを添える", async ({ app, page }) => {
+  await app.write(
+    `<screen version="1" name="大きさ" width="400" height="400" padding="20" gap="20">
+    <box title="伸びる" height="60" padding="10"><text height="100">伸びる中の文</text></box>
+    <box title="ふつう" width="200" height="80" margin="5" />
+</screen>`,
+  );
+  const stretched = app.preview.locator(".wf-box", { hasText: "伸びる" });
+  await stretched.hover({ position: { x: 5, y: 5 } });
+  await expect(labelOf(app)).toHaveCount(0);
+
+  await toggle(app).click();
+  await expect(toggle(app)).toHaveAttribute("aria-pressed", "true");
+  await stretched.hover({ position: { x: 5, y: 5 } });
+  await expect(labelOf(app)).toHaveText(/^box 360 × [\d.]+（指定 60、\+[\d.]+）$/);
+  await sameBox(framesOf(app), stretched);
+  await app.preview.getByText("伸びる中の文").hover();
+  await expect(labelOf(app)).toHaveText("text 338 × 100");
+  await app.preview.locator(".wf-box", { hasText: "ふつう" }).hover();
+  await expect(labelOf(app)).toHaveText("box 200 × 80");
+
+  // 部品の外では消え、Esc で抜ける
+  await app.code.hover();
+  await expect(labelOf(app)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(toggle(app)).toHaveAttribute("aria-pressed", "false");
+});
+
+test("カーソルがある部品の大きさを出し、書き換えると変わる", async ({ app }) => {
+  await app.write(
+    `<screen version="1" name="カーソル" width="600" height="400">
+    <row>
+        <box title="左" width="fill" />
+        <box title="右" width="100" />
+    </row>
+    <list>
+        <item>項目</item>
+    </list>
+    <row gap="10">
+        <for count="3">
+            <box title="同じ" width="50" />
+        </for>
+    </row>
+</screen>`,
+  );
+  await toggle(app).click();
+  await goToLine(app, 1);
+  await expect(labelOf(app)).toHaveCount(0);
+  // 隙間がなく、マウスでは選べない
+  await goToLine(app, 2);
+  await expect(labelOf(app)).toHaveText(/^row 600 × /);
+  await goToLine(app, 3);
+  await expect(labelOf(app)).toHaveText(/^box 500 × /);
+  await goToLine(app, 7);
+  await expect(labelOf(app)).toHaveText(/^list 600 × /);
+  await goToLine(app, 10);
+  await expect(labelOf(app)).toHaveText(/^row 600 × /);
+  await goToLine(app, 11);
+  await expect(labelOf(app)).toHaveText(/^box 50 × [\d.]+（3個の1つ目）$/);
+  await expect(framesOf(app)).toHaveCount(3);
+
+  // 重ねている間はその部品、外すとカーソルの部品
+  await app.preview.locator(".wf-box", { hasText: "右" }).hover();
+  await expect(labelOf(app)).toHaveText(/^box 100 × /);
+  await app.code.hover();
+  await expect(framesOf(app)).toHaveCount(3);
+
+  await goToLine(app, 4);
+  await app.code.press("End");
+  for (let i = 0; i < 5; i++) await app.code.press("ArrowLeft");
+  await app.code.press("Backspace");
+  await app.code.press("5");
+  await expect(labelOf(app)).toHaveText(/^box 150 × /);
+  await expect(app.problems).toContainText("問題はありません");
+  // XML が壊れている間は、位置が合わないため出さない
+  await app.code.press("Control+End");
+  await app.code.pressSequentially("<a");
+  await expect(labelOf(app)).toHaveCount(0);
+});
+
+test("共通部品は名前を出し、dialog は一番手前だけを調べる", async ({ app }) => {
+  await app.paste(`<project version="1" name="確認">
+    <screen name="一覧" width="390" height="300" padding="10">
+        <use component="カード" />
+        <dialog title="編集" width="480" padding="20"><text>編集の中身</text></dialog>
+        <use component="確認" />
+    </screen>
+    <component name="カード" padding="15"><text>カードの中身</text></component>
+    <component name="確認"><dialog title="確認" width="200" padding="20"><text>確認の中身</text></dialog></component>
+</project>`);
+  await toggle(app).click();
+  await app.preview.locator(".wf-column", { hasText: "カードの中身" }).hover({ position: { x: 3, y: 3 } });
+  await expect(labelOf(app)).toHaveText(/^use「カード」 370 × /);
+  await app.preview.getByText("カードの中身").hover();
+  await expect(labelOf(app)).toHaveText(/^text 340 × /);
+  await app.code.hover();
+  await goToLine(app, 2);
+  await expect(labelOf(app)).toHaveText(/^use「カード」 370 × /);
+  await goToLine(app, 3);
+  await expect(labelOf(app)).toHaveCount(0);
+
+  const select = async (name: string) => {
+    await app.preview.getByRole("combobox", { name: "表示するダイアログ" }).click();
+    await app.page.getByRole("option", { name, exact: true }).click();
+  };
+  await select("編集");
+  await app.code.hover();
+  await expect(labelOf(app)).toHaveText(/^dialog 390 × [\d.]+（幅の指定 480）$/);
+  await goToLine(app, 2);
+  await expect(labelOf(app)).toHaveCount(0);
+  await select("確認");
+  await app.code.hover();
+  await goToLine(app, 4);
+  await expect(labelOf(app)).toHaveText(/^dialog 200 × /);
+});
+
+test("表は全体で1つとし、セルに置いた部品は調べられる", async ({ app }) => {
+  await app.write(
+    `<screen version="1" name="表" width="400" height="300">
+    <table><tr><td width="200">セルの文</td><td><button width="80">直すボタン</button></td></tr></table>
+    <for columns="2" rows="1" gap="20"><text>格子の文</text></for>
+</screen>`,
+  );
+  await toggle(app).click();
+  await app.preview.getByText("セルの文").hover();
+  await expect(labelOf(app)).toHaveText(/^table 400 × /);
+  await app.preview.getByText("直すボタン").hover();
+  await expect(labelOf(app)).toHaveText(/^button 80 × /);
+  await app.preview.getByText("格子の文").first().hover();
+  await expect(labelOf(app)).toHaveText(/^text 190 × /);
+});
+
+test.describe("狭い画面", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("押した部品の、縮める前の大きさを出し、空いた所を押すとカーソルの部品に戻す", async ({ app, page }) => {
+    await app.write(
+      `<screen version="1" name="狭い" width="800" height="600">
+    <row><box title="左" width="fill" height="100" /></row>
+    <box title="下" width="300" height="100" margin="100 0 0 0" />
+</screen>`,
+    );
+    await goToLine(app, 2);
+    const nav = page.getByRole("navigation", { name: "表示の切り替え" });
+    await nav.getByRole("button", { name: "プレビュー", exact: true }).tap();
+    await toggle(app).tap();
+    await expect(labelOf(app)).toHaveText("row 800 × 100");
+    await app.preview.locator(".wf-box", { hasText: "下" }).tap();
+    await expect(labelOf(app)).toHaveText("box 300 × 100");
+    const label = (await labelOf(app).boundingBox())!;
+    expect(label.height).toBeGreaterThan(15);
+    expect(label.x + label.width).toBeLessThanOrEqual(390);
+    // 縮小のまま変わらない
+    await expect(app.preview.getByRole("button", { name: "等倍で表示" })).toBeVisible();
+    await app.preview.locator(".wf-screen-body").tap({ position: { x: 5, y: 150 } });
+    await expect(labelOf(app)).toHaveText("row 800 × 100");
+
+    // 等倍にしても、同じ大きさを出す
+    await app.preview.getByRole("button", { name: "等倍で表示" }).tap();
+    await expect(labelOf(app)).toHaveText("row 800 × 100");
+    await toggle(app).tap();
+    await expect(labelOf(app)).toHaveCount(0);
+  });
+});

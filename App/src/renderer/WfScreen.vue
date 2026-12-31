@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Dialog, Screen } from "../core/model";
+import { bindPart } from "./parts";
 import { dialogStyle, frameInsets, layoutStyle } from "./style";
 import WfChildren from "./WfChildren.vue";
 import WfFrame from "./WfFrame.vue";
@@ -50,7 +51,7 @@ const insets = computed(() => frameInsets(props.screen));
         class="wf-overlay-area"
         :style="screen.height === null ? {} : { alignSelf: 'start', minHeight: `${screen.height}px` }"
       >
-        <div class="wf-dialog" :style="dialogStyle(dialog)">
+        <div :ref="(element) => bindPart(element, dialog)" class="wf-dialog" :style="dialogStyle(dialog)">
           <div v-if="dialog.title" :class="['wf-box-title', `wf-box-title-${dialog.titleAlign}`]">
             <div>{{ dialog.title }}</div>
           </div>
