@@ -149,7 +149,7 @@ const completionScope = computed((): CompletionScope => {
   if (!project.value) return { root: "screen", components: null, folders: [] };
   // 自分自身を呼び出すと循環するため、候補から除く
   const components = new Map<string, Params>();
-  const slots = new Map<string, readonly string[]>();
+  const slots = new Map<string, EntryView["slots"]>();
   for (const { kind, id, name, params, slots: names } of entries.items.value) {
     if (kind === "component" && id !== selected.value && name !== "" && !components.has(name)) {
       components.set(name, params);

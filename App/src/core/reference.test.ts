@@ -103,8 +103,9 @@ it("書ける場所と、中に書けるものを定義から作る", () => {
   expect(describeChildren("project")).toBe("`<screen>`・`<component>`");
   expect(describeChildren("screen")).toBe("すべての部品・`<dialog>`・`<for>`・`<use>`");
   expect(describeChildren("td")).toBe("文字・すべての部品・`<for>`・`<br>`・`<use>`・`<slot>`");
-  expect(describeChildren("use")).toBe("すべての部品・`<set>`・`<content>`・`<for>`・`<use>`・`<slot>`");
-  expect(describeChildren("slot")).toBe("すべての部品・`<for>`・`<use>`");
+  expect(describeChildren("use")).toBe("すべての部品・`<set>`・`<content>`・`<day>`・`<lane>`・`<for>`・`<use>`・`<slot>`");
+  expect(describeChildren("slot")).toBe("すべての部品・`<day>`・`<lane>`・`<for>`・`<use>`");
+  expect(describeChildren("calendar")).toBe("`<day>`・`<for>`・`<slot>`");
   expect(describeParents("content")).toBe("`<use>`");
   expect(describeChildren("tr")).toBe("`<th>`・`<td>`・`<for>`");
   expect(describeChildren("for")).toBe("外側の要素に書けるもの（`<dialog>` を除く）");

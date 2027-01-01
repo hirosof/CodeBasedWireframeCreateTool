@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exportScreen } from "./exchange";
 import { formatXml } from "./format";
-import type { WfNode } from "./model";
+import type { CalendarNode, TimetableNode, WfNode } from "./model";
 import { innerNodes } from "./nodes";
 import { parseScreen } from "./parse";
 import { createProjectParser, splitProject } from "./project";
@@ -125,7 +125,7 @@ describe("差し込み口", () => {
     ['<component name="a"><for count="2"><box><slot/></box></for></component>', "slot|<for> の中に <slot> は書けません"],
     ['<component name="a"><slot><slot name="x"/></slot></component>', "slot|<slot> の中に <slot> は書けません"],
     ['<component name="a"><list><slot/></list></component>', null],
-    ["<screen><slot/></screen>", "slot|<slot> は、<component> の中の、部品を並べられる所にだけ書けます"],
+    ["<screen><slot/></screen>", "slot|<slot> は、<component> の中の、部品を並べられる所と、<calendar>、<timetable> の直下にだけ書けます"],
     ["<screen><content/></screen>", "content|<content> は <use> の直下にだけ書けます"],
   ])("%s を1回だけ警告する", (body, problem) => {
     const { last } = parse(body);
@@ -144,6 +144,140 @@ describe("差し込み口", () => {
     const { last } = parse(`${FRAME}<screen><use component="枠">${inner}</use></screen>`);
     expect(last.problems).toHaveLength(1);
     if (problem) expect(last.problems).toEqual([problem]);
+  });
+});
+
+describe("カレンダーと時間割への差し込み", () => {
+  const CAL = `<component name="月"><param name="month" default="1"/>
+    <box title="2027/{month}"><calendar month="2027/{month}" cellHeight="60"><slot/></calendar></box></component>`;
+  const WEEK = `<component name="週"><timetable date="2027-04-12" days="3"><day date="13"><event>固定</event></day><slot name="予定"><day date="14"><event>代わり</event></day></slot></timetable></component>`;
+  const ROOMS = '<component name="部屋"><timetable><lane title="A"/><slot/><lane title="Z"/></timetable></component>';
+
+  const find = (nodes: readonly WfNode[]): (CalendarNode | TimetableNode)[] =>
+    nodes.flatMap((node) => (node.type === "calendar" || node.type === "timetable" ? [node] : find(innerNodes(node))));
+  const scheduleOf = (body: string) => {
+    const { last } = parse(body);
+    return { node: find(last.screen.children)[0], problems: last.problems };
+  };
+  const daysOf = (node: CalendarNode | TimetableNode) => (node as CalendarNode).weeks.flat().filter((day) => day !== null);
+  const eventsOf = (node: CalendarNode | TimetableNode) =>
+    daysOf(node).flatMap(({ date, bars, children }) => [
+      ...bars.flatMap((bar) => (bar && bar.length > 0 ? [`${date}:${bar.text}x${bar.length}`] : [])),
+      ...children.flatMap((child) => (child.type === "event" ? [`${date}:${child.text}`] : [])),
+    ]);
+
+  it("直接書いた day を、渡した値の月に並べる。日を跨ぐ予定と for も使える", () => {
+    const { node, problems } = scheduleOf(`${CAL}<screen><use component="月"><set name="month" value="4"/>
+      <day date="30"><event>月末</event></day><day date="20"><event to="23">出張</event></day>
+      <for count="2" counter="n"><day date="{n}"><event>定例{n}</event></day></for></use></screen>`);
+    expect(problems).toEqual([]);
+    expect(eventsOf(node)).toEqual(["1:定例1", "2:定例2", "20:出張x4", "30:月末"]);
+    expect(node.open).toBeUndefined();
+  });
+
+  it("同じ書き方を、共通部品に直接書いたときと同じ表示になる", () => {
+    const inner = '<day date="20"><event to="23">出張</event><event>会議</event></day><day date="21"><text>a</text></day>';
+    const given = scheduleOf(`${CAL}<screen><use component="月">${inner}</use></screen>`).node;
+    const own = scheduleOf(`${CAL.replace("<slot/>", inner)}<screen><use component="月"/></screen>`).node;
+    expect(shapeOf(given)).toEqual(shapeOf(own));
+  });
+
+  it("月にない日は、渡した行に警告する", () => {
+    const { problems } = scheduleOf(`${CAL}<screen><use component="月"><set name="month" value="2"/><day date="30"/><day date="27"><event to="31">a</event></day></use></screen>`);
+    expect(problems).toEqual(['date="30"|2027年2月に、30日はありません', 'to="31"|2027年2月に、31日はありません。月末まで描きます']);
+  });
+
+  it("渡さなければ予定のないカレンダーになり、共通部品だけの表示でも枠を出さない", () => {
+    const { views, last } = parse(`${CAL}<screen><use component="月"/></screen>`);
+    expect(last.problems).toEqual([]);
+    for (const { screen } of views) {
+      const [node] = find(screen.children);
+      expect(daysOf(node)).toHaveLength(31);
+      expect(eventsOf(node)).toEqual([]);
+      expect(node.open).toBeUndefined();
+    }
+  });
+
+  it("名前のある差し込み口、代わりの日、次の列へ続く予定", () => {
+    const lanesOf = (body: string) => {
+      const { node, problems } = scheduleOf(`${WEEK}<screen><use component="週">${body}</use></screen>`);
+      expect(problems).toEqual([]);
+      return (node as TimetableNode).lanes.map(({ allDay, events }) => [...allDay, ...events].map(({ text }) => text));
+    };
+    expect(lanesOf("")).toEqual([[], ["固定"], ["代わり"]]);
+    expect(lanesOf('<content name="予定"><day dateOffset="0"><event start="17:00" end="10:00" toOffset="1">夜勤</event></day></content>')).toEqual([["夜勤"], ["固定", "夜勤"], []]);
+    expect(lanesOf('<content name="予定"/>')).toEqual([[], ["固定"], []]);
+  });
+
+  it("lane は、差し込み口の場所に並べる", () => {
+    const { node, problems } = scheduleOf(`${ROOMS}<screen><use component="部屋"><lane title="B"><event start="9:00" end="10:00">a</event></lane><lane title="C"/></use></screen>`);
+    expect(problems).toEqual([]);
+    expect((node as TimetableNode).lanes.map(({ title }) => title)).toEqual(["A", "B", "C", "Z"]);
+    expect((node as TimetableNode).lanes[1].events[0].slotted).toBe(1);
+  });
+
+  it("同じ日が重なれば、コードで先にあるほうを使い、渡した行に警告する", () => {
+    const body = (before: string, after: string) =>
+      `<component name="c"><calendar month="2027-04">${before}<slot/>${after}</calendar></component><screen><use component="c"><day date="5"><event>渡した</event></day></use></screen>`;
+    const own = '<day date="5"><event>元</event></day>';
+    const first = scheduleOf(body(own, ""));
+    expect(eventsOf(first.node)).toEqual(["5:元"]);
+    expect(first.problems).toEqual(['date="5"|5日の <day> は、「c」にもあるため、表示されません']);
+    const second = scheduleOf(body("", own));
+    expect(eventsOf(second.node)).toEqual(["5:渡した"]);
+    expect(second.problems).toEqual(['date="5"|5日の <day> は、「c」にもあります。ここに書いたほうを使います']);
+    const twice = scheduleOf(`${CAL}<screen><use component="月"><day date="5"><event>1</event></day><day date="5"><event>2</event></day></use></screen>`);
+    expect(eventsOf(twice.node)).toEqual(["5:1"]);
+    expect(twice.problems).toEqual(['date="5"|5日の <day> が複数あります。最初のものを使います']);
+  });
+
+  it.each([
+    ["月", "<text>a</text>", "text|「月」の名前のない <slot> は <calendar> の中にあるため、渡せるのは <day> だけです"],
+    ["月", "<event>a</event>", "event|「月」の名前のない <slot> は <calendar> の中にあるため、渡せるのは <day> だけです"],
+    ["月", "<abc/>", "abc|<abc> という要素はありません"],
+    ["部屋", '<day date="1"/>', "day|「部屋」の名前のない <slot> は <timetable> の中にあるため、渡せるのは <lane> だけです"],
+    ["週", '<content name="予定"><lane title="a"/></content>', "lane|「週」の「予定」という <slot> は <timetable> の中にあるため、渡せるのは <day> だけです"],
+    ["枠", '<day date="1"/>', "day|「枠」の名前のない <slot> は、部品を並べる所にあるため、<day> は使えません。<calendar> か <timetable> の直下の差し込み口でだけ使えます"],
+    ["週", '<day date="13"/>', "day|「週」に名前のない <slot> がないため、<use> に直接書いた部品は表示されません"],
+    ["ない", '<day date="1"/>', 'component="ない"|「ない」という共通部品はありません'],
+  ])("%s に %s を渡したら、1回だけ警告する", (name, inner, problem) => {
+    expect(parse(`${CAL}${WEEK}${ROOMS}${FRAME}<screen><use component="${name}">${inner}</use></screen>`).last.problems).toEqual([problem]);
+  });
+
+  it("外枠を重ねて、次の共通部品のカレンダーへ渡せる。日の中の差し込み口も使える", () => {
+    const outer = '<component name="外"><use component="月"><day date="3"><event>外</event><slot name="日の中"/></day><slot/></use></component>';
+    const source = `${CAL}${outer}<screen><use component="外"><day date="4"><event>画面</event></day><content name="日の中"><text>x</text></content></use></screen>`;
+    const { node, problems } = scheduleOf(source);
+    expect(problems).toEqual([]);
+    expect(eventsOf(node)).toEqual(["3:外", "4:画面"]);
+    const days = daysOf(node);
+    expect([days[2].slotted, days[3].slotted]).toEqual([1, 2]);
+    expect(days[2].children[1]).toMatchObject({ text: "x", slotted: 1 });
+    expect(parse(`${CAL}${outer}`).views[1].problems).toEqual([]);
+  });
+
+  it("for の中には書けない", () => {
+    expect(parse('<component name="a"><calendar month="2027-04"><for count="2"><slot/></for></calendar></component>').last.problems).toEqual(["slot|<for> の中に <slot> は書けません"]);
+  });
+
+  it.each([
+    '<use component="月" width="300"><set name="month" value="4"/><day date="20"><event to="23">出張</event></day><day date="5"><event>a</event></day></use>',
+    '<use component="月"/>',
+    '<use component="月"><for count="3" counter="n"><day date="{n}"><event>{n}</event></day></for></use>',
+    '<use component="週"/>',
+    '<use component="週"><content name="予定"><day date="12"><event start="17:00" end="10:00" toOffset="1">夜勤</event></day></content></use>',
+    '<use component="部屋"><lane title="B"><event>a</event></lane></use>',
+    '<use component="外"><day date="4"><use component="部屋"/></day></use>',
+  ])("%s を、画面と同じ表示になるように書き出す", (body) => {
+    const outer = '<component name="外"><use component="月"><day date="3"><event>外</event></day><slot/></use></component>';
+    const { entries, last } = parse(`${CAL}${WEEK}${ROOMS}${outer}<screen width="400">${body}</screen>`);
+    expect(last.problems).toEqual([]);
+    const result = exportScreen(entries, entries.at(-1)!.id);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.source).not.toMatch(/<(slot|content|use|set)\b/);
+    const exported = parseScreen(result.source);
+    expect(exported.diagnostics).toEqual([]);
+    expect(shapeOf(exported.screen)).toEqual(shapeOf(last.screen));
   });
 });
 

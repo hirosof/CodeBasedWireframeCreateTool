@@ -146,6 +146,7 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 ```
 
 - 渡さなかった差し込み口には、何も表示しない。`<slot>` の中に部品を書いておくと、代わりにそれを表示する
+- `<calendar>` と `<timetable>` の直下にも `<slot />` を書ける。月や時間の設定を共通にし、予定だけを画面ごとに変えるときに使う。渡すのは `<day>`（会議室などの列なら `<lane>`）で、`<event>` だけは渡せない
 - `<dialog>` は差し込めない。`<use>` の中ではなく、`<screen>` の直下に並べて書く
 
 ### 共通部品だけを頼まれたら
@@ -345,7 +346,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 - 共通メニューの選択中の項目は、画面ごとに `<use component="メニュー" selected="設定" />` のように書く。共通部品の中で呼び出した、別の共通部品のメニューにも届く。どれも選ばない画面では `<component>` の側の `selected` が残るため、`<component>` の中の `<menu>` には書かない
 - 詳細や編集など、メニューに項目がない画面では、その画面の元になる項目（商品詳細なら「商品一覧」）を選択中にする
 - 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
-- `<slot>` は、`<component>` の中の、部品を並べられる所にだけ書く。`<for>` の中や、`<list>`・`<table>` などの直下には書けない。同じ名前の `<slot>` は1つだけにする
+- `<slot>` は、`<component>` の中の、部品を並べられる所と、`<calendar>`・`<timetable>` の直下にだけ書く。`<for>` の中や、`<list>`・`<table>` などの直下には書けない。同じ名前の `<slot>` は1つだけにする
 - `<use>` の中に書いた部品の `{名前}` は、書いた側の値になる。共通部品の `<param>` は使えない
 - 共通部品に渡す値は、`<use>` の属性ではなく、中の `<set name="…" value="…" />` で書く
 - `{名前}` は、`<param>` か、外側の `<for>` の `counter` などで宣言した所でだけ使える。`{n+1}` のような計算や、条件による出し分けはできない
@@ -1439,7 +1440,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 月のカレンダー。
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
-- 中に書けるもの：`<day>`・`<for>`
+- 中に書けるもの：`<day>`・`<for>`・`<slot>`
 - 日付の並びは、自動で決まります。中身のある日だけを `<day>` で書きます。
 - 予定を見せるカレンダーには `cellHeight` を書きます。日付を選ぶだけなら省きます。
 - 画面いっぱいに広げるには、`height="fill"` と `cellHeight="fill"` を書きます。
@@ -1483,7 +1484,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 時刻で並べる予定表。
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
-- 中に書けるもの：`<day>`・`<lane>`・`<for>`
+- 中に書けるもの：`<day>`・`<lane>`・`<for>`・`<slot>`
 - 日付の列は、`date` と `days` で作ります。見出しは自動で並びます。予定のある日だけを `<day>` で書きます。
 - 会議室や担当者ごとの列は、`date` を書かずに `<lane>` で並べます。
 - 予定は `<event>` に時刻を書きます。位置と高さは、自動で決まります。
@@ -1828,7 +1829,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 カレンダーと時間割の、1日の中身。
 
-- 書ける場所：`<calendar>`・`<timetable>`・`<for>`
+- 書ける場所：`<calendar>`・`<timetable>`・`<for>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：すべての部品・`<event>`・`<for>`・`<use>`・`<slot>`
 - `<calendar>` か、`date` のある `<timetable>` の中に、中身のある日だけを書きます。
 - 予定は `<event>` で書きます。`<calendar>` では、勤怠の時刻や印など、ほかの部品も書けます。書いた順に縦に並びます。
@@ -1853,7 +1854,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 時間割の、日付ではない1列。
 
-- 書ける場所：`<timetable>`・`<for>`
+- 書ける場所：`<timetable>`・`<for>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：`<event>`・`<for>`
 - `<timetable>` の中に、列の数だけ書きます。中には `<event>` だけを書けます。
 - 日付の列には `<day>` を使います。見出しと曜日を書かずに済みます。
@@ -2038,7 +2039,7 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 共通部品を呼び出して置く。
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
-- 中に書けるもの：すべての部品・`<set>`・`<content>`・`<for>`・`<use>`・`<slot>`
+- 中に書けるもの：すべての部品・`<set>`・`<content>`・`<day>`・`<lane>`・`<for>`・`<use>`・`<slot>`
 - `.wfproj` で使えます。`component` の値は、補完で共通部品の名前から選べます。
 - 中身を入れた `<column>` と同じように並びます。
 - `<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。
@@ -2198,12 +2199,13 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 
 共通部品の中の、画面ごとに中身を変えられる場所（差し込み口）。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<content>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<calendar>`・`<timetable>`・`<dialog>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<content>`
+- 中に書けるもの：すべての部品・`<day>`・`<lane>`・`<for>`・`<use>`
 - `<component>` の中で、部品を並べられる所に書きます。`<for>` の中と、`<list>` や `<table>` などの直下には書けません。
+- `<calendar>` と `<timetable>` の直下にも書けます。そこに差し込めるのは、部品ではなく、`<day>` か `<lane>` です。
 - 差し込んだ部品は、そこに直接書いたのと同じように並びます。幅や高さの `fill` も、そのまま使えます。
 - 中に部品を書いておくと、何も渡されなかったときに、代わりに表示します。書かなければ、何も表示しません。
-- 共通部品だけを表示しているときは、空の差し込み口の場所を、点線の枠で示します。
+- 共通部品だけを表示しているときは、空の差し込み口の場所を、点線の枠で示します。`<calendar>` と `<timetable>` の直下では、枠を出しません。
 - 文字や値だけを変えるには、`<param>` を使います。
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -2234,13 +2236,39 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 </screen>
 ```
 
+共通部品：
+
+```xml
+<component name="月の予定">
+    <param name="月" default="1" />
+    <box title="2027年{月}月" titleAlign="center" padding="8">
+        <calendar month="2027/{月}" cellHeight="48">
+            <slot />
+        </calendar>
+    </box>
+</component>
+```
+
+画面：
+
+```xml
+<screen name="予定" width="480" height="auto" padding="8">
+    <use component="月の予定">
+        <set name="月" value="4" />
+        <day date="5"><event>会議</event></day>
+        <day date="20"><event to="23">出張</event></day>
+    </use>
+</screen>
+```
+
 ### content
 
 名前の付いた差し込み口に渡す中身。
 
 - 書ける場所：`<use>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
+- 中に書けるもの：すべての部品・`<day>`・`<lane>`・`<for>`・`<use>`・`<slot>`
 - `<use>` の直下に書きます。名前のない `<slot>` に渡す部品は、`<content>` で囲まず、`<use>` に直接書きます。
+- 差し込み口が `<calendar>` か `<timetable>` の直下にあれば、`<day>` か `<lane>` を書きます。共通部品に同じ日があると警告し、コードで先にあるほうを使います。
 - 中の `{名前}` は、`<content>` を書いた側の値や番号になります。共通部品の `<param>` は使えません。
 - `<dialog>` は渡せません。`<screen>` の直下に書きます。
 - 中を空にすると、`<slot>` に書いた代わりの中身も表示しません。

@@ -72,6 +72,9 @@ export function listWeeks(target: { year: number; month: number }, weekStart: We
 }
 
 /** 最初の日から続く日と、列の見出し。月の変わり目だけ、月も書く */
+/** 日付から作る、timetable の列 */
+export type PlainColumn = ReturnType<typeof listDates>[number];
+
 export function listDates({ year, month, date }: PlainDate, count: number, style: WeekdayStyle) {
   return Array.from({ length: count }, (_, i) => {
     const day = new Date(0);
@@ -96,7 +99,7 @@ export interface Period {
 }
 
 /** 日を跨ぐ予定。from と to は日の番号で、to の日も含む */
-export type LongEvent = EventContent & Period & Pick<EventBar, "span">;
+export type LongEvent = EventContent & Period & Pick<EventBar, "span" | "slotted">;
 
 /** 日を跨ぐ予定を、first から count 日分の中で切り、日ごとの段に置く。早く始まるもの、長いものほど上になる */
 export function layBars(events: readonly LongEvent[], first: number, count: number): BarRows[] {

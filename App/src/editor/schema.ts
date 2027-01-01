@@ -5,7 +5,8 @@ import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import { escapeAttr } from "../core/newFile";
 import { ELEMENT_DOCS, findAttrDoc, isElementName, plainText } from "../core/reference";
-import { ALL_ELEMENTS, ELEMENTS } from "../core/spec";
+import type { SlotKind } from "../core/model";
+import { ALL_ELEMENTS, ELEMENTS, PART_NAMES } from "../core/spec";
 import type { AttrSpec } from "../core/spec";
 import type { Params } from "../core/template";
 import type { SyntaxNode } from "@lezer/common";
@@ -18,8 +19,8 @@ export interface CompletionScope {
   root: "screen" | "component" | "project";
   /** 呼び出せる共通部品の名前と、渡せる値。1画面のファイルでは null にし、use を候補に出さない */
   components: ReadonlyMap<string, Params> | null;
-  /** 共通部品の名前と、名前の付いた差し込み口 */
-  slots?: ReadonlyMap<string, readonly string[]>;
+  /** 共通部品の名前と、その差し込み口の名前と入るもの */
+  slots?: ReadonlyMap<string, ReadonlyMap<string, SlotKind>>;
   /** 今あるフォルダーの名前。root と同じ種類のもの */
   folders: readonly string[];
 }
@@ -57,6 +58,27 @@ function unusableInFor(state: EditorState, pos: number): string[] {
   return ALL_ELEMENTS.for.children.filter((name) => !usable.includes(name)).flatMap((name) => [name, `<${name}`]);
 }
 
+const readName = (state: EditorState, node: SyntaxNode, attr: string) => (readAttr(state, node, attr) ?? "").replace(/\s+/g, " ").trim();
+
+/** 差し込む中身を書く所の候補のうち、その差し込み口に入らないもの */
+function unusableInSlot(state: EditorState, pos: number, { slots }: CompletionScope): string[] {
+  const names = enclosingNames(state, pos);
+  const owner = names.find((name) => name !== "for");
+  if (owner !== "use" && owner !== "content" && owner !== "slot") return [];
+  const element = closest(syntaxTree(state).resolveInner(pos, -1), (node) => isElement(node) && nameOf(state, node) === owner);
+  let kind: SlotKind | undefined;
+  if (owner === "slot") {
+    const parent = names[names.indexOf("slot") + 1];
+    if (parent === "calendar" || parent === "timetable") kind = parent;
+  } else if (element) {
+    const use = owner === "use" ? element : closest(element.parent, (node) => isElement(node) && nameOf(state, node) === "use");
+    const slot = owner === "use" ? "" : readName(state, element, "name");
+    kind = use ? slots?.get(readName(state, use, "component"))?.get(slot) : undefined;
+  }
+  const usable: readonly string[] = kind === "calendar" ? ["day"] : kind === "timetable" ? ["day", "lane"] : [...PART_NAMES, "use"];
+  return [...PART_NAMES, "use", "day", "lane"].filter((name) => !usable.includes(name)).flatMap((name) => [name, `<${name}`]);
+}
+
 /** カーソルが set か content の name の値にあるときの、渡す先の候補。ほかの場所では null */
 function listTargetNames(state: EditorState, pos: number, { components, slots }: CompletionScope): Completion[] | null {
   const isUse = (node: SyntaxNode) => isElement(node) && nameOf(state, node) === "use";
@@ -68,17 +90,17 @@ function listTargetNames(state: EditorState, pos: number, { components, slots }:
   if (!attr || state.sliceDoc(attr.from, attr.to) !== "name" || (element !== "set" && element !== "content")) return null;
   const use = closest(target!.parent, isUse);
   if (!use) return [];
-  const component = (readAttr(state, use, "component") ?? "").replace(/\s+/g, " ").trim();
+  const component = readName(state, use, "component");
   const names: [name: string, detail?: string][] =
     element === "set"
       ? [...(components?.get(component) ?? [])].map(([name, param]) => [name, describeParam(param)])
-      : (slots?.get(component) ?? []).map((name) => [name]);
+      : [...(slots?.get(component)?.keys() ?? [])].filter((name) => name !== "").map((name) => [name]);
 
   // 書きかけの要素が閉じていないと、後ろの要素はその中にあるように読まれるため、深さによらず集める
   const written = new Set<string>();
   use.cursor().iterate(({ node }) => {
     if (!isElement(node) || node.from === target!.from || nameOf(state, node) !== element) return;
-    if (closest(node.parent, isUse)?.from === use.from) written.add((readAttr(state, node, "name") ?? "").replace(/\s+/g, " ").trim());
+    if (closest(node.parent, isUse)?.from === use.from) written.add(readName(state, node, "name"));
   });
   return names
     .filter(([name]) => !written.has(name))
@@ -126,7 +148,8 @@ export function createCompletionSource(scope: CompletionScope): CompletionSource
       if (names.length === 0) return null;
       found = { ...found, options: names };
     }
-    const unusable = [...unusableInItem(context.state, context.pos), ...unusableInFor(context.state, context.pos)];
+    const { state, pos } = context;
+    const unusable = [...unusableInItem(state, pos), ...unusableInFor(state, pos), ...unusableInSlot(state, pos, scope)];
     const result = found && {
       ...found,
       options: found.options.filter(({ label }) => !unusable.includes(label)),

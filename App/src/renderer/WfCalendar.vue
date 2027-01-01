@@ -23,10 +23,10 @@ const cellStyle = computed(() => {
 /** 書いていない日は、カレンダー全体として調べる。日を跨ぐ予定が通っていれば、伸びた理由になるため、その始まりの日として調べる */
 const drawnDay = (day: CalendarDay | null): DrawnDay | null => {
   const { cellHeight } = props.node;
-  const passing = day?.bars.find((bar) => bar !== null)?.span;
-  const span = day?.span ?? passing;
-  if (!span) return null;
-  return { type: "day", span, passing: !day?.span, cellHeight: typeof cellHeight === "number" ? cellHeight : null };
+  const source = day?.span ? day : day?.bars.find((bar) => bar !== null);
+  if (!source?.span) return null;
+  const { span, slotted } = source;
+  return { type: "day", span, slotted, passing: !day?.span, cellHeight: typeof cellHeight === "number" ? cellHeight : null };
 };
 </script>
 

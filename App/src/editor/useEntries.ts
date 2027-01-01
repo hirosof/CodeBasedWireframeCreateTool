@@ -1,6 +1,6 @@
 import { watchDebounced } from "@vueuse/core";
 import { computed, shallowRef, watch } from "vue";
-import type { Diagnostic, Screen } from "../core/model";
+import type { Diagnostic, Screen, SlotKind } from "../core/model";
 import { createProjectParser, splitProject } from "../core/project";
 import type { EntryKind, EntrySource } from "../core/project";
 import type { Params } from "../core/template";
@@ -22,8 +22,8 @@ export interface EntryView {
   broken: boolean;
   /** 共通部品に渡せる値 */
   params: Params;
-  /** 共通部品の、名前の付いた差し込み口 */
-  slots: readonly string[];
+  /** 共通部品の差し込み口の名前と、入るもの */
+  slots: ReadonlyMap<string, SlotKind>;
   diagnostics: Diagnostic[];
 }
 

@@ -252,6 +252,40 @@ test("差し込んだ部品は、画面の部品として調べられ、コー�
   await jumped('<useQ component="確認"');
 });
 
+test("カレンダーに差し込んだ日と予定は、画面のコードへ移る", async ({ app }) => {
+  await app.paste(`<project version="1" name="確認">
+    <screen name="一覧" width="700" height="auto">
+        <use component="月">
+            <day date="5"><event>朝会</event><button>追加</button></day>
+            <day date="20"><event to="22">出張</event></day>
+        </use>
+        <use component="週"><day date="13"><event start="9:00" end="11:00">面談</event></day></use>
+    </screen>
+    <component name="月"><box title="4月"><calendar month="2027-04" cellHeight="60"><day date="1"><event>元からの予定</event></day><slot /></calendar></box></component>
+    <component name="週"><timetable date="2027-04-12" days="2"><slot /></timetable></component>
+</project>`);
+  await expect(app.problems).toContainText("問題はありません");
+  const active = app.code.locator(".cm-activeLine");
+  await toggle(app).click();
+  await app.preview.getByText("面談").click();
+  await expect(active).toContainText("面談");
+  await app.preview.getByText("朝会").click();
+  await expect(active).toContainText('date="5"');
+  await app.preview.getByText("元からの予定").click();
+  await expect(active).toContainText('<use component="月">');
+  // 跨ぐ予定が通る日からも、始まりの日へ移る
+  await app.preview.locator(".wf-day", { hasText: /^22$/ }).click({ position: { x: 5, y: 5 } });
+  await expect(active).toContainText('date="20"');
+  await app.preview.getByRole("button", { name: "追加" }).or(app.preview.getByText("追加", { exact: true })).first().click();
+  await expect(active).toContainText("追加");
+
+  await app.code.hover();
+  await goToLine(app, 3);
+  await expect(labelOf(app)).toHaveText(/^day /);
+  await goToLine(app, 2);
+  await expect(labelOf(app)).toHaveText(/^use「月」 700 × /);
+});
+
 test.describe("狭い画面", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

@@ -10,6 +10,8 @@ import type { Dialog, Span, WfNode } from "../core/model";
 export interface DrawnDay {
   type: "day";
   span: Span;
+  /** 差し込んだ日なら、NodeBase の slotted と同じ */
+  slotted?: number;
   /** `<day>` を書いていないが、span の日から続く予定が通っているか */
   passing: boolean;
   /** マスの高さ（px）。数値で指定していなければ null */
@@ -20,6 +22,7 @@ export interface DrawnDay {
 export interface DrawnEvent {
   type: "event";
   span: Span;
+  slotted?: number;
   /** 表示している長さ（分） */
   minutes: number;
 }
@@ -112,7 +115,7 @@ export function findPartsAt(root: ParentNode, layers: readonly Dialog[], positio
   let best = -1;
   let found: Element[] = [];
   for (const element of [...(top ? [area] : []), ...area.querySelectorAll(".wf-cell, .wf-day, .wf-event-timed")]) {
-    const outer = element.parentElement?.closest(".wf-cell");
+    const outer = element.parentElement?.closest(".wf-cell, .wf-day");
     const part = drawn.get(element);
     if (!part) continue;
     const depth = ((outer && depths.get(outer)) ?? base) - levelsUp(part);

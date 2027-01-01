@@ -13,25 +13,32 @@ import type {
   Layout,
   ListContent,
   MenuContent,
+  OpenCalendar,
+  OpenTimetable,
   ParseResult,
   PreviewSize,
+  ScheduleItem,
   Screen,
   ScreenFrame,
+  SlotKind,
   Span,
   TableCell,
   TabPanel,
   TabsNode,
   TextAlign,
-  TimetableEvent,
+  TimedEvent,
   TimetableLane,
   TimetableNode,
   TitleAlign,
   WfNode,
+  WrittenDay,
 } from "./model";
-import { countDays, formatTime, DEFAULT_HOUR_HEIGHT, layBars, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide, splitByDay, DAY_MINUTES } from "./schedule";
-import type { LongEvent, Period, WeekStart, WeekdayStyle } from "./schedule";
+import { countDays, formatTime, DEFAULT_HOUR_HEIGHT, listDates, listWeekdays, parseDate, parseMonth, parseTime, splitByDay, DAY_MINUTES } from "./schedule";
+import type { LongEvent, Period, PlainColumn, WeekStart, WeekdayStyle } from "./schedule";
+import { flattenItems, layLanes, layWeeks } from "./scheduleItems";
 import { findItems, hasSelectable, selectItem } from "./selectItem";
-import { closeSlots, fillSlots } from "./slots";
+import { closeSlots, fillSlots, findOpenNodes } from "./slots";
+import type { GivenSlots, OpenNode, SlotContent } from "./slots";
 import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 import type { ElementSpec } from "./spec";
 import {
@@ -68,7 +75,7 @@ function describeMisplaced(name: string): string {
   if (name === "use") return "<use> はここには書けません";
   if (name === "param") return "<param> は <component> の直下にだけ書けます";
   if (name === "set") return "<set> は <use> の中にだけ書けます";
-  if (name === "slot") return "<slot> は、<component> の中の、部品を並べられる所にだけ書けます";
+  if (name === "slot") return "<slot> は、<component> の中の、部品を並べられる所と、<calendar>、<timetable> の直下にだけ書けます";
   if (name === "content") return "<content> は <use> の直下にだけ書けます";
   if (name === "project") return "<project> は .wfproj の最上位にだけ書けます";
   if (name === "component") return "<component> は <project> の直下にだけ書けます";
@@ -136,8 +143,8 @@ export type FindComponent = (name: string) => CallableComponent | "unknown" | "b
 
 export interface CallableComponent {
   params: Params;
-  /** 差し込み口の名前。名前のないものは空文字 */
-  slots: ReadonlySet<string>;
+  /** 差し込み口の名前と、入るもの。名前のないものは空文字 */
+  slots: ReadonlyMap<string, SlotKind>;
   /** 値を渡したときの中身、中のくり返しの回数、渡したために出る誤り */
   call(passed: Values): { content: ComponentContent; turns: number; problems: Diagnostic[] };
 }
@@ -147,9 +154,6 @@ export const COMPONENT_PROBLEMS = {
   broken: "は XML に誤りがあるため、表示できません",
   cycle: "は、この共通部品を呼び出しています。循環する呼び出しは表示できません",
 };
-
-/** 横に並べる前の、時刻のある予定 */
-type TimedEvent = Omit<TimetableEvent, "index" | "count">;
 
 /** 1画面の XML を画面データに変換する */
 export function parseScreen(source: string, find: FindComponent = () => "unknown"): ParseResult {
@@ -226,7 +230,7 @@ export function parseComponent(
 ): {
   content: ComponentContent | null;
   params: Params;
-  slots: ReadonlySet<string>;
+  slots: ReadonlyMap<string, SlotKind>;
   turns: number;
   preview: PreviewSize;
   diagnostics: Diagnostic[];
@@ -250,7 +254,7 @@ interface ItemSource {
   open: boolean;
 }
 
-type RootResult = { params: Params; slots: ReadonlySet<string>; turns: number; diagnostics: Diagnostic[] } & (
+type RootResult = { params: Params; slots: ReadonlyMap<string, SlotKind>; turns: number; diagnostics: Diagnostic[] } & (
   | { root: null; attrs: null; content: null }
   | { root: XmlElement; attrs: Attrs; content: ComponentContent }
 );
@@ -263,7 +267,7 @@ function parseRoot(
 ): RootResult {
   const { root: written, errors } = parseXml(source, rootName);
   const failed = (diagnostics: Diagnostic[]) =>
-    ({ root: null, attrs: null, content: null, params: new Map(), slots: new Set<string>(), turns: 0, diagnostics }) as const;
+    ({ root: null, attrs: null, content: null, params: new Map(), slots: new Map<string, SlotKind>(), turns: 0, diagnostics }) as const;
   if (!written) return failed(errors);
   if (written.name !== rootName) {
     const message = `最上位の要素は <${rootName}> にしてください（現在は <${written.name}>）`;
@@ -278,8 +282,8 @@ function parseRoot(
   const fail = add("error");
   /** くり返した回数。呼び出した共通部品の中の分も足す */
   let turns = 0;
-  /** 読み取った差し込み口の名前。書いた順に並ぶ */
-  const slots = new Set<string>();
+  /** 読み取った差し込み口の名前と、入るもの。書いた順に並ぶ */
+  const slots = new Map<string, SlotKind>();
   let insideSlot = false;
 
   /** 共通部品の param を読む。param は部品ではないため除く */
@@ -346,52 +350,128 @@ function parseRoot(
     return nodes;
   }
 
-  /** 差し込み口を、呼び出した側で中身と入れ替えるための目印にする */
-  function readSlot(element: XmlElement): WfNode[] {
+  /** 差し込み口の名前を確かめ、代わりの中身を read で読む。使えない差し込み口なら null */
+  function openSlot<T>(element: XmlElement, kind: SlotKind, read: () => T): { slot: string; inner: T } | null {
     const attrs = readAttrs(element, PROJECT_SPECS.slot);
     if (turnOf(element.span) || insideSlot) {
       warn(element.nameSpan, `<${insideSlot ? "slot" : "for"}> の中に <slot> は書けません`);
-      return [];
+      return null;
     }
-    const name = normalize(attrs.get("name") ?? "");
-    if (slots.has(name)) {
-      warn(attrSpan(element, "name"), `${name === "" ? "名前のない" : `「${name}」という`} <slot> が、ほかにもあります。最初のものを使います`);
-      return [];
+    const slot = normalize(attrs.get("name") ?? "");
+    if (slots.has(slot)) {
+      warn(attrSpan(element, "name"), `${slot === "" ? "名前のない" : `「${slot}」という`} <slot> が、ほかにもあります。最初のものを使います`);
+      return null;
     }
-    slots.add(name);
+    slots.set(slot, kind);
     insideSlot = true;
-    const children = readChildren(element);
+    const inner = read();
     insideSlot = false;
+    return { slot, inner };
+  }
+
+  /** 差し込み口を、呼び出した側で中身と入れ替えるための目印にする */
+  function readSlot(element: XmlElement): WfNode[] {
+    const opened = openSlot(element, "part", () => readParts(element, "<slot>"));
+    if (!opened) return [];
     return [
       {
         type: "column",
         direction: "column",
         span: element.span,
-        slot: name,
+        slot: opened.slot,
         ...readSize(new Map(), { width: "fill" }),
         margin: parseEdges("0")!,
         ...readLayout(new Map()),
-        children,
+        children: opened.inner,
       },
     ];
   }
 
-  /** 差し込む中身を、名前ごとに読む。名前のない差し込み口には、use に直接書いた部品を入れる */
-  function readContents(element: XmlElement) {
-    const contents = new Map<string, { nodes: WfNode[]; span: Span }>();
-    const direct = element.children.filter((child) => child.kind === "text" || (child.name !== "set" && child.name !== "content"));
-    const nodes = readChildren({ ...element, children: direct });
-    const first = direct.find((child) => child.kind === "element");
-    if (first) contents.set("", { nodes, span: first.nameSpan });
-    for (const content of childrenNamed(element, "content")) {
-      const name = normalize(readAttrs(content, PROJECT_SPECS.content).get("name") ?? "");
-      const nodes = readChildren(content);
-      const span = attrSpan(content, "name");
-      if (name === "") warn(span, "「name」に、<slot> の名前を書いてください。名前のない <slot> には、<use> に直接書いた部品が入ります");
-      else if (contents.has(name)) warn(span, `「${name}」に渡す <content> が、ほかにもあります。最初のものを使います`);
-      else contents.set(name, { nodes, span });
+  const isScheduleChild = (child: XmlElement["children"][number]) => child.kind === "element" && (child.name === "day" || child.name === "lane");
+
+  /** 部品を並べる差し込み口の中身を読む。owner は警告に出す名前で、null なら、渡す先が分からないため日と列を警告しない */
+  function readParts(element: XmlElement, owner: string | null): WfNode[] {
+    for (const child of element.children) {
+      if (owner === null || child.kind === "text" || !isScheduleChild(child)) continue;
+      warn(child.nameSpan, `${owner} は、部品を並べる所にあるため、<${child.name}> は使えません。<calendar> か <timetable> の直下の差し込み口でだけ使えます`);
     }
-    return contents;
+    return readChildren({ ...element, children: element.children.filter((child) => !isScheduleChild(child)) });
+  }
+
+  /** calendar か timetable の直下の差し込み口に渡した、日や列を読む */
+  function readGivenItems(element: XmlElement, owner: string, node: OpenNode): ScheduleItem[] {
+    const allowed: readonly string[] = node.type === "calendar" ? ["day"] : node.open.allowed;
+    const names = allowed.map((name) => `<${name}>`).join(" か ");
+    const written = element.children.filter((child): child is XmlElement => {
+      if (child.kind === "text") {
+        if (child.text.trim() !== "") warn(child.span, `<${element.name}> に直接書いた文字は表示されません。${names} で囲んでください`);
+        return false;
+      }
+      if (allowed.includes(child.name) || (child.name === "slot" && rootName === "component")) return true;
+      const known = Object.hasOwn(ELEMENTS, child.name) || child.name === "use";
+      warn(child.nameSpan, known ? `${owner} は <${node.type}> の中にあるため、渡せるのは ${names} だけです` : describeMisplaced(child.name));
+      return false;
+    });
+    return node.type === "calendar"
+      ? readCalendarDays(written, node.open.month)
+      : readLaneItems(written, { from: node.from, to: node.to }, node.open.dates);
+  }
+
+  /** 差し込む中身を、名前ごとに読む。名前のない差し込み口には、use に直接書いたものを入れる。called がなければ、渡す先が分からない */
+  function readContents(
+    element: XmlElement,
+    called?: { name: string; slots: ReadonlyMap<string, SlotKind>; content: ComponentContent },
+  ): Map<string, SlotContent> {
+    const opens = called ? findOpenNodes(called.content) : [];
+    const given = new Map<string, SlotContent>();
+    const used = new Set<string>();
+    const read = (from: XmlElement, slot: string): SlotContent => {
+      const kind = called?.slots.get(slot);
+      const label = slot === "" ? "名前のない <slot>" : `「${slot}」という <slot>`;
+      const owner = `「${called?.name}」の${label}`;
+      const open = opens.find((node) => node.open.items.some((item) => item.type === "slot" && item.slot === slot));
+      if (kind === "part") return { nodes: readParts(from, owner), items: [] };
+      if (kind && open) return { nodes: [], items: readGivenItems(from, owner, open) };
+      return { nodes: readParts(from, null), items: [] };
+    };
+    const direct = element.children.filter((child) => child.kind === "text" || (child.name !== "set" && child.name !== "content"));
+    const first = direct.find((child) => child.kind === "element");
+    const content = read({ ...element, children: direct }, "");
+    if (first && called && !called.slots.has("")) {
+      warn(first.nameSpan, `「${called.name}」に名前のない <slot> がないため、<use> に直接書いた部品は表示されません`);
+    } else if (first) given.set("", content);
+    for (const child of childrenNamed(element, "content")) {
+      const slot = normalize(readAttrs(child, PROJECT_SPECS.content).get("name") ?? "");
+      const content = slot === "" ? { nodes: readParts(child, null), items: [] } : read(child, slot);
+      const span = attrSpan(child, "name");
+      if (slot === "") warn(span, "「name」に、<slot> の名前を書いてください。名前のない <slot> には、<use> に直接書いた部品が入ります");
+      else if (used.has(slot)) warn(span, `「${slot}」に渡す <content> が、ほかにもあります。最初のものを使います`);
+      else if (called && !called.slots.has(slot)) warn(span, `「${called.name}」に「${slot}」という <slot> はありません`);
+      else given.set(slot, content);
+      used.add(slot);
+    }
+    for (const { open } of opens) warnSharedDays(open.items, given, called!.name);
+    return given;
+  }
+
+  /** 差し込んだ日が、共通部品に書いた日や、ほかに差し込んだ日と重なれば警告する */
+  function warnSharedDays(items: readonly ScheduleItem[], given: GivenSlots, component: string) {
+    /** 日の位置と、差し込んだものか */
+    const seen = new Map<number, { isGiven: boolean; day: WrittenDay }>();
+    for (const item of items) {
+      const own = item.type === "slot" ? given.get(item.slot)?.items : undefined;
+      for (const day of flattenItems(own ?? [item])) {
+        if (day.type !== "day") continue;
+        const first = seen.get(day.at);
+        if (!first) {
+          seen.set(day.at, { isGiven: own !== undefined, day });
+          continue;
+        }
+        if (own && first.isGiven) warn(day.dateSpan, `${day.date}日の <day> が複数あります。最初のものを使います`);
+        else if (own) warn(day.dateSpan, `${day.date}日の <day> は、「${component}」にもあるため、表示されません`);
+        else if (first.isGiven) warn(first.day.dateSpan, `${day.date}日の <day> は、「${component}」にもあります。ここに書いたほうを使います`);
+      }
+    }
   }
 
   /** use が呼び出す共通部品。使えなければ null */
@@ -401,23 +481,18 @@ function parseRoot(
       readAttrs(set, PROJECT_SPECS.set);
       warnContent(set);
     }
-    const contents = readContents(element);
     const name = normalize(attrs.get("component") ?? "");
     if (name === "") {
       fail(element.nameSpan, "「component」に、共通部品の名前を書いてください");
+      readContents(element);
       return null;
     }
     const span = attrSpan(element, "component");
     const component = find(name);
     if (typeof component === "string") {
       fail(span, `「${name}」${COMPONENT_PROBLEMS[component]}`);
+      readContents(element);
       return null;
-    }
-    const given = new Map<string, WfNode[]>();
-    for (const [slot, { nodes, span }] of contents) {
-      if (component.slots.has(slot)) given.set(slot, nodes);
-      else if (slot !== "") warn(span, `「${name}」に「${slot}」という <slot> はありません`);
-      else warn(span, `「${name}」に名前のない <slot> がないため、<use> に直接書いた部品は表示されません`);
     }
     const passed = readSets(element, name, component.params, warn);
     for (const [param, { initial }] of component.params) {
@@ -426,6 +501,7 @@ function parseRoot(
       }
     }
     const { content, problems, ...called } = component.call(passed);
+    const given = readContents(element, { name, slots: component.slots, content });
     if (called.turns > 0 && turns + called.turns > MAX_TURNS) {
       warn(span, `くり返しが、1画面の上限（合計${MAX_TURNS}回）を超えるため、「${name}」は表示されません`);
       return null;
@@ -521,11 +597,11 @@ function parseRoot(
     return inner;
   }
 
-  /** 決まった名前の子要素だけを取り出す */
-  function pickChildren(element: XmlElement, names: readonly string[]): XmlElement[] {
+  /** 決まった名前の子要素だけを取り出す。others も取り出すが、警告では案内しない */
+  function pickChildren(element: XmlElement, names: readonly string[], others: readonly string[] = []): XmlElement[] {
     const allowed = names.map((name) => `<${name}>`).join(" か ");
     return element.children.filter((child): child is XmlElement => {
-      if (child.kind === "element" && names.includes(child.name)) return true;
+      if (child.kind === "element" && (names.includes(child.name) || others.includes(child.name))) return true;
       if (child.kind === "element") {
         const known = Object.hasOwn(ELEMENTS, child.name);
         warn(
@@ -792,26 +868,63 @@ function parseRoot(
     return { children, long };
   }
 
-  function readCalendar(element: XmlElement, attrs: Attrs): Pick<CalendarNode, "weekdays" | "weeks" | "cellHeight"> {
-    const target = parseMonth(attrs.get("month") ?? "");
+  /** 同じ日の <day> が複数あれば警告する */
+  function warnRepeatedDays(items: readonly ScheduleItem[]) {
+    const seen = new Set<number>();
+    for (const item of flattenItems(items)) {
+      if (item.type !== "day") continue;
+      if (seen.has(item.at)) warn(item.dateSpan, `${item.date}日の <day> が複数あります。最初のものを使います`);
+      seen.add(item.at);
+    }
+  }
+
+  /** 直下の <slot> も一緒に取り出す */
+  const pickScheduleChildren = (element: XmlElement, names: readonly string[]) =>
+    pickChildren(element, names, rootName === "component" ? ["slot"] : []);
+
+  function readCalendar(
+    element: XmlElement,
+    attrs: Attrs,
+  ): Pick<CalendarNode, "weekdays" | "weeks" | "cellHeight" | "open"> {
+    const month = parseMonth(attrs.get("month") ?? "");
     // 値の誤りは、属性の検査で警告している
-    if (!target && !element.attrs.some(({ name }) => name === "month")) {
+    if (!month && !element.attrs.some(({ name }) => name === "month")) {
       warn(element.nameSpan, "「month」に、「2027-04」のように年と月を書いてください。曜日だけを描きます");
     }
-    const last = target ? countDays(target) : 31;
-    const checkDate = (owner: XmlElement, name: string, date: number) => {
-      if (date > last) warn(attrSpan(owner, name), `${target!.year}年${target!.month}月に、${date}日はありません`);
-    };
+    const items = readCalendarDays(pickScheduleChildren(element, ["day"]), month);
+    warnRepeatedDays(items);
 
+    const selected = attrs.has("selected") ? Number(attrs.get("selected")) : null;
+    if (selected !== null) checkMonthDate(element, "selected", selected, month);
+    const weekStart = (attrs.get("weekStart") ?? "sunday") as WeekStart;
+    const cellHeight = attrs.get("cellHeight");
+    const open = { month, weekStart, selected, items };
+    return {
+      weekdays: listWeekdays(weekStart, (attrs.get("weekday") ?? "short") as WeekdayStyle),
+      weeks: layWeeks(open),
+      cellHeight: cellHeight === undefined ? null : cellHeight === "fill" ? "fill" : Number(cellHeight),
+      ...(items.some(({ type }) => type === "slot") ? { open } : {}),
+    };
+  }
+
+  const lastDateOf = (month: OpenCalendar["month"]) => (month ? countDays(month) : 31);
+  function checkMonthDate(owner: XmlElement, name: string, date: number, month: OpenCalendar["month"]) {
+    if (date > lastDateOf(month)) warn(attrSpan(owner, name), `${month!.year}年${month!.month}月に、${date}日はありません`);
+  }
+
+  /** calendar の直下に書いた <day> と <slot> を読む */
+  function readCalendarDays(elements: readonly XmlElement[], month: OpenCalendar["month"]): ScheduleItem[] {
+    const last = lastDateOf(month);
     const findLast = (owner: XmlElement) => (date: number) => {
       if (date <= last) return date;
-      warn(attrSpan(owner, "to"), `${target!.year}年${target!.month}月に、${date}日はありません。月末まで描きます`);
+      warn(attrSpan(owner, "to"), `${month!.year}年${month!.month}月に、${date}日はありません。月末まで描きます`);
       return last + 1;
     };
-
-    const written = new Map<number, Pick<CalendarDay, "span" | "children">>();
-    const long: LongEvent[] = [];
-    for (const day of pickChildren(element, ["day"])) {
+    return elements.flatMap((day): ScheduleItem[] => {
+      if (day.name === "slot") {
+        const opened = openSlot(day, "calendar", () => readCalendarDays(pickScheduleChildren(day, ["day"]), month));
+        return opened ? [{ type: "slot", slot: opened.slot, items: opened.inner }] : [];
+      }
       const value = readAttrs(day, STRUCTURE_SPECS.day).get("date");
       const offset = day.attrs.find(({ name }) => name === "dateOffset");
       if (offset) warn(offset.span, "「dateOffset」は、<timetable> の <day> でだけ使えます。「date」に日を書いてください");
@@ -819,36 +932,14 @@ function parseRoot(
       const own = readDay(day, date <= last ? date : null, findLast);
       if (value === undefined) {
         if (!offset && !day.attrs.some(({ name }) => name === "date")) warn(day.nameSpan, "「date」に、日を書いてください");
-        continue;
+        return [];
       }
-      checkDate(day, "date", date);
-      if (written.has(date)) warn(attrSpan(day, "date"), `${date}日の <day> が複数あります。最初のものを使います`);
-      else {
-        written.set(date, { span: day.span, children: own.children });
-        long.push(...own.long);
-      }
-    }
-
-    const selected = attrs.has("selected") ? Number(attrs.get("selected")) : null;
-    if (selected !== null) checkDate(element, "selected", selected);
-    const weekStart = (attrs.get("weekStart") ?? "sunday") as WeekStart;
-    const cellHeight = attrs.get("cellHeight");
-    return {
-      weekdays: listWeekdays(weekStart, (attrs.get("weekday") ?? "short") as WeekdayStyle),
-      weeks: (target ? listWeeks(target, weekStart) : []).map((week) => {
-        const dates = week.filter((date) => date !== null);
-        const bars = layBars(long, dates[0], dates.length);
-        return week.map((date) =>
-          date === null
-            ? null
-            : { date, selected: date === selected, bars: bars[date - dates[0]], ...(written.get(date) ?? { span: null, children: [] }) },
-        );
-      }),
-      cellHeight: cellHeight === undefined ? null : cellHeight === "fill" ? "fill" : Number(cellHeight),
-    };
+      checkMonthDate(day, "date", date, month);
+      return [{ type: "day", at: date, date, span: day.span, dateSpan: attrSpan(day, "date"), ...own, allDay: [], timed: [] }];
+    });
   }
 
-  function readTimetable(element: XmlElement, attrs: Attrs): Pick<TimetableNode, "from" | "to" | "hourHeight" | "lineStep" | "lanes"> {
+  function readTimetable(element: XmlElement, attrs: Attrs): Pick<TimetableNode, "from" | "to" | "hourHeight" | "lineStep" | "lanes" | "open"> {
     const range = { from: parseTime(attrs.get("start") ?? "9:00")!, to: parseTime(attrs.get("end") ?? "18:00")! };
     if (range.from >= range.to) {
       const span = attrSpan(element, attrs.has("start") ? "start" : "end");
@@ -861,12 +952,11 @@ function parseRoot(
       ...range,
       hourHeight: hourHeight === "auto" ? "auto" : Number(hourHeight),
       lineStep: attrs.has("lineStep") ? Number(attrs.get("lineStep")) : null,
-      lanes: readLanes(element, attrs, range),
+      ...readLanes(element, attrs, range),
     };
   }
 
-  /** 列は、date があれば日付から作って <day> の予定を入れ、なければ <lane> で書いたとおりに並べる */
-  function readLanes(element: XmlElement, attrs: Attrs, range: Period): TimetableLane[] {
+  function readLanes(element: XmlElement, attrs: Attrs, range: Period): Pick<TimetableNode, "lanes" | "open"> {
     const first = parseDate(attrs.get("date") ?? "");
     // 値の誤りは、属性の検査で警告している
     const missing = !first && !element.attrs.some(({ name }) => name === "date");
@@ -875,53 +965,48 @@ function parseRoot(
         if (attrs.has(name)) warn(attrSpan(element, name), `「${name}」は、「date」のある <timetable> でだけ使えます`);
       }
     }
-    const written = pickChildren(element, ["day", "lane"]);
-    const wrong = written.find(({ name }) => name === (first ? "lane" : "day"));
+    const written = pickScheduleChildren(element, ["day", "lane"]);
+    const inSlots = written.filter(({ name }) => name === "slot").flatMap((slot) => slot.children);
+    const wrong = [...written, ...inSlots].find((child): child is XmlElement => child.kind === "element" && child.name === (first ? "lane" : "day"));
     if (wrong && first) {
       warn(wrong.nameSpan, "「date」のある <timetable> では、<lane> を使えません。<day> で書いてください");
     } else if (wrong && missing) {
       warn(wrong.nameSpan, "<day> を使うには、<timetable> の「date」に最初の日を書いてください");
     }
 
-    const dates = first
-      ? listDates(first, Number(attrs.get("days") ?? 7), (attrs.get("weekday") ?? "short") as WeekdayStyle)
-      : [];
-    const columns = dates.map(({ title }): TimetableLane => ({ title, bars: [], allDay: [], events: [] }));
-    const lanes: TimetableLane[] = [];
-    const used = new Set<number>();
-    const long: LongEvent[] = [];
-    /** 列ごとの、時刻のある予定。次の日に続く分は、後の列に入る */
-    const timed = dates.map((): TimedEvent[] => []);
-    for (const child of written) {
-      const own = readAttrs(child, STRUCTURE_SPECS[child.name as "day" | "lane"]);
-      if (child.name === "lane") {
-        const events = readEvents(child, range, null, dates);
-        lanes.push({ title: normalize(own.get("title") ?? ""), bars: [], allDay: events.allDay, events: placeSideBySide(events.timed) });
-        continue;
-      }
-      const index = first && findColumn(child, own, dates);
-      const events = readEvents(child, range, index, dates);
-      if (index === null) continue;
-      if (used.has(index)) {
-        const span = attrSpan(child, own.has("date") ? "date" : "dateOffset");
-        warn(span, `${dates[index].date}日の <day> が複数あります。最初のものを使います`);
-        continue;
-      }
-      used.add(index);
-      columns[index].allDay = events.allDay;
-      long.push(...events.long);
-      for (const { day, ...event } of events.timed) timed[index + day]?.push(event);
-    }
-    const bars = layBars(long, 0, columns.length);
-    columns.forEach((column, i) => Object.assign(column, { bars: bars[i], events: placeSideBySide(timed[i]) }));
-    return first ? columns : lanes;
+    const dates = first ? listDates(first, Number(attrs.get("days") ?? 7), (attrs.get("weekday") ?? "short") as WeekdayStyle) : null;
+    const items = readLaneItems(written, range, dates);
+    warnRepeatedDays(items);
+    const allowed: OpenTimetable["allowed"] = first ? ["day"] : missing ? ["lane"] : ["day", "lane"];
+    const open = { dates, allowed, items };
+    return { lanes: layLanes(open), ...(items.some(({ type }) => type === "slot") ? { open } : {}) };
   }
 
-  const nameRange = (dates: ReturnType<typeof listDates>) =>
+  /** timetable の直下に書いた <day>、<lane>、<slot> を読む。dates がなければ、<day> は表示しない */
+  function readLaneItems(elements: readonly XmlElement[], range: Period, dates: PlainColumn[] | null): ScheduleItem[] {
+    return elements.flatMap((child): ScheduleItem[] => {
+      if (child.name === "slot") {
+        const opened = openSlot(child, "timetable", () => readLaneItems(pickScheduleChildren(child, ["day", "lane"]), range, dates));
+        return opened ? [{ type: "slot", slot: opened.slot, items: opened.inner }] : [];
+      }
+      const own = readAttrs(child, STRUCTURE_SPECS[child.name as "day" | "lane"]);
+      if (child.name === "lane") {
+        const { allDay, timed } = readEvents(child, range, null, dates ?? []);
+        return [{ type: "lane", title: normalize(own.get("title") ?? ""), allDay, timed }];
+      }
+      const index = dates && findColumn(child, own, dates);
+      const events = readEvents(child, range, index, dates ?? []);
+      if (index === null) return [];
+      const dateSpan = attrSpan(child, own.has("date") ? "date" : "dateOffset");
+      return [{ type: "day", at: index, date: dates![index].date, span: child.span, dateSpan, children: [], ...events }];
+    });
+  }
+
+  const nameRange = (dates: PlainColumn[]) =>
     [dates[0], dates.at(-1)!].map((column) => `${column.month}/${column.date}`).join("〜");
 
   /** <day> を入れる列の位置。なければ null */
-  function findColumn(day: XmlElement, attrs: Attrs, dates: ReturnType<typeof listDates>): number | null {
+  function findColumn(day: XmlElement, attrs: Attrs, dates: PlainColumn[]): number | null {
     const date = attrs.get("date");
     const offset = attrs.get("dateOffset");
     if (date === undefined && offset === undefined) {
@@ -949,11 +1034,11 @@ function parseRoot(
     element: XmlElement,
     range: Period,
     index: number | null,
-    dates: ReturnType<typeof listDates>,
-  ): Pick<TimetableLane, "allDay"> & { long: LongEvent[]; timed: (TimedEvent & { day: number })[] } {
+    dates: PlainColumn[],
+  ): Pick<TimetableLane, "allDay"> & { long: LongEvent[]; timed: TimedEvent[] } {
     const allDay: EventContent[] = [];
     const long: LongEvent[] = [];
-    const timed: (TimedEvent & { day: number })[] = [];
+    const timed: TimedEvent[] = [];
     const isLane = element.name === "lane";
     const shown = `<timetable> で表示する ${formatTime(range.from)}〜${formatTime(range.to)}`;
     for (const child of pickChildren(element, ["event"])) {

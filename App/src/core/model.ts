@@ -1,3 +1,5 @@
+import type { LongEvent, PlainColumn, WeekStart } from "./schedule";
+
 /** 元の XML での位置（先頭からの文字数） */
 export interface Span {
   from: number;
@@ -239,6 +241,8 @@ export interface EventContent {
 export interface EventBar extends EventContent {
   /** 始まりの日の <day> の位置 */
   span: Span;
+  /** 差し込んだ日の予定なら、NodeBase の slotted と同じ */
+  slotted?: number;
   /** この日から描くマスの数。前の日から続いていれば0 */
   length: number;
   /** 切れた先に、まだ続きがあるか */
@@ -258,6 +262,8 @@ export interface CalendarDay {
   selected: boolean;
   /** <day> の位置。書いていない日は null */
   span: Span | null;
+  /** 差し込んだ日なら、NodeBase の slotted と同じ */
+  slotted?: number;
   bars: BarRows;
   children: (CalendarEvent | WfNode)[];
 }
@@ -270,10 +276,14 @@ export interface CalendarNode extends NodeBase {
   weeks: (CalendarDay | null)[][];
   /** マスの高さ（px）。省略した小さなカレンダーでは null */
   cellHeight: number | "fill" | null;
+  /** 差し込み口が残っている間だけ持つ、日を並べ直すための元 */
+  open?: OpenCalendar;
 }
 
 export interface TimetableEvent extends EventContent {
   span: Span;
+  /** 差し込んだ日や列の予定なら、NodeBase の slotted と同じ */
+  slotted?: number;
   /** 日の変わり目で切れた先に、まだ続きがあるか */
   cutStart: boolean;
   cutEnd: boolean;
@@ -303,6 +313,66 @@ export interface TimetableNode extends NodeBase {
   /** 1時間の線の間に引く点線の間隔（分）。引かなければ null */
   lineStep: number | null;
   lanes: TimetableLane[];
+  /** 差し込み口が残っている間だけ持つ、列を並べ直すための元 */
+  open?: OpenTimetable;
+}
+
+/** 差し込み口に入るもの。calendar と timetable の直下では、部品でなく日や列 */
+export type SlotKind = "part" | "calendar" | "timetable";
+
+/** 横に並べる前の、時刻のある予定。day は、書いた日の何日後の分か */
+export type TimedEvent = Omit<TimetableEvent, "index" | "count"> & { day: number };
+
+/** 読み取った `<day>` */
+export interface WrittenDay {
+  type: "day";
+  /** calendar では日、timetable では列の位置 */
+  at: number;
+  date: number;
+  span: Span;
+  /** 日を書いた属性の位置 */
+  dateSpan: Span;
+  slotted?: number;
+  /** calendar の日の中身 */
+  children: CalendarDay["children"];
+  long: LongEvent[];
+  /** timetable の予定 */
+  allDay: EventContent[];
+  timed: TimedEvent[];
+}
+
+/** 読み取った `<lane>` */
+export interface WrittenLane {
+  type: "lane";
+  title: string;
+  slotted?: number;
+  allDay: EventContent[];
+  timed: TimedEvent[];
+}
+
+/** calendar か timetable の直下の差し込み口。items は、何も渡されなかったときのもの */
+export interface ScheduleSlot {
+  type: "slot";
+  slot: string;
+  slotted?: number;
+  items: ScheduleItem[];
+}
+
+export type ScheduleItem = WrittenDay | WrittenLane | ScheduleSlot;
+
+export interface OpenCalendar {
+  month: { year: number; month: number } | null;
+  weekStart: WeekStart;
+  selected: number | null;
+  items: ScheduleItem[];
+}
+
+export interface OpenTimetable {
+  /** 日付の列。date がなければ null */
+  dates: PlainColumn[] | null;
+  /** 書ける要素の名前 */
+  allowed: readonly ("day" | "lane")[];
+  items: ScheduleItem[];
 }
 
 export type WfNode =

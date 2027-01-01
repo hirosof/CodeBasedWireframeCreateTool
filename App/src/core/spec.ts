@@ -256,16 +256,18 @@ export const PROJECT_SPECS = {
     },
     children: ["param", ...PART_NAMES, "dialog", "use", "for"],
   },
-  use: { attrs: { component: STRING, selected: STRING, ...COMMON }, children: ["set", "content", ...PART_NAMES, "for"] },
-  /** 差し込み口。中には、何も渡されなかったときに表示する部品を書く */
-  slot: { attrs: { name: STRING }, children: [...PART_NAMES, "for"] },
-  content: { attrs: { name: STRING }, children: [...PART_NAMES, "for"] },
+  // day と lane は、calendar か timetable の直下にある差し込み口へ渡すもの。解析で確かめる
+  use: { attrs: { component: STRING, selected: STRING, ...COMMON }, children: ["set", "content", ...PART_NAMES, "day", "lane", "for"] },
+  /** 差し込み口。中には、何も渡されなかったときに表示するものを書く */
+  slot: { attrs: { name: STRING }, children: [...PART_NAMES, "day", "lane", "for"] },
+  content: { attrs: { name: STRING }, children: [...PART_NAMES, "day", "lane", "for"] },
   param: { attrs: { name: STRING, default: STRING, description: STRING }, children: [] },
   set: { attrs: { name: STRING, value: STRING }, children: [] },
 } satisfies Record<string, ElementSpec>;
 
-/** 普通の部品を置ける場所には、use と slot も書ける */
+/** 普通の部品を置ける場所には、use と slot も書ける。日や列を並べる場所には、slot だけを書ける */
 const withUse = (name: string, { attrs, children }: ElementSpec): ElementSpec => {
+  if (name === "calendar" || name === "timetable") return { attrs, children: [...children, "slot"] };
   if (!children.includes(PART_NAMES[0])) return { attrs, children };
   const added = ["screen", "for", "slot"].includes(name) ? ["use"] : ["use", "slot"];
   return { attrs, children: [...new Set([...children, ...added])] };

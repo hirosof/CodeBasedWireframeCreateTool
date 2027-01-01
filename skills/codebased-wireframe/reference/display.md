@@ -233,7 +233,7 @@
 月のカレンダー。
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
-- 中に書けるもの：`<day>`・`<for>`
+- 中に書けるもの：`<day>`・`<for>`・`<slot>`
 - 日付の並びは、自動で決まります。中身のある日だけを `<day>` で書きます。
 - 予定を見せるカレンダーには `cellHeight` を書きます。日付を選ぶだけなら省きます。
 - 画面いっぱいに広げるには、`height="fill"` と `cellHeight="fill"` を書きます。
@@ -277,7 +277,7 @@
 時刻で並べる予定表。
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
-- 中に書けるもの：`<day>`・`<lane>`・`<for>`
+- 中に書けるもの：`<day>`・`<lane>`・`<for>`・`<slot>`
 - 日付の列は、`date` と `days` で作ります。見出しは自動で並びます。予定のある日だけを `<day>` で書きます。
 - 会議室や担当者ごとの列は、`date` を書かずに `<lane>` で並べます。
 - 予定は `<event>` に時刻を書きます。位置と高さは、自動で決まります。

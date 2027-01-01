@@ -184,7 +184,7 @@
 
 カレンダーと時間割の、1日の中身。
 
-- 書ける場所：`<calendar>`・`<timetable>`・`<for>`
+- 書ける場所：`<calendar>`・`<timetable>`・`<for>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：すべての部品・`<event>`・`<for>`・`<use>`・`<slot>`
 - `<calendar>` か、`date` のある `<timetable>` の中に、中身のある日だけを書きます。
 - 予定は `<event>` で書きます。`<calendar>` では、勤怠の時刻や印など、ほかの部品も書けます。書いた順に縦に並びます。
@@ -209,7 +209,7 @@
 
 時間割の、日付ではない1列。
 
-- 書ける場所：`<timetable>`・`<for>`
+- 書ける場所：`<timetable>`・`<for>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：`<event>`・`<for>`
 - `<timetable>` の中に、列の数だけ書きます。中には `<event>` だけを書けます。
 - 日付の列には `<day>` を使います。見出しと曜日を書かずに済みます。

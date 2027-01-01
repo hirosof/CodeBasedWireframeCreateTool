@@ -89,7 +89,7 @@ const eventStyle = ({ from, to, index, count }: TimetableEvent, lane: number): C
           <div
             v-for="(event, e) in lane.events"
             :key="e"
-            :ref="(element) => bindPart(element, { type: 'event', span: event.span, minutes: event.to - event.from })"
+            :ref="(element) => bindPart(element, { type: 'event', span: event.span, slotted: event.slotted, minutes: event.to - event.from })"
             :class="['wf-event wf-event-timed', { 'wf-primary': event.primary, 'wf-cut-start': event.cutStart, 'wf-cut-end': event.cutEnd }]"
             :style="eventStyle(event, i)"
           >{{ event.text }}</div>

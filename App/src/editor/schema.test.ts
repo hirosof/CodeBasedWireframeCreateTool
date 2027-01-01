@@ -112,8 +112,24 @@ it("slot は共通部品の、部品を並べられる所だけに出す", () =>
   }
 });
 
+it("差し込む中身の候補は、差し込み口に入るものだけにする", () => {
+  const slots = new Map([["上部", new Map([["", "calendar" as const], ["列", "timetable" as const], ["左", "part" as const]])]]);
+  const list = (inner: string) => complete(`<screen><use component="上部">${inner}</use></screen>`, { ...SCREEN, slots });
+  expect(list("<|")).toEqual(["set", "content", "day", "for"]);
+  expect(list("<for><|</for>")).toEqual(["day", "for"]);
+  expect(list('<content name="列"><|</content>')).toEqual(["day", "lane", "for"]);
+  const parts = list('<content name="左"><|</content>');
+  expect(parts).toEqual(expect.arrayContaining(["text", "use", "for"]));
+  expect(parts).not.toContain("day");
+  expect(complete("<screen><use><|</use></screen>", SCREEN)).not.toContain("day");
+  expect(complete("<component><calendar><|</calendar></component>", COMPONENT)).toEqual(["day", "for", "slot"]);
+  expect(complete("<component><calendar><slot><|</slot></calendar></component>", COMPONENT)).toEqual(["day", "for"]);
+  expect(complete("<component><row><slot><|</slot></row></component>", COMPONENT)).not.toContain("day");
+  expect(complete("<screen><calendar><|</calendar></screen>", SCREEN)).toEqual(["day", "for"]);
+});
+
 it("content の name に、差し込み口の名前を出す。ほかの content に書いた名前は除く", () => {
-  const scope = { ...SCREEN, slots: new Map([["上部", ["左", 'a&"b']]]) };
+  const scope = { ...SCREEN, slots: new Map([["上部", new Map([["", "part" as const], ["左", "part" as const], ['a&"b', "part" as const]])]]) };
   const inUse = (inner: string) => `<screen><use component="上部">${inner}</use></screen>`;
   expect(complete(inUse('<content name="|" />'), scope)).toEqual(['"左"', '"a&amp;&quot;b"']);
   expect(complete(inUse('<content name="左" /><content name="|" />'), scope)).toEqual(['"a&amp;&quot;b"']);
