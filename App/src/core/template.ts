@@ -2,6 +2,8 @@ import { checkAttrs } from "./attrs";
 import type { Warn } from "./attrs";
 import type { Diagnostic, Span } from "./model";
 import { ALL_ELEMENTS, LAYOUT, STRUCTURE_SPECS } from "./spec";
+import { looksEncoded, readVarUse } from "./vars";
+import type { Vars } from "./vars";
 import type { XmlAttr, XmlElement, XmlText } from "./xml";
 
 /*
@@ -21,6 +23,8 @@ export type Values = ReadonlyMap<string, Value>;
 export interface Param {
   /** 既定の値。省略されていれば null */
   initial: string | null;
+  /** 既定の値に、宣言のない %名前% があるか */
+  undecided?: true;
   /** 補完に出す説明。省略時は空文字 */
   description: string;
 }
@@ -31,7 +35,7 @@ export const ignore: Warn = () => {};
 
 /** 値と番号の名前に使える文字 */
 export const NAME = /^[^\s{}]+$/;
-const PLACEHOLDER = /\{([^\s{}]+)\}/g;
+const PLACEHOLDER = /\{([^\s{}]+)\}/y;
 
 const findAttr = (element: XmlElement, name: string) => element.attrs.find((attr) => attr.name === name);
 
@@ -39,7 +43,7 @@ export const childrenNamed = (element: XmlElement, name: string) =>
   element.children.filter((child): child is XmlElement => child.kind === "element" && child.name === name);
 
 /** 共通部品の <param> を読む。使えないものは警告して除く */
-export function readParams(component: XmlElement, warn: Warn = ignore): Params {
+export function readParams(component: XmlElement, vars: Vars | null, warn: Warn = ignore): Params {
   const params = new Map<string, Param>();
   for (const param of childrenNamed(component, "param")) {
     const attr = findAttr(param, "name");
@@ -50,7 +54,13 @@ export function readParams(component: XmlElement, warn: Warn = ignore): Params {
     else if (params.has(name)) warn(span, `「${name}」という <param> が、ほかにもあります。最初のものを使います`);
     else {
       const description = findAttr(param, "description")?.value.trim() ?? "";
-      params.set(name, { initial: findAttr(param, "default")?.value ?? null, description });
+      const written = findAttr(param, "default");
+      if (!written) params.set(name, { initial: null, description });
+      else {
+        const { text, decided, unknownVars } = fill(written.value, null, vars);
+        for (const unknown of unknownVars) warn(written.valueSpan, describeUnknownVar(unknown));
+        params.set(name, { initial: text, description, ...(decided ? {} : { undecided: true }) });
+      }
     }
   }
   return params;
@@ -76,29 +86,56 @@ export function readSets(use: XmlElement, component: string, params: Params, war
 /** 渡された値と既定の値から、入れる値を決める */
 export const bindValues = (params: Params, passed: Values): Values =>
   new Map(
-    [...params].map(([name, { initial }]): [string, Value] => [
+    [...params].map(([name, { initial, undecided }]): [string, Value] => [
       name,
-      passed.get(name) ?? { text: initial ?? `{${name}}`, decided: initial !== null },
+      passed.get(name) ?? { text: initial ?? `{${name}}`, decided: initial !== null && !undecided },
     ]),
   );
 
-/** {名前} を値に置き換える。入れた値の中は、もう一度は置き換えない */
-export function fill(text: string, values: Values) {
+const describeUnknownVar = (name: string) => `「%${name}%」という全体の値はありません。そのまま表示します`;
+
+/**
+ * {名前} と %名前% を値に置き換える。入れた値の中は、もう一度は置き換えない。
+ * values が null なら {名前} を、vars が null なら %名前% を、普通の文字として扱う。
+ */
+export function fill(text: string, values: Values | null, vars: Vars | null) {
   const unknown = new Set<string>();
+  const unknownVars = new Set<string>();
   let changed = false;
   let decided = true;
-  const filled = text.replace(PLACEHOLDER, (raw, name: string) => {
-    const value = values.get(name);
-    if (!value) {
-      unknown.add(name);
-      decided = false;
-      return raw;
-    }
+  let filled = "";
+  let position = 0;
+  const replace = (from: number, to: number, value: string) => {
+    filled += text.slice(position, from) + value;
+    position = to;
     changed = true;
-    decided &&= value.decided;
-    return value.text;
-  });
-  return { text: filled, changed, decided, unknown };
+  };
+  for (const { index, 0: mark } of text.matchAll(/[{%]/g)) {
+    if (index < position) continue;
+    if (mark === "{" && values) {
+      PLACEHOLDER.lastIndex = index;
+      const name = PLACEHOLDER.exec(text)?.[1];
+      if (name === undefined) continue;
+      const value = values.get(name);
+      if (value) {
+        replace(index, index + name.length + 2, value.text);
+        decided &&= value.decided;
+      } else {
+        unknown.add(name);
+        decided = false;
+      }
+    } else if (mark === "%" && vars) {
+      const name = readVarUse(text, index);
+      if (name === null) continue;
+      const value = vars.get(name);
+      if (value) replace(index, index + name.length + 2, value.value);
+      else if (!looksEncoded(text, index, name)) {
+        unknownVars.add(name);
+        decided = false;
+      }
+    }
+  }
+  return { text: filled + text.slice(position), changed, decided, unknown, unknownVars };
 }
 
 const COUNTERS: readonly string[] = ["counter", "rowCounter", "columnCounter"];
@@ -110,6 +147,14 @@ export function isFixed(element: string, attr: string): boolean {
   return element === "param" || (element === "use" && attr === "component") || (attr === "name" && ["set", "slot", "content"].includes(element));
 }
 
+/** %名前% を入れない属性。一覧や書き出しで使う名前と、固定で書くもの */
+export function isVarFixed(element: string, attr: string): boolean {
+  if (element === "vars" || element === "var" || element === "project") return true;
+  if (element === "screen") return ["version", "name", "folder", "exportName"].includes(attr);
+  if (element === "param") return attr !== "default";
+  return isFixed(element, attr);
+}
+
 /** 書いた文字をそのまま表示する属性ではなく、値が決まらなければ使えないもの */
 function needsDecided(element: string, attr: string): boolean {
   const kind = ALL_ELEMENTS[element]?.attrs[attr]?.kind;
@@ -117,15 +162,24 @@ function needsDecided(element: string, attr: string): boolean {
 }
 
 /** 値を入れた属性。省略したのと同じになるときは null */
-export function fillAttr(element: string, attr: XmlAttr, values: Values): { attr: XmlAttr | null; unknown: Set<string> } {
-  if (isFixed(element, attr.name)) return { attr, unknown: new Set() };
-  const { text, changed, decided, unknown } = fill(attr.value, values);
-  if (!changed && decided) return { attr, unknown };
+export function fillAttr(
+  element: string,
+  attr: XmlAttr,
+  values: Values | null,
+  vars: Vars | null,
+): { attr: XmlAttr | null; unknown: Set<string>; unknownVars: Set<string> } {
+  const { text, changed, decided, unknown, unknownVars } = fill(
+    attr.value,
+    isFixed(element, attr.name) ? null : values,
+    isVarFixed(element, attr.name) ? null : vars,
+  );
+  const found = { unknown, unknownVars };
+  if (!changed && decided) return { attr, ...found };
   const filled = changed ? { ...attr, value: text, undecided: !decided } : attr;
   // 渡す値としては、空にも意味がある
-  if (element === "set") return { attr: filled, unknown };
+  if (element === "set") return { attr: filled, ...found };
   const omitted = text === "" || (!decided && needsDecided(element, attr.name));
-  return { attr: omitted ? null : filled, unknown };
+  return { attr: omitted ? null : filled, ...found };
 }
 
 export const isCdata = (source: string, { from }: Span) => source.startsWith("<![CDATA[", from);
@@ -359,6 +413,7 @@ export function expandElement(
   source: string,
   root: XmlElement,
   values: Values,
+  vars: Vars | null,
   warn: Warn,
 ): { root: XmlElement; turns: number } {
   const budget: Budget = { used: 0 };
@@ -375,20 +430,25 @@ export function expandElement(
     return (span: Span): Span => ({ ...span, turn }) as Span;
   }
 
-  function report(names: Set<string>, span: Span, { kinds }: Scope) {
-    for (const name of names) {
-      const from = source.indexOf(`{${name}}`, span.from);
+  /** {名前} は、使える名前のない所では普通の文字にする */
+  const valuesOf = (scope: Scope) => (scope.values.size > 0 ? scope.values : null);
+  const fills = (scope: Scope) => scope.values.size > 0 || vars !== null;
+
+  function report({ unknown, unknownVars }: Record<"unknown" | "unknownVars", Set<string>>, span: Span, { kinds }: Scope) {
+    const warnAt = (raw: string, message: string) => {
+      const from = source.indexOf(raw, span.from);
       const found = from >= 0 && from < span.to;
-      const at = found ? { ...span, from, to: from + name.length + 2 } : span;
-      warn(at, `「{${name}}」に当たる${kinds.join("や")}はありません。そのまま表示します`);
-    }
+      warn(found ? { ...span, from, to: from + raw.length } : span, message);
+    };
+    for (const name of unknown) warnAt(`{${name}}`, `「{${name}}」に当たる${kinds.join("や")}はありません。そのまま表示します`);
+    for (const name of unknownVars) warnAt(`%${name}%`, describeUnknownVar(name));
   }
 
   function visitText(text: XmlText, scope: Scope): XmlText {
     const span = marker(text.span, scope)(text.span);
-    if (scope.values.size === 0) return { ...text, span };
-    const filled = fill(text.text, scope.values);
-    report(filled.unknown, span, scope);
+    if (!fills(scope)) return { ...text, span };
+    const filled = fill(text.text, valuesOf(scope), vars);
+    report(filled, span, scope);
     return { ...text, span, text: filled.text };
   }
 
@@ -401,17 +461,17 @@ export function expandElement(
       nameSpan: mark(element.nameSpan),
       attrs: element.attrs.flatMap((original) => {
         const marked = { ...original, span: mark(original.span), valueSpan: mark(original.valueSpan) };
-        if (scope.values.size === 0) return [marked];
-        const { attr, unknown } = fillAttr(element.name, marked, scope.values);
-        report(unknown, marked.valueSpan, scope);
-        return attr ? [attr] : [];
+        if (!fills(scope)) return [marked];
+        const filled = fillAttr(element.name, marked, valuesOf(scope), vars);
+        report(filled, marked.valueSpan, scope);
+        return filled.attr ? [filled.attr] : [];
       }),
     };
   }
 
   /** parent は、展開した後に外側になる要素の名前 */
   function visitChildren(children: XmlElement["children"], parent: string, scope: Scope): XmlElement["children"] {
-    const joined = scope.values.size > 0 ? joinTexts(source, children) : children;
+    const joined = fills(scope) ? joinTexts(source, children) : children;
     return joined.flatMap((child): XmlElement["children"] => {
       if (child.kind === "text") return [visitText(child, scope)];
       const tag = visitTag(child, scope);

@@ -9,6 +9,7 @@ import type { SlotKind } from "../core/model";
 import { ALL_ELEMENTS, ELEMENTS, PART_NAMES } from "../core/spec";
 import type { AttrSpec } from "../core/spec";
 import type { Params } from "../core/template";
+import type { Vars } from "../core/vars";
 import type { SyntaxNode } from "@lezer/common";
 import { describeParam } from "./describeParam";
 import { closest, isElement, nameOf, readAttr } from "./xmlNodes";
@@ -16,11 +17,13 @@ import { closest, isElement, nameOf, readAttr } from "./xmlNodes";
 /** 補完の候補を決めるための、コード欄に表示しているものの情報 */
 export interface CompletionScope {
   /** 最上位に書く要素 */
-  root: "screen" | "component" | "project";
+  root: "screen" | "component" | "vars" | "project";
   /** 呼び出せる共通部品の名前と、渡せる値。1画面のファイルでは null にし、use を候補に出さない */
   components: ReadonlyMap<string, Params> | null;
   /** 共通部品の名前と、その差し込み口の名前と入るもの */
   slots?: ReadonlyMap<string, ReadonlyMap<string, SlotKind>>;
+  /** 全体で使える値。なければ null */
+  vars?: Vars | null;
   /** 今あるフォルダーの名前。root と同じ種類のもの */
   folders: readonly string[];
 }

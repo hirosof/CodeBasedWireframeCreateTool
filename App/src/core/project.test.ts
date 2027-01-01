@@ -97,8 +97,8 @@ describe("分割と結合", () => {
     expect(messages("<screen/>")[0]).toContain("<project> にしてください");
     expect(messages("<project><screen></project>")).not.toEqual([]);
     expect(messages("<project>文字<screen/><text/></project>")).toEqual([
-      "文字|<project> の直下に書けるのは <screen> と <component> だけです",
-      "text|<project> の直下に書けるのは <screen> と <component> だけです",
+      "文字|<project> の直下に書けるのは <screen>、<component>、<vars> だけです",
+      "text|<project> の直下に書けるのは <screen>、<component>、<vars> だけです",
     ]);
   });
 });

@@ -100,7 +100,8 @@ it("書ける場所と、中に書けるものを定義から作る", () => {
   expect(describeParents("tabItem")).toBe("`<tabs>`・`<for>`");
   expect(describeParents("screen")).toBe("最上位・`<project>`");
   expect(describeParents("project")).toBe("最上位");
-  expect(describeChildren("project")).toBe("`<screen>`・`<component>`");
+  expect(describeChildren("project")).toBe("`<vars>`・`<screen>`・`<component>`");
+  expect(describeParents("var")).toBe("`<vars>`");
   expect(describeChildren("screen")).toBe("すべての部品・`<dialog>`・`<for>`・`<use>`");
   expect(describeChildren("td")).toBe("文字・すべての部品・`<for>`・`<br>`・`<use>`・`<slot>`");
   expect(describeChildren("use")).toBe("すべての部品・`<set>`・`<content>`・`<day>`・`<lane>`・`<for>`・`<use>`・`<slot>`");

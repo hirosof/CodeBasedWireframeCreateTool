@@ -12,6 +12,7 @@ import type { EntryKind } from "../core/project";
 import { folderKey } from "./useClosedFolders";
 import type { EntryView } from "./useEntries";
 import { KIND_LABELS } from "./useEntryActions";
+import type { NamedView } from "./useEntryActions";
 
 const props = defineProps<{
   /** プロジェクトの名前。1画面のファイルでは null */
@@ -25,25 +26,27 @@ const emit = defineEmits<{
   select: [id: number];
   toggle: [folder: string];
   add: [kind: EntryKind, folder?: string];
+  addVars: [];
+  removeVars: [item: EntryView];
   import: [kind: ImportKind];
-  export: [item: EntryView];
-  rename: [item: EntryView];
+  export: [item: NamedView];
+  rename: [item: NamedView];
   renameTitle: [];
   showCode: [];
   paste: [];
-  duplicate: [item: EntryView];
-  move: [item: EntryView, direction: -1 | 1];
+  duplicate: [item: NamedView];
+  move: [item: NamedView, direction: -1 | 1];
   /** 空文字ならフォルダーから出し、null なら新しいフォルダーを作る */
-  moveTo: [item: EntryView, folder: string | null];
+  moveTo: [item: NamedView, folder: string | null];
   renameFolder: [kind: EntryKind, folder: string];
   moveFolder: [kind: EntryKind, folder: string, direction: -1 | 1];
   dissolveFolder: [kind: EntryKind, folder: string];
-  remove: [item: EntryView];
+  remove: [item: NamedView];
 }>();
 
 const groups = computed(() =>
   (["screen", "component"] as const).map((kind) => {
-    const items = props.items.filter((item) => item.kind === kind);
+    const items = props.items.filter((item): item is NamedView => item.kind === kind);
     return { kind, label: KIND_LABELS[kind], rows: listRows(kind, items) };
   }),
 );
@@ -58,15 +61,15 @@ interface FolderRow {
 }
 interface ItemRow {
   key: number;
-  item: EntryView;
+  item: NamedView;
   menu: DropdownMenuItem[][];
 }
 
 /** 一覧に出す行。フォルダーを上、入れていない項目を下に並べる */
-function listRows(kind: EntryKind, items: EntryView[]): (FolderRow | ItemRow)[] {
+function listRows(kind: EntryKind, items: NamedView[]): (FolderRow | ItemRow)[] {
   const { folders, loose } = groupByFolder(items);
   const names = folders.map(({ name }) => name);
-  const toRows = (group: EntryView[]) =>
+  const toRows = (group: NamedView[]) =>
     group.map((item, i): ItemRow => ({ key: item.id, item, menu: menuOf(item, i, group.length, names) }));
   return [
     ...folders.flatMap(({ name, items: inside }, i) => {
@@ -85,12 +88,23 @@ function listRows(kind: EntryKind, items: EntryView[]): (FolderRow | ItemRow)[] 
   ];
 }
 
-const TITLE_ITEMS = [
+/** 全体で使える値。普段は1つまで */
+const varsRows = computed(() =>
+  props.items
+    .filter(({ kind }) => kind === "vars")
+    .map((item) => ({
+      item,
+      menu: [{ label: "削除", color: "error" as const, onSelect: () => emit("removeVars", item) }],
+    })),
+);
+
+const titleItems = computed(() => [
   { label: "名前の変更", onSelect: () => emit("renameTitle") },
   { label: "全体のコードを表示", onSelect: () => emit("showCode") },
   { label: "ファイルから取り込む", onSelect: () => emit("import", "both") },
   { label: "コードを貼り付け", onSelect: () => emit("paste") },
-];
+  ...(varsRows.value.length === 0 ? [{ label: "全体の値を追加", onSelect: () => emit("addVars") }] : []),
+]);
 const addItemsOf = (kind: EntryKind) => [
   { label: `新しい${KIND_LABELS[kind]}`, onSelect: () => emit("add", kind) },
   { label: "ファイルから取り込む", onSelect: () => emit("import", kind) },
@@ -123,7 +137,7 @@ function folderMenuOf(
 }
 
 /** index と count は、同じフォルダーの中での順番と数 */
-function menuOf(item: EntryView, index: number, count: number, folders: readonly string[]): DropdownMenuItem[][] {
+function menuOf(item: NamedView, index: number, count: number, folders: readonly string[]): DropdownMenuItem[][] {
   // XML が壊れている間は、名前の場所を確かめられない
   const rename = { label: "名前の変更", disabled: item.broken, onSelect: () => emit("rename", item) };
   if (props.title === null) return [[rename]];
@@ -171,14 +185,38 @@ const hasError = (diagnostics: Diagnostic[]) => diagnostics.some((d) => d.severi
 <template>
   <nav class="entries" aria-label="画面と共通部品" @click.capture="ignoreClickAfterLongPress">
     <!-- 右クリックでも、「…」や「＋」と同じメニューを出す -->
-    <UContextMenu v-if="title !== null" :items="TITLE_ITEMS" @update:open="setMenuOpen">
+    <UContextMenu v-if="title !== null" :items="titleItems" @update:open="setMenuOpen">
       <div class="title">
         <span class="name" :title="title">{{ title }}</span>
-        <UDropdownMenu :items="TITLE_ITEMS">
+        <UDropdownMenu :items="titleItems">
           <UButton v-bind="button" icon="i-lucide-ellipsis" aria-label="プロジェクトの操作" title="プロジェクトの操作" />
         </UDropdownMenu>
       </div>
     </UContextMenu>
+    <ul v-if="varsRows.length > 0" class="vars">
+      <UContextMenu v-for="{ item, menu } in varsRows" :key="item.id" :items="menu" @update:open="setMenuOpen">
+        <li :class="['row', { current: item.id === selected }]">
+          <button
+            type="button"
+            class="entry"
+            title="どの画面と共通部品でも使える値"
+            :aria-current="item.id === selected"
+            @click="emit('select', item.id)"
+          >
+            <span class="name">{{ item.name }}</span>
+            <span
+              v-if="item.diagnostics.length > 0"
+              :class="['count', hasError(item.diagnostics) ? 'error' : 'warning']"
+              :aria-label="`問題 ${item.diagnostics.length}件`"
+              >●{{ item.diagnostics.length }}</span
+            >
+          </button>
+          <UDropdownMenu :items="menu">
+            <UButton v-bind="button" icon="i-lucide-ellipsis" :aria-label="`${item.name}の操作`" title="操作" />
+          </UDropdownMenu>
+        </li>
+      </UContextMenu>
+    </ul>
     <section v-for="group in groups" :key="group.label">
       <UContextMenu :items="ADD_ITEMS[group.kind]" @update:open="setMenuOpen">
         <div class="group">
@@ -297,6 +335,14 @@ const hasError = (diagnostics: Diagnostic[]) => diagnostics.some((d) => d.severi
   padding: 4px 4px 4px 20px;
   text-align: left;
   cursor: pointer;
+}
+
+.vars {
+  padding-top: 6px;
+}
+
+.vars .entry {
+  padding-left: 12px;
 }
 
 .entry.in-folder {

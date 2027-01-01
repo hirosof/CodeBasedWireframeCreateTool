@@ -201,7 +201,7 @@ it("値が空なら絞り込まずに出し、書き始めたら絞り込む", (
   expect(open('<screen><row align="c|"', FILE)?.filter).toBeUndefined();
 });
 
-it("project の中では、画面と共通部品だけを出す", () => {
-  expect(complete("<project><|</project>", PROJECT)).toEqual(["screen", "component"]);
+it("project の中では、全体の値、画面、共通部品だけを出す", () => {
+  expect(complete("<project><|</project>", PROJECT)).toEqual(["vars", "screen", "component"]);
   expect(complete("<project |></project>", PROJECT)).toEqual(["version", "name", "exportName"]);
 });

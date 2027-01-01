@@ -1,6 +1,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
-import { findParam, findReference, findSlot } from "../core/definition";
+import { findParam, findReference, findSlot, findVar } from "../core/definition";
+import type { Vars } from "../core/vars";
 import type { EntryView } from "./useEntries";
 
 interface Options {
@@ -9,6 +10,7 @@ interface Options {
   /** コードのカーソルの位置 */
   cursor: () => number | undefined;
   items: Readonly<Ref<readonly EntryView[]>>;
+  vars: Readonly<Ref<Vars | null>>;
   selected: Ref<number | null>;
   /** ファイルを開くたびに変わる番号 */
   revision: Readonly<Ref<number>>;
@@ -16,12 +18,12 @@ interface Options {
   shown: (position: number | null) => void;
 }
 
-/** <use> から共通部品のコードを開き、元の場所に戻る */
-export function useDefinition({ code, cursor, items, selected, revision, shown }: Options) {
+/** <use> から共通部品を、%名前% から全体の値を開き、元の場所に戻る */
+export function useDefinition({ code, cursor, items, vars, selected, revision, shown }: Options) {
   /** カーソルのある <use> か <set> */
   const reference = computed(() => {
     const [source, position] = [code(), cursor()];
-    return source === null || position === undefined ? null : findReference(source, position);
+    return source === null || position === undefined ? null : findReference(source, position, vars.value);
   });
 
   /** 名前で開ける共通部品。同じ名前が複数あれば、表示に使う最初のもの */
@@ -34,7 +36,11 @@ export function useDefinition({ code, cursor, items, selected, revision, shown }
     return found;
   });
   const names = computed(() => new Set(components.value.keys()));
-  const target = computed(() => components.value.get(reference.value?.component ?? "") ?? null);
+  const target = computed(() => {
+    const { component = "", variable = null } = reference.value ?? {};
+    if (variable !== null) return items.value.find(({ kind }) => kind === "vars") ?? null;
+    return components.value.get(component) ?? null;
+  });
 
   /** 開く前にいた画面や共通部品。後ろほど新しい */
   const trail = ref<number[]>([]);
@@ -67,9 +73,16 @@ export function useDefinition({ code, cursor, items, selected, revision, shown }
   async function open() {
     const item = target.value;
     if (!item || selected.value === null) return;
-    const { param = null, slot = null } = reference.value ?? {};
+    const { variable = null, param = null, slot = null } = reference.value ?? {};
     trail.value = [...trail.value, selected.value];
-    const position = param !== null ? findParam(item.code, param) : slot !== null ? findSlot(item.code, slot) : null;
+    const position =
+      variable !== null
+        ? findVar(item.code, variable)
+        : param !== null
+          ? findParam(item.code, param)
+          : slot !== null
+            ? findSlot(item.code, slot)
+            : null;
     await show(item.id, position);
   }
 

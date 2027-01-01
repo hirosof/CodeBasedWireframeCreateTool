@@ -4,12 +4,15 @@ import { Decoration, EditorView, ViewPlugin } from "@codemirror/view";
 import { findReference } from "../core/definition";
 import type { Reference } from "../core/definition";
 import type { Span } from "../core/model";
+import type { Vars } from "../core/vars";
 
 interface Options {
   /** 今のファイルで、<use> から共通部品を開けるか */
   enabled: () => boolean;
   /** その名前の共通部品を開けるか */
   canOpen: (component: string) => boolean;
+  /** 全体で使える値 */
+  vars: () => Vars | null;
   /** タグを押したとき。カーソルは、押した所に移してある */
   open: () => void;
 }
@@ -20,14 +23,14 @@ const isHeld = (event: MouseEvent | KeyboardEvent) =>
 
 type Point = Pick<MouseEvent, "clientX" | "clientY">;
 
-/** 画面のその場所にある、<use> か <set> のタグ */
-function findTag(view: EditorView, { clientX, clientY }: Point): (Reference & { position: number }) | null {
+/** 画面のその場所にある、<use> か <set> のタグか、%名前% */
+function findTag(view: EditorView, { clientX, clientY }: Point, vars: Vars | null): (Reference & { position: number }) | null {
   const position = view.posAtCoords({ x: clientX, y: clientY });
   if (position === null) return null;
   // 行の右の空いた所は、タグの上とみなさない
   const rect = view.coordsAtPos(position);
   if (!rect || Math.abs(clientX - rect.left) > view.defaultCharacterWidth * 2) return null;
-  const found = findReference(view.state.doc.toString(), position, true);
+  const found = findReference(view.state.doc.toString(), position, vars, true);
   return found && { ...found, position };
 }
 
@@ -58,7 +61,7 @@ const linkTheme = EditorView.baseTheme({
 });
 
 /** <use> と <set> のタグを Ctrl+クリックすると、カーソルを増やす代わりに、共通部品を開く */
-export function definitionLink({ enabled, canOpen, open }: Options): Extension {
+export function definitionLink({ enabled, canOpen, vars, open }: Options): Extension {
   const hover = ViewPlugin.fromClass(
     class {
       private readonly view: EditorView;
@@ -87,8 +90,8 @@ export function definitionLink({ enabled, canOpen, open }: Options): Extension {
       }
 
       private show(held: boolean) {
-        const found = held && this.pointer && enabled() ? findTag(this.view, this.pointer) : null;
-        const next = found && canOpen(found.component) ? found.tag : null;
+        const found = held && this.pointer && enabled() ? findTag(this.view, this.pointer, vars()) : null;
+        const next = found && (found.variable !== null || canOpen(found.component)) ? found.tag : null;
         const current = this.view.state.field(linkField);
         if (next?.from === current?.from && next?.to === current?.to) return;
         this.view.dispatch({ effects: setLink.of(next) });
@@ -109,7 +112,7 @@ export function definitionLink({ enabled, canOpen, open }: Options): Extension {
   const press = EditorView.domEventHandlers({
     mousedown(event, view) {
       if (!enabled() || event.button !== 0 || !isHeld(event)) return false;
-      const found = findTag(view, event);
+      const found = findTag(view, event, vars());
       if (!found) return false;
       view.dispatch({ selection: { anchor: found.position }, effects: setLink.of(null) });
       view.focus();

@@ -1,6 +1,7 @@
 import { countAdded, planImport } from "../core/importEntries";
 import type { Pasted, PastedCode } from "../core/pasted";
 import type { Project } from "../core/project";
+import { VARS_LABEL } from "../core/vars";
 
 export interface PasteResult {
   /** 開く、または入れるコード。できなければ null */
@@ -23,6 +24,9 @@ export function describePasted(pasted: Pasted, project: Project | null): PasteRe
       return refuse(`${opens ? "<screen> か <project>" : "<screen>、<component>、<project>"} のコードが見つかりません`);
     case "other": {
       const { name, known } = pasted;
+      if (name === "vars" || name === "var") {
+        return refuse(`<${name}> だけでは${opens ? "開けません" : "入れられません"}。一覧の「${VARS_LABEL}」を選び、コード欄に貼ってください`);
+      }
       if (known) return refuse(`<${name}> だけでは${opens ? "開けません" : "入れられません"}。画面のコードの中に貼ってください`);
       const wanted = opens ? "<screen> か <project>" : "<screen>、<component>、<project> のいずれか";
       return refuse(`<${name}> という要素はありません。${wanted}のコードを貼ってください`);
@@ -47,7 +51,7 @@ export function describePasted(pasted: Pasted, project: Project | null): PasteRe
       if (!project) {
         return refuse("共通部品だけでは開けません。プロジェクトを開き、一覧の「コードを貼り付け」から入れてください");
       }
-      const { entries } = pasted;
+      const entries = pasted.entries.filter(({ kind }) => kind === "component");
       const added = countAdded(planImport(project, entries, new Set(entries.map(({ id }) => id))));
       const same = entries.length - added;
       if (added === 0) return refuse("同じ共通部品がすでにあるため、追加するものはありません");
@@ -59,8 +63,8 @@ export function describePasted(pasted: Pasted, project: Project | null): PasteRe
         const message = "プロジェクト。誤りがあるため、画面ごとに分けずに開きます。開くと、誤りの場所がわかります";
         return { accepted: pasted, message };
       }
-      const screens = pasted.entries.filter(({ kind }) => kind === "screen").length;
-      const message = `プロジェクト（画面${screens}つ、共通部品${pasted.entries.length - screens}つ）`;
+      const count = (own: string) => pasted.entries.filter(({ kind }) => kind === own).length;
+      const message = `プロジェクト（画面${count("screen")}つ、共通部品${count("component")}つ）`;
       return { accepted: pasted, message };
     }
   }

@@ -1,7 +1,9 @@
 import type { SyntaxNode } from "@lezer/common";
 import { parser } from "@lezer/xml";
 import { escapeAttr } from "./newFile";
-import type { EntryKind, Project, ProjectEntry } from "./project";
+import type { CodeKind, Project, ProjectEntry } from "./project";
+import { listVarUses } from "./vars";
+import type { Vars } from "./vars";
 
 /*
  * 一覧での操作。どれも元の Project は変えず、新しいものを返す。
@@ -90,6 +92,10 @@ export function renameUses(source: string, names: ReadonlyMap<string, string>): 
 export const countUses = (project: Project, name: string): number =>
   project.entries.reduce((sum, { code }) => sum + listUseNames(code).filter((use) => use === name).length, 0);
 
+/** 全体の値を使っている場所の数 */
+export const countVarUses = (project: Project, vars: Vars): number =>
+  project.entries.reduce((sum, { kind, code }) => sum + (kind === "vars" ? 0 : listVarUses(code, vars).length), 0);
+
 /** name が base と同じか、uniqueName で base に番号を付けた名前か */
 export const isNumbered = (name: string, base: string): boolean =>
   name === base ||
@@ -126,7 +132,7 @@ function open(project: Project): Project {
   };
 }
 
-function insert(project: Project, index: number, kind: EntryKind, code: string) {
+function insert(project: Project, index: number, kind: CodeKind, code: string) {
   const { head, entries, tail, nextId } = open(project);
   const indent = entries.find((entry) => entry.indent !== "")?.indent ?? DEFAULT_INDENT;
   const entry: ProjectEntry = {
@@ -154,15 +160,16 @@ function insert(project: Project, index: number, kind: EntryKind, code: string) 
   };
 }
 
-/** 同じ種類の最後に加える。最初の共通部品は、画面より前に置く。中に項目がある folder を渡すと、その最後に入れる */
-export function addEntry(project: Project, kind: EntryKind, code: string, folder?: Folder) {
+/** 同じ種類の最後に加える。全体の値は先頭に、最初の共通部品は画面より前に置く。中に項目がある folder を渡すと、その最後に入れる */
+export function addEntry(project: Project, kind: CodeKind, code: string, folder?: Folder) {
   if (folder && folder.ids.length > 0) {
     const lastId = folder.ids[folder.ids.length - 1];
     const place = project.entries.findIndex(({ id }) => id === lastId) + 1;
     return insert(project, place, kind, setFolder(code, folder.name));
   }
   const last = project.entries.map((entry) => entry.kind).lastIndexOf(kind);
-  const index = last >= 0 ? last + 1 : kind === "component" ? 0 : project.entries.length;
+  const top = kind === "component" && project.entries[0]?.kind === "vars" ? 1 : 0;
+  const index = last >= 0 ? last + 1 : kind === "screen" ? project.entries.length : top;
   return insert(project, index, kind, code);
 }
 
@@ -227,11 +234,11 @@ function findNeighbor({ entries }: Project, id: number, direction: -1 | 1, folde
   return -1;
 }
 
-const idsOf = ({ entries }: Project, kind: EntryKind) =>
+const idsOf = ({ entries }: Project, kind: CodeKind) =>
   entries.filter((entry) => entry.kind === kind).map(({ id }) => id);
 
 /** 同じ種類の項目を、ids の順に並べ替える。ほかの種類の項目の位置は変えない */
-function arrange(project: Project, kind: EntryKind, ids: readonly number[]): Project {
+function arrange(project: Project, kind: CodeKind, ids: readonly number[]): Project {
   const byId = new Map(project.entries.map((entry) => [entry.id, entry]));
   let next = 0;
   const entries = project.entries.map((place) =>

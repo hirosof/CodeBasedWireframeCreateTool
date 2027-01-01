@@ -1,4 +1,5 @@
 import type { EntryKind, Project, ProjectEntry } from "./project";
+import { appendVars, listVarCodes, listVarUses, readVars } from "./vars";
 import {
   addEntry,
   isNumbered,
@@ -34,14 +35,26 @@ export interface ImportItem {
   existing: string | null;
 }
 
+type NamedEntry = ProjectEntry & { kind: EntryKind };
+/** 全体の値を除いた、画面と共通部品 */
+const listNamed = (entries: readonly ProjectEntry[]) =>
+  entries.filter((entry): entry is NamedEntry => entry.kind !== "vars");
+
+/** 一緒に取り込む、全体の値 */
+export interface ImportVar {
+  name: string;
+  /** 今のプロジェクトにある、違う値。あれば、そちらを使う。同じ名前がなければ null */
+  current: string | null;
+}
+
 interface Source {
-  entry: ProjectEntry;
+  entry: NamedEntry;
   name: string;
   uses: string[];
 }
 
 const readSources = (entries: readonly ProjectEntry[]): Source[] =>
-  entries.map((entry) => ({ entry, name: readName(entry.code), uses: listUseNames(entry.code) }));
+  listNamed(entries).map((entry) => ({ entry, name: readName(entry.code), uses: listUseNames(entry.code) }));
 
 /** 名前で呼び出される共通部品。同じ名前が複数あれば、最初のもの */
 function callable(sources: readonly Source[]): Map<string, Source> {
@@ -157,9 +170,36 @@ export function planImport(
   });
 }
 
+/**
+ * 加える画面と共通部品が使っている、全体の値。今のプロジェクトに同じ値があるものは除く。
+ * 全体でそろえるための値なので、違う値があっても、別の名前では加えない。
+ */
+export function planVars(project: Project, entries: readonly ProjectEntry[], items: readonly ImportItem[]): ImportVar[] {
+  const incoming = readVars(entries);
+  const own = readVars(project.entries);
+  // 今の値が壊れていると、同じ名前があるか確かめられない
+  if (incoming === null || incoming === "broken" || own === "broken") return [];
+  const added = new Set(items.filter(({ included, existing }) => included && existing === null).map(({ id }) => id));
+  const used = new Set(entries.filter(({ id }) => added.has(id)).flatMap(({ code }) => listVarUses(code, incoming)));
+  return [...incoming].flatMap(([name, { value }]) => {
+    const current = own?.get(name)?.value ?? null;
+    return used.has(name) && current !== value ? [{ name, current }] : [];
+  });
+}
+
 /** 新しく加える数。すでにあるものは数えない */
 export const countAdded = (items: readonly ImportItem[]): number =>
   items.filter(({ included, existing }) => included && existing === null).length;
+
+/** 元のファイルの <var> を、書き方のまま加える。<vars> がなければ作る */
+function addVars(project: Project, entries: readonly ProjectEntry[], names: readonly string[]): Project {
+  const codes = listVarCodes(entries.find(({ kind }) => kind === "vars")!.code);
+  const wanted = names.map((name) => codes.get(name)!);
+  const own = project.entries.find(({ kind }) => kind === "vars");
+  if (!own) return addEntry(project, "vars", appendVars("<vars />", wanted)).project;
+  const changed = { ...own, code: appendVars(own.code, wanted) };
+  return { ...project, entries: project.entries.map((entry) => (entry === own ? changed : entry)) };
+}
 
 /** 選んだものを加える。id は、加えた最初の画面。画面がなければ最初の共通部品、何も加えなければ null */
 export function importEntries(
@@ -177,12 +217,14 @@ export function importEntries(
     renamed.set(name, newName ?? existing ?? name);
   }
 
-  let result = project;
+  const wanted = planVars(project, entries, items).filter(({ current }) => current === null);
+  let result = wanted.length > 0 ? addVars(project, entries, wanted.map(({ name }) => name)) : project;
+  const named = listNamed(entries);
   const added: { kind: EntryKind; id: number }[] = [];
   items.forEach(({ kind, folder, included, existing, newName }, i) => {
     if (!included || existing !== null) return;
     // 前後のコメントは、コード欄に出ず気づけないため、入れない
-    const code = renameUses(entries[i].code, renamed);
+    const code = renameUses(named[i].code, renamed);
     // 今あるフォルダーに入るなら、その最後に置く
     const inside = folder === "" ? [] : result.entries.filter((entry) => entry.kind === kind && readFolder(entry.code) === folder);
     const place = { name: folder, ids: inside.map(({ id }) => id) };

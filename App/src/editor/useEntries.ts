@@ -2,14 +2,15 @@ import { watchDebounced } from "@vueuse/core";
 import { computed, shallowRef, watch } from "vue";
 import type { Diagnostic, Screen, SlotKind } from "../core/model";
 import { createProjectParser, splitProject } from "../core/project";
-import type { EntryKind, EntrySource } from "../core/project";
+import type { CodeKind, EntrySource } from "../core/project";
 import type { Params } from "../core/template";
+import type { Vars } from "../core/vars";
 import type { useDocument } from "../document/useDocument";
 
-/** 一覧、プレビュー、エラー表示に出す、1つの画面か共通部品 */
+/** 一覧、プレビュー、エラー表示に出す、1つの画面か共通部品。または、全体の値 */
 export interface EntryView {
   id: number;
-  kind: EntryKind;
+  kind: CodeKind;
   name: string;
   /** 一覧で入れるフォルダーの名前。入れなければ空文字 */
   folder: string;
@@ -20,6 +21,8 @@ export interface EntryView {
   /** XML として壊れている間は、直前の正常な内容。なければ null */
   screen: Screen | null;
   broken: boolean;
+  /** 全体の値。画面と共通部品では null */
+  vars: Vars | null;
   /** 共通部品に渡せる値 */
   params: Params;
   /** 共通部品の差し込み口の名前と、入るもの */
@@ -49,7 +52,7 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
     const sources = listSources();
     const results = parse(sources, project.value !== null);
     items.value = sources.map(({ id, kind, code: source }) => {
-      const { name, folder, fileTitle, screen, params, slots, diagnostics } = results.get(id)!;
+      const { name, folder, fileTitle, screen, broken, vars, params, slots, diagnostics } = results.get(id)!;
       return {
         id,
         kind,
@@ -58,7 +61,8 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
         fileTitle,
         code: source,
         screen: screen ?? previous.get(id) ?? null,
-        broken: screen === null,
+        broken,
+        vars,
         params,
         slots,
         diagnostics,
@@ -85,5 +89,7 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
     const id = project.value ? selected.value : 0;
     return items.value.find((item) => item.id === id) ?? null;
   });
-  return { items, current, fileProblems, refresh: update };
+  /** 全体で使える値。<vars> がなければ null */
+  const vars = computed(() => items.value.find(({ kind }) => kind === "vars")?.vars ?? null);
+  return { items, current, vars, fileProblems, refresh: update };
 }

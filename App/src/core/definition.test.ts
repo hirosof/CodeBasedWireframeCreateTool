@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { findParam, findReference, findSlot } from "./definition";
+import { findParam, findReference, findSlot, findVar } from "./definition";
 
 function at(marked: string, onTag = false) {
-  return findReference(marked.replace("|", ""), marked.indexOf("|"), onTag);
+  return findReference(marked.replace("|", ""), marked.indexOf("|"), null, onTag);
 }
 
 it.each([
@@ -47,7 +47,7 @@ it("タグの上だけを対象にできる", () => {
 it("開始タグの範囲を返す", () => {
   const source = '<use component="a"><set name="b" value="c" /></use>';
   const text = (position: number) => {
-    const { from, to } = findReference(source, position)!.tag;
+    const { from, to } = findReference(source, position, null)!.tag;
     return source.slice(from, to);
   };
   expect(text(source.length - 2)).toBe('<use component="a">');
@@ -58,4 +58,20 @@ it("param の場所を、名前の直後で返す", () => {
   const source = '<component name="カード"><param name="題" /><param name="名前" /><box title="{名前}" /></component>';
   expect(source.slice(findParam(source, "名前")!)).toMatch(/^ name="名前"/);
   expect(findParam(source, "ない")).toBeNull();
+});
+
+it("%名前% の上では、全体の値を示す", () => {
+  const vars = new Map([["年", { value: "1", description: "" }]]);
+  const at = (marked: string, onTag = false) => {
+    const found = findReference(marked.replace("|", ""), marked.indexOf("|"), vars, onTag);
+    return found && (found.variable ?? found.component);
+  };
+  expect(at('<use component="c"><set name="a" value="x%年|%"/></use>')).toBe("年");
+  expect(at('<use component="c"><set name="a" value="%ない|%"/></use>')).toBe("c");
+  expect(at("<text>a%年%|</text>", true)).toBe("年");
+  expect(at("<text>|%年%</text>")).toBe("年");
+  expect(at("<text>a|a%年%</text>")).toBeNull();
+  expect(at('<screen name="%年|%"/>')).toBeNull();
+  expect(at("<!-- %年|% -->")).toBeNull();
+  expect(findVar('<vars><var name="a" value="1"/><var name="年" value="2"/></vars>', "年")).toBe(35);
 });

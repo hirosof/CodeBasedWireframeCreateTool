@@ -3,15 +3,20 @@ import { parser } from "@lezer/xml";
 import type { Span } from "./model";
 import { normalize } from "./project";
 import { unescapeAttr } from "./projectEdit";
+import { isVarFixed } from "./template";
+import { findVarUses } from "./vars";
+import type { Vars } from "./vars";
 
-/** コードの <use> が呼び出している共通部品 */
+/** コードの <use> が呼び出している共通部品か、%名前% で使っている全体の値 */
 export interface Reference {
   component: string;
+  /** %名前% の上なら、全体の値の名前。component は空文字になる */
+  variable: string | null;
   /** <set> の中なら、渡している値の名前 */
   param: string | null;
   /** <content> のタグなら、渡す先の差し込み口の名前 */
   slot: string | null;
-  /** その <use> か <set>、<content> の開始タグ */
+  /** その <use> か <set>、<content> の開始タグ。全体の値なら %名前% */
   tag: Span;
 }
 
@@ -44,11 +49,30 @@ function depthOf(node: SyntaxNode | null | undefined): number {
   return depth;
 }
 
+/** 指定した位置にある、置き換わる %名前% */
+function findVarUse(source: string, position: number, vars: Vars): Reference | null {
+  const top = parser.parse(source).topNode;
+  for (const side of [-1, 1] as const) {
+    const place = top.resolveInner(position, side);
+    if (!["AttributeValue", "Text", "Cdata"].includes(place.name)) continue;
+    const element = closest(place);
+    const attr = place.name === "AttributeValue" ? place.parent?.getChild("AttributeName") : null;
+    if (!element || (attr && isVarFixed(readTagName(source, element) ?? "", source.slice(attr.from, attr.to)))) continue;
+    for (const { from, to, name } of findVarUses(source.slice(place.from, place.to), vars)) {
+      const tag = { from: place.from + from, to: place.from + to };
+      if (tag.from <= position && position <= tag.to) return { component: "", variable: name, param: null, slot: null, tag };
+    }
+  }
+  return null;
+}
+
 /**
- * 指定した位置が <use> か、その中の <set> か <content> にあれば、呼び出している共通部品を調べる。
+ * 指定した位置が置き換わる %名前% か、<use> か、その中の <set> か <content> にあれば、呼び出している共通部品を調べる。
  * XML が書きかけでもよい。onTag なら、タグの上だけを対象にする。
  */
-export function findReference(source: string, position: number, onTag = false): Reference | null {
+export function findReference(source: string, position: number, vars: Vars | null, onTag = false): Reference | null {
+  const used = vars && findVarUse(source, position, vars);
+  if (used) return used;
   const top = parser.parse(source).topNode;
   const [left, right] = ([-1, 1] as const).map((side) => closest(top.resolveInner(position, side)));
   // 要素の端では、内側にあるほうを選ぶ
@@ -63,20 +87,24 @@ export function findReference(source: string, position: number, onTag = false): 
   const open = tagOf(element);
   if (!open) return null;
   const tag = { from: open.from, to: open.to };
-  if (name === "use") return { component: readAttr(source, element, "component"), param: null, slot: null, tag };
+  if (name === "use") return { component: readAttr(source, element, "component"), variable: null, param: null, slot: null, tag };
   const parent = name === "set" || name === "content" ? closest(element.parent) : null;
   if (!parent || readTagName(source, parent) !== "use") return null;
   const target = readAttr(source, element, "name") || null;
   const component = readAttr(source, parent, "component");
-  return { component, param: name === "set" ? target : null, slot: name === "content" ? target : null, tag };
+  return { component, variable: null, param: name === "set" ? target : null, slot: name === "content" ? target : null, tag };
 }
 
 /** 共通部品のコードで、値を宣言している <param> の、名前の直後の位置。なければ null */
-export function findParam(source: string, name: string): number | null {
+export const findParam = (source: string, name: string) => findDeclared(source, "param", name);
+/** <vars> のコードで、値を決めている <var> の、名前の直後の位置。なければ null */
+export const findVar = (source: string, name: string) => findDeclared(source, "var", name);
+
+function findDeclared(source: string, element: "param" | "var", name: string): number | null {
   const root = parser.parse(source).topNode.getChild("Element");
-  for (const element of root?.getChildren("Element") ?? []) {
-    if (readTagName(source, element) === "param" && readAttr(source, element, "name") === name) {
-      return tagOf(element)!.getChild("TagName")!.to;
+  for (const child of root?.getChildren("Element") ?? []) {
+    if (readTagName(source, child) === element && readAttr(source, child, "name") === name) {
+      return tagOf(child)!.getChild("TagName")!.to;
     }
   }
   return null;

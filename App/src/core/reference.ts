@@ -1223,10 +1223,11 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "`<screen>` と `<component>` は、どの順番で書いても構いません。",
+      "多くの画面に出るアプリ名などは、`<vars>` で1か所にまとめられます。",
       "画面や共通部品が多いときは、それぞれに `folder` を書くと、一覧で同じ名前のフォルダーにまとまります。表示や `<use>` の呼び出しは変わりません。",
       "フォルダーは、中の画面や共通部品が最初に出てくる順に並びます。書く順で決まるため、名前に `01` のような番号を付ける必要はありません。",
       "フォルダーは1段だけです。画面と共通部品は別々に分かれ、フォルダーが違っても、画面どうし、共通部品どうしで同じ名前は使えません。",
-      "普段はツールが書くため、コード欄には表示しません。コード欄には、一覧で選んだ画面か共通部品だけを表示します。",
+      "普段はツールが書くため、コード欄には表示しません。コード欄には、一覧で選んだ画面、共通部品、全体の値のどれか1つだけを表示します。",
       "全体のコードは、一覧のプロジェクト名の「…」から表示できます。",
       "別のエディタで書くときや、誤りのある `.wfproj` を直すときに使います。",
     ],
@@ -1255,6 +1256,86 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
 
     <screen name="一覧（スマホ）" folder="スマホ" width="200" height="120" padding="16">
         <use component="検索欄" />
+    </screen>
+</project>`,
+      },
+    ],
+  },
+  vars: {
+    summary: "プロジェクト全体で使える値をまとめる",
+    keywords: ["全体の値", "変数", "環境変数", "定数", "グローバル", "アプリ名"],
+    notes: [
+      "アプリ名、ログイン中の人の名前、サイトのアドレスのように、多くの所に出る同じ文字を、1か所で変えられます。",
+      "使う所には `%名前%` と書きます。`%サイト%/users` のように、前後に文字を付けられます。",
+      "文字と、ほとんどの属性に使えます。`<screen>` の `url` や `title`、`<param>` の `default`、`<set>` の `value` にも使えます。",
+      "`name`・`folder`・`exportName` と、`<use>` の `component` のように、固定で書くものには使えません。",
+      "宣言した名前と一致したときだけ置き換えます。「50%→80%」などの `%` は、そのまま表示します。",
+      "名前に見える `%名前%` が宣言になければ、そのまま表示して警告します。`<vars>` のないプロジェクトでは、`%` は普通の文字です。",
+      "一覧のプロジェクト名の「…」にある「全体の値を追加」で加えられます。一覧の「全体の値」を選ぶと、コード欄で編集できます。",
+      "1つのプロジェクトに1つだけ書きます。`<vars>` を使ったファイルは、バージョン1.5.0以前では開けません。",
+    ],
+    examples: [
+      {
+        xml: `<project version="1" name="会員サイト">
+    <vars>
+        <var name="アプリ名" value="サンプル会員サイト" />
+        <var name="サイト" value="https://example.com" />
+        <var name="利用者" value="山田 太郎" description="ログイン中の人" />
+    </vars>
+
+    <screen name="会員一覧" width="400" height="160" frame="browser" title="%アプリ名%" url="%サイト%/users">
+        <header padding="12" justify="between">
+            <heading level="2">%アプリ名%</heading>
+            <text>%利用者% さん</text>
+        </header>
+        <text margin="12">会員の一覧</text>
+    </screen>
+</project>`,
+      },
+    ],
+  },
+  var: {
+    summary: "プロジェクト全体で使える値の1つ",
+    keywords: ["全体の値", "変数", "環境変数", "定数"],
+    attrs: {
+      name: {
+        summary: "値の名前。使う所に `%名前%` のように書く。文字、数字、`_` が使え、数字では始められない",
+        omitted: "省略できない。警告し、使わない",
+      },
+      value: { summary: "入れる値", omitted: "省略できない。空にするには `value=\"\"` と書く" },
+      description: {
+        summary: "値の簡単な説明。補完と、「全体の値」の表に出す。画面には表示しない",
+        omitted: "説明なし",
+      },
+    },
+    notes: [
+      "値の中に書いた `%名前%` と `{名前}` は、置き換えません。",
+      "値が空の属性は、書かなかったのと同じになります。",
+      "共通部品を呼び出すたびに変える値には、`<param>` を使います。",
+      "`E3` のような16進2桁の名前は使えません。アドレスの中の `%E3%81` と見分けるためです。",
+    ],
+    examples: [
+      {
+        xml: `<project version="1" name="年間カレンダー">
+    <vars>
+        <var name="年" value="2027" description="表示する年" />
+    </vars>
+
+    <component name="月">
+        <param name="月" default="1" />
+        <box title="%年%年{月}月" padding="8">
+            <calendar month="%年%/{月}" />
+        </box>
+    </component>
+
+    <screen name="年間カレンダー" width="720" height="auto" padding="8">
+        <grid columns="3" gap="8">
+            <for count="12" counter="n">
+                <use component="月">
+                    <set name="月" value="{n}" />
+                </use>
+            </for>
+        </grid>
     </screen>
 </project>`,
       },
@@ -1553,6 +1634,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にするか `default` と書きます。",
       "`<param>` にない `{名前}` は、そのまま表示して警告します。`<param>` のない共通部品では、`{ }` は普通の文字です。",
       "中で別の共通部品を呼び出すときは、`<set>` で渡し直します。自動では伝わりません。",
+      "どこでも同じ値は、`<vars>` にまとめると、渡さずに `%名前%` で使えます。",
     ],
     examples: [
       {
@@ -1789,7 +1871,7 @@ export const GROUPS: readonly { title: string; names: readonly ElementName[] }[]
   { title: "重ね表示", names: ["dialog"] },
   { title: "くり返し", names: ["for"] },
   { title: "画面と項目", names: ["screen", "item", "tabItem", "tr", "th", "td", "day", "lane", "event"] },
-  { title: "プロジェクト", names: ["project", "component", "use", "param", "set", "slot", "content"] },
+  { title: "プロジェクト", names: ["project", "vars", "var", "component", "use", "param", "set", "slot", "content"] },
 ];
 const ELEMENT_NAMES = GROUPS.flatMap((group) => group.names);
 

@@ -478,3 +478,86 @@ test.describe("ダイアログは、閉じる途中で表示が変わらない",
     });
   }
 });
+
+const WITH_VARS = `<project version="1" name="会員サイト">
+    <vars>
+        <var name="アプリ名" value="はじめの名前" />
+        <var name="サイト" value="https://example.com" description="アドレスの前半" />
+    </vars>
+    <screen name="一覧" width="400" height="200" frame="browser" url="%サイト%/users">
+        <heading>%アプリ名%</heading>
+        <use component="下部" />
+    </screen>
+    <component name="下部"><text>%アプリ名%の下部</text></component>
+</project>`;
+
+test.describe("全体の値", () => {
+  test("値を変えると、画面と共通部品が変わる。宣言へ移って戻れる", async ({ app, page }) => {
+    await app.paste(WITH_VARS);
+    await expect(app.preview).toContainText("はじめの名前の下部");
+    await expect(app.preview).toContainText("https://example.com/users");
+
+    await app.list.getByRole("button", { name: "全体の値", exact: true }).click();
+    await expect(app.preview.getByRole("row", { name: "サイト https://example.com アドレスの前半" })).toBeVisible();
+    await app.write('<vars>\n    <var name="アプリ名" value="次の名前" />\n</vars>');
+    await expect(app.preview.getByRole("row", { name: /^アプリ名 次の名前/ })).toBeVisible();
+    await expect(app.problems).toContainText("「%サイト%」という全体の値はありません");
+
+    await app.list.locator("button[aria-current]", { hasText: "一覧" }).click();
+    await expect(app.preview).toContainText("次の名前の下部");
+    await app.code.getByText("%アプリ名%").click();
+    await page.keyboard.press("F12");
+    await expect(app.code.locator(".cm-activeLine")).toContainText('<var name="アプリ名"');
+    await page.keyboard.press("Shift+F12");
+    await expect(app.code).toContainText("<heading>");
+  });
+
+  test("一覧から加え、補完で使い、消すと元の文字に戻る", async ({ app, page }) => {
+    await app.paste('<project version="1" name="確認"><screen name="画面" width="400" height="200"><text>文字</text></screen></project>');
+    await app.choose("プロジェクトの操作", "全体の値を追加");
+    await expect(app.code).toContainText('<var name="名前" value="値" />');
+    await app.list.getByRole("button", { name: "プロジェクトの操作" }).click();
+    await expect(page.getByRole("menuitem", { name: "コードを貼り付け" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "全体の値を追加" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await app.list.getByRole("button", { name: "画面", exact: true }).click();
+    await app.code.click();
+    await page.keyboard.press("Control+End");
+    for (let i = 0; i < "</text></screen>".length; i++) await page.keyboard.press("ArrowLeft");
+    await page.keyboard.type("%");
+    await page.locator(".cm-tooltip-autocomplete li", { hasText: "%名前%" }).click();
+    await expect(app.code.locator(".cm-filledName").first()).toBeVisible();
+    await expect(app.preview.locator(".wf-text")).toHaveText("文字値");
+
+    await app.choose("全体の値の操作", "削除");
+    await expect(app.dialog("「全体の値」を削除しますか？")).toContainText("1か所で使われていて");
+    await page.getByRole("button", { name: "削除する" }).click();
+    await expect(app.preview.locator(".wf-text")).toHaveText("文字%名前%");
+    await expect(app.problems).toContainText("問題はありません");
+  });
+
+  test("選んでいる間も、画像は画面を選んで書き出せる", async ({ app }) => {
+    await app.paste(WITH_VARS);
+    await app.list.getByRole("button", { name: "全体の値", exact: true }).click();
+    await app.button("書き出し").click();
+    const dialog = app.page.getByRole("dialog");
+    await expect(dialog.getByRole("checkbox", { name: "一覧" })).toBeChecked();
+    await expect(dialog).not.toContainText("表示中の1枚");
+  });
+
+  test("取り込むときに、値が違えば今の値を使うと知らせる", async ({ app, page }) => {
+    await app.paste('<project version="1" name="先"><vars><var name="アプリ名" value="今の名前" /></vars><screen name="画面" width="400" height="200" /></project>');
+    await app.choose("プロジェクトの操作", "コードを貼り付け");
+    const paste = page.getByRole("dialog");
+    await paste.getByRole("textbox", { name: "コード" }).fill(WITH_VARS);
+    await paste.getByText("選んで取り込む").click();
+    await paste.getByRole("button", { name: /^(入れる|追加|次へ|選ぶ)/ }).click();
+    const dialog = app.dialog("取り込むものを選ぶ");
+    await expect(dialog).toContainText("値が違うため、今ある値「今の名前」を使う");
+    await expect(dialog).toContainText("一緒に追加");
+    await dialog.getByRole("button", { name: /取り込む$/ }).click();
+    await expect(app.preview).toContainText("今の名前の下部");
+    await expect(app.preview).toContainText("https://example.com/users");
+  });
+});

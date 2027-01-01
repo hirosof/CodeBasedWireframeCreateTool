@@ -7,19 +7,24 @@ import { showSlots } from "./slots";
 import { DEVICES } from "./spec";
 import { readParams } from "./template";
 import type { Params } from "./template";
+import { VARS_LABEL, parseVars } from "./vars";
+import type { Vars } from "./vars";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
+/** 名前を付けて並べるもの */
 export type EntryKind = "screen" | "component";
+/** コードを分けて編集するもの。vars は、全体で使える値 */
+export type CodeKind = EntryKind | "vars";
 
 /** 検査に必要な部分 */
 export type EntrySource = Pick<ProjectEntry, "id" | "kind" | "code">;
 
-/** プロジェクトの中の、1つの画面か共通部品 */
+/** プロジェクトの中の、1つの画面か共通部品。または、全体で使える値 */
 export interface ProjectEntry {
   /** プロジェクトの中で変わらない番号 */
   id: number;
-  kind: EntryKind;
+  kind: CodeKind;
   /** コード欄に表示する XML。ファイルでの字下げを除いたもの */
   code: string;
   /** ファイルでの字下げ */
@@ -73,14 +78,14 @@ export function splitProject(source: string): { project: Project } | { errors: D
     return { errors: [{ ...root.nameSpan, severity: "error", message }] };
   }
 
-  const elements: (XmlElement & { name: EntryKind })[] = [];
-  const isEntry = (element: XmlElement): element is XmlElement & { name: EntryKind } =>
-    element.name === "screen" || element.name === "component";
+  const elements: (XmlElement & { name: CodeKind })[] = [];
+  const isEntry = (element: XmlElement): element is XmlElement & { name: CodeKind } =>
+    ["screen", "component", "vars"].includes(element.name);
   for (const child of root.children) {
     if (child.kind === "element" && isEntry(child)) {
       elements.push(child);
     } else if (child.kind === "element" || child.text.trim() !== "") {
-      const message = "<project> の直下に書けるのは <screen> と <component> だけです";
+      const message = "<project> の直下に書けるのは <screen>、<component>、<vars> だけです";
       const { from, to } = child.kind === "element" ? child.nameSpan : child.span;
       errors.push({ from, to, severity: "error", message });
     }
@@ -142,6 +147,10 @@ export interface EntryResult {
   fileTitle: string;
   /** XML として壊れている場合は null。共通部品は、単独で表示するための画面にする */
   screen: Screen | null;
+  /** XML として壊れているか */
+  broken: boolean;
+  /** <vars> の値。壊れている間は、直前の正常な内容。画面と共通部品では null */
+  vars: Vars | null;
   /** 共通部品に渡せる値。壊れている間は、直前の正常な内容から読む */
   params: Params;
   /** 共通部品の差し込み口の名前と、入るもの。書いた順に並べ、params と同じく壊れている間も残す */
@@ -190,13 +199,30 @@ export function createProjectParser() {
   const lastSlots = new Map<number, EntryResult["slots"]>();
   const lastNames = new Map<number, string>();
   const lastFolders = new Map<number, string>();
+  const lastVars = new Map<number, Vars>();
 
   /** 1画面のファイルでは、フォルダーに分けないため、inProject を false にする */
   return function parseProject(entries: readonly EntrySource[], inProject = true): Map<number, EntryResult> {
     const names = new Map<number, string>();
     const folders = new Map<number, string>();
     const roots = new Map<number, XmlElement>();
+    /** 全体で使える値。<vars> が複数あれば、最初のもの */
+    let vars: Vars | null = null;
+    const varsId = entries.find(({ kind }) => kind === "vars")?.id;
+    const varsProblems = new Map<number, Diagnostic[]>();
+    const brokenVars = new Map<number, boolean>();
     for (const { id, kind, code } of entries) {
+      if (kind === "vars") {
+        const parsed = parseVars(code);
+        if (parsed.vars) lastVars.set(id, parsed.vars);
+        if (id === varsId) vars = lastVars.get(id) ?? null;
+        const extra = "<vars> が、ほかにもあります。最初のものを使います";
+        const from = Math.max(code.indexOf("<vars"), 0) + 1;
+        const warning: Diagnostic = { from, to: from + 4, severity: "warning", message: extra };
+        varsProblems.set(id, id === varsId ? parsed.diagnostics : [warning, ...parsed.diagnostics]);
+        brokenVars.set(id, parsed.vars === null);
+        continue;
+      }
       const { root } = parseXml(code, kind);
       if (root?.name === kind) {
         roots.set(id, root);
@@ -236,7 +262,7 @@ export function createProjectParser() {
 
     /** 値を渡せる形にする。渡した値ごとに、中身を作り直す */
     function createCallable(code: string, find: FindComponent): CallableComponent | "broken" {
-      const { content, params, slots, turns, diagnostics } = parseComponent(code, find);
+      const { content, params, slots, turns, diagnostics } = parseComponent(code, find, undefined, vars);
       if (!content) return "broken";
       const isKnown = (problem: Diagnostic) =>
         diagnostics.some(({ from, to, message }) => from === problem.from && to === problem.to && message === problem.message);
@@ -249,7 +275,7 @@ export function createProjectParser() {
           const key = JSON.stringify([...passed]);
           let result = called.get(key);
           if (!result) {
-            const parsed = parseComponent(code, find, passed);
+            const parsed = parseComponent(code, find, passed, vars);
             // 既定の値でも出る誤りは、共通部品の側に出す
             const problems = parsed.diagnostics.filter((d) => !isKnown(d));
             result = { content: parsed.content!, turns: parsed.turns, problems };
@@ -285,19 +311,24 @@ export function createProjectParser() {
     /** 幅の指定がない共通部品を、単独で表示する幅。使っている最初の画面に合わせる */
     function componentWidth(name: string): number {
       const user = screens.find(({ uses }) => uses.has(name));
-      return (user && parseScreen(user.code).screen?.width) ?? DEVICES.desktop.width;
+      return (user && parseScreen(user.code, undefined, vars).screen?.width) ?? DEVICES.desktop.width;
     }
 
     const seen = new Set<string>();
     return new Map(
-      entries.map(({ id, kind, code }) => {
+      entries.map(({ id, kind, code }): [number, EntryResult] => {
+        if (kind === "vars") {
+          const own = { name: VARS_LABEL, folder: "", fileTitle: VARS_LABEL, params: new Map(), slots: new Map(), screen: null };
+          const broken = brokenVars.get(id)!;
+          return [id, { ...own, broken, vars: lastVars.get(id) ?? null, diagnostics: varsProblems.get(id)! }];
+        }
         const name = names.get(id)!;
         const root = roots.get(id);
-        let result: Omit<EntryResult, "name" | "folder" | "fileTitle" | "params" | "slots">;
+        let result: Omit<EntryResult, "name" | "folder" | "fileTitle" | "params" | "slots" | "broken" | "vars">;
         if (kind === "screen") {
-          result = parseScreen(code, findFrom(null));
+          result = parseScreen(code, findFrom(null), vars);
         } else {
-          const { content, slots, preview, diagnostics } = parseComponent(code, findFrom(name));
+          const { content, slots, preview, diagnostics } = parseComponent(code, findFrom(name), undefined, vars);
           if (content) lastSlots.set(id, slots);
           const screen = root &&
             content && {
@@ -333,9 +364,9 @@ export function createProjectParser() {
         }
         const exportName = root ? readAttr(root, "exportName") : guessAttr(code, "exportName");
         const good = kind === "component" ? lastGood.get(id) : undefined;
-        const params: Params = good ? readParams(good.root) : new Map();
+        const params: Params = good ? readParams(good.root, vars) : new Map();
         const slots: EntryResult["slots"] = lastSlots.get(id) ?? new Map();
-        return [id, { name, folder, fileTitle: exportName || name, params, slots, ...result }];
+        return [id, { name, folder, fileTitle: exportName || name, params, slots, broken: result.screen === null, vars: null, ...result }];
       }),
     );
   };

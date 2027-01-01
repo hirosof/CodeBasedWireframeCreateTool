@@ -9,6 +9,8 @@ import type { ItemPlace } from "./selectItem";
 import { ALL_ELEMENTS, LAYOUT, PROJECT_SPECS } from "./spec";
 import { MAX_TURNS, bindValues, childrenNamed as childrenOf, readParams, readSets } from "./template";
 import type { Values } from "./template";
+import { VARS_LABEL, readVars } from "./vars";
+import type { Vars } from "./vars";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -36,7 +38,7 @@ export function readImportFile(
       return { error: `誤りがあります（${lineOf(source, from)}行目：${message}）` };
     }
     const { entries } = result.project;
-    if (entries.some((entry) => kind === "both" || entry.kind === kind)) return { entries };
+    if (entries.some((entry) => entry.kind !== "vars" && (kind === "both" || entry.kind === kind))) return { entries };
     const missing = { screen: "画面がありません", component: "共通部品がありません", both: "画面も共通部品もありません" };
     return { error: missing[kind] };
   }
@@ -150,6 +152,10 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
     if (root && name !== "" && !components.has(name)) components.set(name, code);
   }
 
+  const readResult = readVars(entries);
+  if (readResult === "broken") return { error: `「${VARS_LABEL}」の XML に誤りがあります` };
+  const vars: Vars | null = readResult;
+
   interface Component {
     /** use の代わりに置く部品の中身と属性。dialog なら、中身だけを置く */
     code: string;
@@ -167,7 +173,7 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
     if (original === undefined) {
       throw new ExpandError(`「${name}」という共通部品がないか、XML に誤りがあります`);
     }
-    const params = readParams(parseXml(original, "component").root!);
+    const params = readParams(parseXml(original, "component").root!, vars);
     const passed = readSets(use, name, params);
     const key = JSON.stringify([name, ...passed]);
     const cached = cache.get(key);
@@ -234,7 +240,7 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
     callers: readonly string[],
     values?: Values,
   ): { code: string; turns: number } {
-    const { code: source, ...expanded } = expandSource(original, kind, values);
+    const { code: source, ...expanded } = expandSource(original, kind, values, vars);
     let { turns } = expanded;
     /** from から to までの use を置き換える。skipped は、除く要素の名前 */
     const replaceIn = (elements: readonly XmlElement[], from: number, to: number, skipped: readonly string[] = []): string => {

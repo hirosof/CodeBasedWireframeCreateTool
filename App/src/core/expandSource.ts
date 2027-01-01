@@ -13,6 +13,7 @@ import {
   runRepeat,
 } from "./template";
 import type { Budget, Values } from "./template";
+import type { Vars } from "./vars";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -81,6 +82,8 @@ const wrap = (tag: string, inner: string) => `<${tag}>\n${inner.replace(/^(?=[^\
 const usesComponent = (element: XmlElement): boolean =>
   element.children.some((child) => child.kind === "element" && (child.name === "use" || usesComponent(child)));
 
+const usesBrace = (vars: Vars | null) => [...(vars?.values() ?? [])].some(({ value }) => value.includes("{"));
+
 /** くり返しの中の use に付ける、書き出しの途中だけの印 */
 export const REPEATED = "_repeated";
 
@@ -92,6 +95,7 @@ export function expandSource(
   source: string,
   kind: "screen" | "component",
   values: Values = new Map(),
+  vars: Vars | null = null,
 ): { code: string; turns: number } {
   const budget: Budget = { used: 0 };
 
@@ -103,7 +107,7 @@ export function expandSource(
 
   function editTag(element: XmlElement, scope: Values): Edit[] {
     return element.attrs.flatMap((original) => {
-      const { attr } = fillAttr(element.name, original, scope);
+      const { attr } = fillAttr(element.name, original, scope, vars);
       if (!attr) return [remove(original.span)];
       return attr === original ? [] : [{ ...original.valueSpan, text: escapeValue(attr.value) }];
     });
@@ -112,7 +116,7 @@ export function expandSource(
   function editChildren(children: XmlElement["children"], parent: string, scope: Values, repeated: boolean): Edit[] {
     return joinTexts(source, children).flatMap((child): Edit[] => {
       if (child.kind === "text") {
-        const { text, changed } = fill(child.text, scope);
+        const { text, changed } = fill(child.text, scope, vars);
         if (!changed) return [];
         const cdata = `<![CDATA[${text.replaceAll("]]>", "]]]]><![CDATA[>")}]]>`;
         return [{ ...child.span, text: isCdata(source, child.span) ? cdata : escapeText(text) }];
@@ -120,7 +124,10 @@ export function expandSource(
       // <for> の中の <slot> は、画面でも表示しない
       if (repeated && child.name === "slot") return [remove(child.span)];
       if (child.name === "for" && acceptsRepeat(parent)) {
-        if (kind === "screen" && !repeated && !usesComponent(child)) return [];
+        // 全体の値に「{」があれば、残した <for> の番号と読まれるおそれがあるため、展開する
+        if (kind === "screen" && !repeated && !usesComponent(child) && !usesBrace(vars)) {
+          return vars ? [...editTag(child, scope), ...editChildren(child.children, parent, scope, false)] : [];
+        }
         const text = expandRepeat(child, parent, scope);
         return [text === "" ? remove(child.span) : { ...child.span, text }];
       }
@@ -133,7 +140,7 @@ export function expandSource(
   }
 
   function expandRepeat(element: XmlElement, parent: string, scope: Values): string {
-    const attrs = element.attrs.flatMap((attr) => fillAttr(element.name, attr, scope).attr ?? []);
+    const attrs = element.attrs.flatMap((attr) => fillAttr(element.name, attr, scope, vars).attr ?? []);
     const repeat = readRepeat({ ...element, attrs }, element, parent, ignore);
     const { grid, gap } = repeat;
     if (grid && !acceptsGrid(parent)) return "";

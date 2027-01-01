@@ -3,7 +3,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { computed, ref, shallowRef, watch } from "vue";
-import { countAdded, planImport } from "../core/importEntries";
+import { countAdded, planImport, planVars } from "../core/importEntries";
 import type { ImportItem } from "../core/importEntries";
 import { checkState, listBlocks } from "./checkGroups";
 import { KIND_LABELS } from "./useEntryActions";
@@ -28,6 +28,7 @@ watch(importRequest, (next) => {
 const plan = computed(() =>
   request.value ? planImport(request.value.project, request.value.entries, selected.value) : [],
 );
+const vars = computed(() => (request.value ? planVars(request.value.project, request.value.entries, plan.value) : []));
 const kind = computed(() => request.value?.kind ?? "both");
 /** まとめて選ぶチェックに要るもの */
 const summarize = (items: ImportItem[]) => ({
@@ -124,6 +125,17 @@ const added = computed(() => countAdded(plan.value));
             <li v-for="item in companions" :key="item.id" class="break-words">
               {{ nameOf(item) }}
               <span v-if="noteOf(item)" class="text-muted">（{{ noteOf(item) }}）</span>
+            </li>
+          </ul>
+        </section>
+        <section v-if="vars.length > 0" aria-labelledby="import-vars">
+          <h3 id="import-vars" class="mb-2 text-sm font-medium text-muted">使っている全体の値</h3>
+          <ul class="flex flex-col gap-1 text-sm">
+            <li v-for="{ name, current } in vars" :key="name" class="break-words">
+              {{ name }}
+              <span class="text-muted">{{
+                current === null ? "（一緒に追加）" : `（値が違うため、今ある値「${current}」を使う）`
+              }}</span>
             </li>
           </ul>
         </section>

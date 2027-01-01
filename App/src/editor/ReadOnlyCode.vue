@@ -22,7 +22,7 @@ onMounted(() => {
         props.dark ? oneDark : [],
         props.wrap ? lineWrap : [],
         xmlLanguage,
-        placeholderColors,
+        placeholderColors(),
         // 入力はできないが、カーソルを置いて選択やコピーができる
         EditorState.readOnly.of(true),
         EditorView.contentAttributes.of({ "aria-label": props.label, "aria-readonly": "true" }),

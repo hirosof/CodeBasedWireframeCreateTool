@@ -243,8 +243,10 @@ export const ELEMENTS: Record<string, ElementSpec> = { ...STRUCTURE_SPECS, ...PA
 export const PROJECT_SPECS = {
   project: {
     attrs: { version: { kind: "enum", values: ["1"] }, name: STRING, exportName: STRING },
-    children: ["screen", "component"],
+    children: ["vars", "screen", "component"],
   },
+  vars: { attrs: {}, children: ["var"] },
+  var: { attrs: { name: STRING, value: STRING, description: STRING }, children: [] },
   component: {
     attrs: {
       name: STRING,

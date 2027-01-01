@@ -52,6 +52,8 @@ import { useTabView } from "./useTabView";
 import { useEntries } from "./useEntries";
 import type { EntryView } from "./useEntries";
 import { useEntryActions } from "./useEntryActions";
+import type { NamedView } from "./useEntryActions";
+import VarsTable from "./VarsTable.vue";
 import { importRequest } from "./useImportPrompt";
 import { nameRequest } from "./useNamePrompt";
 import { askNewFile, newRequest } from "./useNewPrompt";
@@ -109,6 +111,10 @@ const doc = useDocument({
 const { code, text, project, selected, unsplit, dirty, displayName, revision } = doc;
 const entries = useEntries(doc);
 const actions = useEntryActions(doc, entries);
+/** 全体の値を選んでいる間に、プレビューの代わりに出す表 */
+const varsTable = computed(() => entries.current.value?.vars ?? null);
+/** 画像にできる画面か共通部品があるか */
+const hasScreen = computed(() => entries.items.value.some(({ kind }) => kind !== "vars"));
 const { closed: closedFolders, toggle: toggleFolder, reveal: revealFolder } = useClosedFolders(entries.current, revision);
 /** 表示する画面。プレビューで選んだタブを反映している */
 const { shown: screen, choose: chooseTab } = useTabView(
@@ -157,10 +163,11 @@ const completionScope = computed((): CompletionScope => {
     }
   }
   const root = entries.current.value?.kind ?? "screen";
+  const vars = entries.vars.value;
   // 編集中の項目だけにある名前は、書きかけのことがあるため除く
   const others = entries.items.value.filter(({ kind, id }) => kind === root && id !== selected.value);
   const folders = groupByFolder(others).folders.map(({ name }) => name);
-  return { root, components, slots, folders };
+  return { root, components, slots, vars, folders };
 });
 
 function confirmExport({ id, name, fileTitle }: EntryView) {
@@ -199,6 +206,7 @@ const {
   code: () => (project.value ? code.value : null),
   cursor: () => editor.value?.cursor,
   items: entries.items,
+  vars: entries.vars,
   selected,
   revision,
   shown: (position) => {
@@ -215,6 +223,8 @@ const {
   layers: dialogLayers,
 } = useDialogView(screen, revision, selected);
 
+const isNamed = (item: EntryView): item is NamedView => item.kind !== "vars";
+
 /** 画像の書き出しを始めた時点の、選べる範囲 */
 const pngScopes = shallowRef<PngScope[]>([]);
 
@@ -222,12 +232,20 @@ function listPngScopes(): PngScope[] {
   const current = entries.current.value;
   if (!current) return [];
   /** 壊れている間に残している、直前の内容は使わない */
-  const source = (item: EntryView) => ({
+  const source = (item: NamedView) => ({
     kind: item.kind,
     folder: item.folder,
     fileTitle: item.fileTitle,
     screen: item.broken ? null : item.screen,
   });
+
+  const choices = entries.items.value
+    .filter(isNamed)
+    .map((item) => ({ id: item.id, name: label(item.name), source: source(item) }));
+  const choosing: PngScope[] = project.value
+    ? [{ label: "画面と共通部品を選ぶ", choices, zipName: projectFileTitle(project.value) }]
+    : [];
+  if (!isNamed(current)) return choosing;
 
   const shown = current.broken ? null : screen.value;
   const scopes: PngScope[] = [
@@ -260,14 +278,7 @@ function listPngScopes(): PngScope[] {
       zipName: current.fileTitle,
     });
   }
-  if (project.value) {
-    scopes.push({
-      label: "画面と共通部品を選ぶ",
-      choices: entries.items.value.map((item) => ({ id: item.id, name: label(item.name), source: source(item) })),
-      zipName: projectFileTitle(project.value),
-    });
-  }
-  return scopes;
+  return [...scopes, ...choosing];
 }
 
 async function openPng() {
@@ -622,7 +633,7 @@ watch(
       @open="doc.open()"
       @save="doc.save()"
       @save-as="doc.saveAs()"
-      :has-screen="entries.current.value !== null"
+      :has-screen="hasScreen"
       @png="openPng"
       @settings="settingsOpen = true"
     />
@@ -654,6 +665,8 @@ watch(
         @toggle="toggleFolder"
         @select="selectEntry"
         @add="actions.add"
+        @add-vars="actions.addVars"
+        @remove-vars="actions.removeVars"
         @import="actions.importFile"
         @export="confirmExport"
         @rename="actions.rename"
@@ -795,7 +808,7 @@ watch(
             />
             <span v-if="broken && !referenceVisible" class="pane-note" role="status">
               {{
-                screen
+                screen || varsTable
                   ? "XML に誤りがあるため、直前の表示を残しています"
                   : "XML に誤りがあるため、表示できません"
               }}
@@ -859,6 +872,7 @@ watch(
             @open="doc.createNew('sample')"
           />
           <div v-show="!referenceVisible" ref="previewBody" :class="['pane-body preview', { fitting }]">
+            <VarsTable v-if="varsTable" :vars="varsTable" />
             <!-- 縮めても元の大きさの場所を取るため、外側で縮めた後の大きさにする -->
             <div
               v-if="screen"

@@ -7,6 +7,7 @@ import { projectName, splitProject } from "../core/project";
 import {
   addEntry,
   countUses,
+  countVarUses,
   duplicateEntry,
   hasComment,
   moveEntry,
@@ -24,6 +25,7 @@ import {
   wrapScreen,
 } from "../core/projectEdit";
 import type { Folder } from "../core/projectEdit";
+import { NEW_VARS, VARS_LABEL } from "../core/vars";
 import type { useDocument } from "../document/useDocument";
 import { ask } from "./useConfirm";
 import type { EntryView, useEntries } from "./useEntries";
@@ -33,6 +35,9 @@ import { askNewScreen } from "./useNewPrompt";
 import { askPasteInto } from "./usePastePrompt";
 
 export const KIND_LABELS = { screen: "画面", component: "共通部品" } as const;
+
+/** 名前を付けて並べるもの。全体の値を除く */
+export type NamedView = EntryView & { kind: EntryKind };
 
 type Doc = Pick<
   ReturnType<typeof useDocument>,
@@ -111,7 +116,7 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     const { name } = doc.file.value;
     const answer = await ask(
       "プロジェクト全体を置き換えますか？",
-      `今の画面と共通部品はすべて消え、貼ったコードの内容になります。この操作は、Ctrl+Z では戻せません。${name === null ? "" : `保存するまで、「${name}」は変わりません。`}`,
+      `今の画面、共通部品、全体の値はすべて消え、貼ったコードの内容になります。この操作は、Ctrl+Z では戻せません。${name === null ? "" : `保存するまで、「${name}」は変わりません。`}`,
       [
         { label: "キャンセル", value: "cancel" },
         { label: "置き換える", value: "replace", primary: true },
@@ -170,7 +175,29 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     else await chooseAndImport(kind, picked.fileName, picked.entries);
   }
 
-  async function rename(item: EntryView) {
+  /** 全体の値を加えて開く */
+  function addVars() {
+    const { project, id } = addEntry(doc.project.value!, "vars", NEW_VARS);
+    apply(project, id);
+  }
+
+  async function removeVars(item: EntryView) {
+    const project = doc.project.value!;
+    const notes = ["この操作は、Ctrl+Z では戻せません。"];
+    if (hasComment(project.entries.find(({ id }) => id === item.id)!)) notes.unshift("前後に書いたコメントも一緒に消えます。");
+    const uses = item.vars ? countVarUses(project, item.vars) : 0;
+    if (uses > 0) notes.unshift(`${uses}か所で使われていて、消すと、「%名前%」の文字のまま表示されます。`);
+    const answer = await ask(`「${VARS_LABEL}」を削除しますか？`, notes.join(""), [
+      { label: "キャンセル", value: "cancel" },
+      { label: "削除する", value: "remove", primary: true },
+    ]);
+    if (answer !== "remove") return;
+    const { project: removed, next } = removeEntry(doc.project.value!, item.id);
+    const screen = removed.entries.find(({ kind }) => kind === "screen")?.id ?? next;
+    apply(removed, doc.selected.value === item.id ? screen : doc.selected.value);
+  }
+
+  async function rename(item: NamedView) {
     const name = await askName({
       title: `${KIND_LABELS[item.kind]}の名前の変更`,
       action: "変更",
@@ -200,7 +227,7 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     if (name !== null && name !== current) apply(renameProject(doc.project.value!, name));
   }
 
-  function duplicate(item: EntryView) {
+  function duplicate(item: NamedView) {
     const name = uniqueName(item.name || "無題", namesOf(item.kind));
     const { project, id } = duplicateEntry(doc.project.value!, item.id, name);
     apply(project, id);
@@ -224,7 +251,7 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
   };
 
   /** フォルダーに移す。空文字ならフォルダーから出し、null なら新しいフォルダーの名前を聞く */
-  async function moveTo({ id, kind }: EntryView, folder: string | null) {
+  async function moveTo({ id, kind }: NamedView, folder: string | null) {
     const name = folder ?? (await askFolder(kind, "新しいフォルダー", "移動", ""));
     if (name !== null) apply(moveToFolder(doc.project.value!, [id], findFolder(kind, name)));
   }
@@ -247,7 +274,7 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
   const dissolveFolder = (kind: EntryKind, folder: string) =>
     apply(moveToFolder(doc.project.value!, findFolder(kind, folder).ids, { name: "", ids: [] }));
 
-  async function remove(item: EntryView) {
+  async function remove(item: NamedView) {
     const project = doc.project.value!;
     const notes = ["この操作は、Ctrl+Z では戻せません。"];
     if (hasComment(project.entries.find(({ id }) => id === item.id)!)) {
@@ -270,6 +297,8 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
 
   return {
     add,
+    addVars,
+    removeVars,
     importFile,
     paste,
     rename,

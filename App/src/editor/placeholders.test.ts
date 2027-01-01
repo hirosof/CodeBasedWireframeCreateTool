@@ -2,7 +2,7 @@ import { CompletionContext } from "@codemirror/autocomplete";
 import { xmlLanguage } from "@codemirror/lang-xml";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { completePlaceholder, findPlaceholders } from "./placeholders";
+import { completePlaceholder, completeVar, findPlaceholders } from "./placeholders";
 
 const stateOf = (doc: string) => EditorState.create({ doc, extensions: [xmlLanguage] });
 
@@ -93,5 +93,29 @@ describe("色付け", () => {
       "{n}",
     ]);
     expect(colored('<component><param name="a&amp;b" /><text>{a&amp;b}</text></component>')).toEqual(["{a&amp;b}"]);
+  });
+});
+
+describe("全体の値", () => {
+  const vars = new Map([["年", { value: "2027", description: "表示する年" }], ["サイト", { value: "", description: "" }]]);
+  const list = (marked: string, explicit = false) => {
+    const context = new CompletionContext(stateOf(marked.replace("|", "")), marked.indexOf("|"), explicit);
+    return completeVar(context, vars)?.options.map(({ label, detail }) => `${label} ${detail}`) ?? null;
+  };
+  const both = ["%年% 表示する年（2027）", "%サイト% 空"];
+
+  it.each(['<screen url="%|"></screen>', "<screen><text>a%サ|</text></screen>", '<component><param default="%|"/></component>'])("%s で候補を出す", (source) => {
+    expect(list(source)).toEqual(both);
+  });
+  it.each(['<screen name="%|"></screen>', "<screen><text>50%|</text></screen>", "<screen><text>%年%|</text></screen>", '<vars><var value="%|"/></vars>', "<screen><!-- %| --></screen>"])(
+    "%s では候補を出さない",
+    (source) => expect(list(source)).toBeNull(),
+  );
+  it("「50%」の後でも、呼び出せば候補を出す", () => expect(list("<screen><text>50%|</text></screen>", true)).toEqual(both));
+
+  it("置き換わる所だけに色を付ける", () => {
+    const source = '<screen name="%年%" url="%年%/a"><text>%年%と%ない%</text><!-- %年% --></screen>';
+    const found = findPlaceholders(stateOf(source), 0, source.length, vars);
+    expect(found.map(({ from, to }) => source.slice(from - 1, to))).toEqual(['"%年%', ">%年%"]);
   });
 });

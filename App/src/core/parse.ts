@@ -55,6 +55,7 @@ import {
   turnOf,
 } from "./template";
 import type { Params, Spacing, Turn, Values } from "./template";
+import type { Vars } from "./vars";
 import { parseXml } from "./xml";
 import type { XmlElement } from "./xml";
 
@@ -78,6 +79,8 @@ function describeMisplaced(name: string): string {
   if (name === "slot") return "<slot> は、<component> の中の、部品を並べられる所と、<calendar>、<timetable> の直下にだけ書けます";
   if (name === "content") return "<content> は <use> の直下にだけ書けます";
   if (name === "project") return "<project> は .wfproj の最上位にだけ書けます";
+  if (name === "vars") return "<vars> は <project> の直下にだけ書けます";
+  if (name === "var") return "<var> は <vars> の中にだけ書けます";
   if (name === "component") return "<component> は <project> の直下にだけ書けます";
   if (!Object.hasOwn(ELEMENTS, name)) return `<${name}> という要素はありません`;
   switch (name) {
@@ -156,8 +159,8 @@ export const COMPONENT_PROBLEMS = {
 };
 
 /** 1画面の XML を画面データに変換する */
-export function parseScreen(source: string, find: FindComponent = () => "unknown"): ParseResult {
-  const { root, attrs, content, diagnostics } = parseRoot(source, "screen", find);
+export function parseScreen(source: string, find: FindComponent = () => "unknown", vars: Vars | null = null): ParseResult {
+  const { root, attrs, content, diagnostics } = parseRoot(source, "screen", find, new Map(), vars);
   if (!root) return { screen: null, diagnostics };
   const device = DEVICES[(attrs.get("device") ?? "desktop") as keyof typeof DEVICES];
   const name = attrs.get("name") ?? "";
@@ -227,6 +230,7 @@ export function parseComponent(
   source: string,
   find: FindComponent,
   passed: Values = new Map(),
+  vars: Vars | null = null,
 ): {
   content: ComponentContent | null;
   params: Params;
@@ -235,7 +239,7 @@ export function parseComponent(
   preview: PreviewSize;
   diagnostics: Diagnostic[];
 } {
-  const { root, attrs, content, params, slots, turns, diagnostics } = parseRoot(source, "component", find, passed);
+  const { root, attrs, content, params, slots, turns, diagnostics } = parseRoot(source, "component", find, passed, vars);
   const width = attrs?.get("previewWidth");
   const height = attrs?.get("previewHeight") ?? "auto";
   const preview = {
@@ -263,7 +267,8 @@ function parseRoot(
   source: string,
   rootName: "screen" | "component",
   find: FindComponent,
-  passed: Values = new Map(),
+  passed: Values,
+  vars: Vars | null,
 ): RootResult {
   const { root: written, errors } = parseXml(source, rootName);
   const failed = (diagnostics: Diagnostic[]) =>
@@ -294,7 +299,7 @@ function parseRoot(
       warnContent(param);
     }
     const children = component.children.filter((child) => !elements.includes(child as XmlElement));
-    return { root: { ...component, children }, params: readParams(component, warn) };
+    return { root: { ...component, children }, params: readParams(component, vars, warn) };
   }
 
   const readAttrs = (element: XmlElement, spec: ElementSpec): Attrs => checkAttrs(element, spec, warn);
@@ -1394,7 +1399,7 @@ function parseRoot(
 
   const { root: body, params } =
     rootName === "component" ? takeParams(written) : { root: written, params: new Map() };
-  const expanded = expandElement(source, body, bindValues(params, passed), warn);
+  const expanded = expandElement(source, body, bindValues(params, passed), vars, warn);
   const { root } = expanded;
   turns = expanded.turns;
   const attrs = readAttrs(root, { ...STRUCTURE_SPECS, ...PROJECT_SPECS }[rootName]);

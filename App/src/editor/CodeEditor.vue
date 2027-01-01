@@ -27,7 +27,7 @@ import { definitionLink } from "./definitionLink";
 import { completeDialogButtons } from "./dialogButtons";
 import { diffLines } from "./diffLines";
 import { lineWrap } from "./lineWrap";
-import { completePlaceholder, placeholderColors } from "./placeholders";
+import { completePlaceholder, completeVar, placeholderColors } from "./placeholders";
 import { createCompletionSource } from "./schema";
 import type { CompletionScope } from "./schema";
 
@@ -122,7 +122,8 @@ const createState = (doc: string) =>
       xmlLanguage.data.of({ autocomplete: completeXml }),
       xmlLanguage.data.of({ autocomplete: completeDialogButtons }),
       xmlLanguage.data.of({ autocomplete: completePlaceholder }),
-      placeholderColors,
+      xmlLanguage.data.of({ autocomplete: (context: CompletionContext) => completeVar(context, props.scope.vars ?? null) }),
+      placeholderColors(() => props.scope.vars ?? null),
       lintGutter(),
       indentUnit.of(INDENT),
       // Esc の直後の Tab は CodeMirror が処理せず、コード欄の外へ移動できる
@@ -135,6 +136,7 @@ const createState = (doc: string) =>
       definitionLink({
         enabled: () => props.linkable !== null,
         canOpen: (name) => props.linkable?.has(name) ?? false,
+        vars: () => props.scope.vars ?? null,
         open: () => emit("openDefinition"),
       }),
       EditorView.contentAttributes.of({ "aria-label": "XML コード" }),
