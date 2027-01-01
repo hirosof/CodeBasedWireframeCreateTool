@@ -391,7 +391,7 @@ test.describe("新規作成", () => {
     await expect(dialog.getByRole("tab", { name: "サンプル" })).toHaveAttribute("aria-selected", "true");
     await expect(dialog.getByText("ダブルクリックでも開けます")).toBeVisible();
     await dialog.getByRole("option", { name: "複数の画面と共通部品" }).dblclick();
-    await expect(entries(app).first()).toHaveText("ホーム");
+    await expect(current(app)).toHaveText("ホーム");
     await expect(app.problems).toContainText("問題はありません");
   });
 

@@ -1316,26 +1316,24 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     ],
     examples: [
       {
-        xml: `<project version="1" name="年間カレンダー">
+        xml: `<project version="1" name="メモアプリ">
     <vars>
-        <var name="年" value="2027" description="表示する年" />
+        <var name="版" value="2.1.0" description="設定画面と、画面の下に出す" />
     </vars>
 
-    <component name="月">
-        <param name="月" default="1" />
-        <box title="%年%年{月}月" padding="8">
-            <calendar month="%年%/{月}" />
-        </box>
+    <component name="画面の下">
+        <footer padding="8" justify="end">
+            <text variant="note">バージョン %版%</text>
+        </footer>
     </component>
 
-    <screen name="年間カレンダー" width="720" height="auto" padding="8">
-        <grid columns="3" gap="8">
-            <for count="12" counter="n">
-                <use component="月">
-                    <set name="月" value="{n}" />
-                </use>
-            </for>
-        </grid>
+    <screen name="設定" width="320" height="200">
+        <main padding="16" gap="8">
+            <heading level="2">設定</heading>
+            <text>%版% に更新しました。</text>
+        </main>
+        <divider />
+        <use component="画面の下" />
     </screen>
 </project>`,
       },

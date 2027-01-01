@@ -166,7 +166,10 @@ export const SAMPLES: readonly Sample[] = [
             <switch checked="true">通知音を鳴らす</switch>
             <slider label="音量" value="70" />
             <box title="時間帯" open="true" padding="16" gap="16">
-                <switch>夜間は鳴らさない</switch>
+                <column gap="4">
+                    <switch>夜間は鳴らさない</switch>
+                    <text variant="note">次の時間は、通知音を止めます</text>
+                </column>
                 <row gap="16">
                     <input label="開始" value="22:00" width="fill" />
                     <input label="終了" value="7:00" width="fill" />
@@ -177,6 +180,41 @@ export const SAMPLES: readonly Sample[] = [
             </box>
         </main>
     </row>
+</screen>
+`,
+  },
+  {
+    title: "予定表",
+    description: "タブで切り替える、月のカレンダーと時間割",
+    code: `<screen version="1" name="予定表" width="640" height="auto" padding="16" gap="16">
+    <heading>予定表</heading>
+    <tabs selected="月">
+        <!-- プレビューのタブを押すと、中身が切り替わります -->
+        <tabItem title="月">
+            <calendar month="2027/4">
+                <day date="1">
+                    <event>入社式</event>
+                </day>
+                <day date="14">
+                    <event>定例会議</event>
+                </day>
+                <!-- to を書くと、その日まで続く予定になります -->
+                <day date="20">
+                    <event to="22" variant="primary">研修</event>
+                </day>
+            </calendar>
+        </tabItem>
+        <tabItem title="日">
+            <timetable start="9:00" end="13:00">
+                <lane title="会議室A">
+                    <event start="9:30" end="10:30">定例会議</event>
+                </lane>
+                <lane title="会議室B">
+                    <event start="11:00" end="12:00">面談</event>
+                </lane>
+            </timetable>
+        </tabItem>
+    </tabs>
 </screen>
 `,
   },
@@ -225,21 +263,31 @@ export const SAMPLES: readonly Sample[] = [
   },
   {
     title: "複数の画面と共通部品",
-    description: "プロジェクトで、画面をまとめる書き方",
-    code: `<project version="1" name="サンプルアプリ">
-    <component name="ヘッダー">
+    description: "外枠と全体の値を1か所で決め、画面をまとめる書き方",
+    code: `<project version="1" name="会員サイト">
+    <!-- どこでも同じ値は、ここで1回だけ決めます。使う所には %名前% と書きます -->
+    <vars>
+        <var name="アプリ名" value="サンプルアプリ" />
+        <var name="サイト" value="https://example.com" />
+    </vars>
+
+    <component name="外枠" previewWidth="480">
         <header padding="12" justify="between" align="center">
-            <heading level="2">サンプルアプリ</heading>
+            <heading level="2">%アプリ名%</heading>
             <menu direction="row">
                 <item>ホーム</item>
                 <item>ユーザー</item>
             </menu>
         </header>
         <divider />
+        <main padding="16" gap="16">
+            <!-- 呼び出す側の use の中に書いた部品が、ここに入ります -->
+            <slot />
+        </main>
     </component>
     <component name="削除の確認">
         <dialog name="削除の確認" title="削除" width="320" padding="16" gap="16">
-            <text>選んだ項目を削除しますか？</text>
+            <text>このユーザーを削除しますか？</text>
             <row justify="end" gap="8">
                 <button>キャンセル</button>
                 <button variant="primary">削除する</button>
@@ -247,27 +295,33 @@ export const SAMPLES: readonly Sample[] = [
         </dialog>
     </component>
 
-    <screen name="ホーム" width="480" height="400">
-        <use component="ヘッダー" selected="ホーム" />
-        <main padding="16" gap="16">
+    <screen name="ホーム" width="480" height="400" frame="browser" title="%アプリ名%" url="%サイト%/">
+        <!-- selected は、外枠の中のメニューに届きます -->
+        <use component="外枠" selected="ホーム">
             <heading>ホーム</heading>
             <text>登録しているユーザーは2人です。</text>
             <button variant="primary">ユーザーを見る</button>
-        </main>
+        </use>
     </screen>
-    <screen name="ユーザー一覧" width="480" height="400">
-        <use component="ヘッダー" selected="ユーザー" />
-        <main padding="16" gap="16">
-            <row justify="between" align="center">
-                <heading>ユーザー一覧</heading>
-                <button>削除</button>
-            </row>
+    <!-- folder が同じ画面は、一覧で1つのフォルダーに入ります -->
+    <screen name="ユーザー一覧" folder="ユーザー" width="480" height="400" frame="browser" title="%アプリ名%" url="%サイト%/users">
+        <use component="外枠" selected="ユーザー">
+            <heading>ユーザー一覧</heading>
             <table>
                 <tr><th>名前</th><th>所属</th></tr>
                 <tr><td>山田</td><td>開発部</td></tr>
                 <tr><td>佐藤</td><td>営業部</td></tr>
             </table>
-        </main>
+        </use>
+    </screen>
+    <screen name="ユーザーの詳細" folder="ユーザー" width="480" height="400" frame="browser" title="%アプリ名%" url="%サイト%/users/1">
+        <use component="外枠" selected="ユーザー">
+            <row justify="between" align="center">
+                <heading>山田</heading>
+                <button>削除</button>
+            </row>
+            <text>所属：開発部</text>
+        </use>
         <use component="削除の確認" />
     </screen>
 </project>
@@ -337,11 +391,14 @@ export const SAMPLES: readonly Sample[] = [
                 <button variant="primary">公開</button>
             </row>
             <!-- 同じ形を並べるだけなら、for でくり返します。{n} は通し番号です -->
-            <for columns="3" rows="2" lastColumns="2" gap="16" counter="n">
-                <use component="商品カード">
-                    <set name="名前" value="商品{n}" />
-                </use>
-            </for>
+            <!-- grid の中に置くと、3列で折り返します -->
+            <grid columns="3" gap="16">
+                <for count="5" counter="n">
+                    <use component="商品カード">
+                        <set name="名前" value="商品{n}" />
+                    </use>
+                </for>
+            </grid>
         </main>
         <!-- 同じ dialog を、文言を変えて使い回します -->
         <use component="確認">
@@ -352,6 +409,35 @@ export const SAMPLES: readonly Sample[] = [
             <set name="操作" value="公開" />
             <set name="質問" value="選んだ商品を公開しますか？" />
         </use>
+    </screen>
+</project>
+`,
+  },
+  {
+    title: "年間カレンダー",
+    description: "短いコードで、同じ形を12か月分並べる書き方",
+    code: `<project version="1" name="年間カレンダー">
+    <vars>
+        <!-- ここを変えると、12か月すべてが変わります -->
+        <var name="年" value="2027" description="表示する年" />
+    </vars>
+
+    <component name="月" previewWidth="250">
+        <param name="月" default="1" />
+        <box title="{月}月" titleAlign="center" titlePosition="inside" padding="8">
+            <calendar month="%年%/{月}" cellHeight="35" />
+        </box>
+    </component>
+
+    <screen name="年間カレンダー" width="800" height="auto" padding="16" gap="16">
+        <heading>%年%年</heading>
+        <grid columns="3" gap="12">
+            <for count="12" counter="n">
+                <use component="月">
+                    <set name="月" value="{n}" />
+                </use>
+            </for>
+        </grid>
     </screen>
 </project>
 `,

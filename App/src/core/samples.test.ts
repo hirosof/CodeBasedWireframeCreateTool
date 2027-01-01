@@ -8,7 +8,7 @@ import { SAMPLES, isProjectSample, sampleScreens } from "./samples";
 it("サンプルの画面を、書いた順に返す", () => {
   const names = (title: string) => sampleScreens(SAMPLES.find((sample) => sample.title === title)!).map(({ name }) => name);
   expect(names("一覧画面")).toEqual(["ユーザー一覧"]);
-  expect(names("複数の画面と共通部品")).toEqual(["ホーム", "ユーザー一覧"]);
+  expect(names("複数の画面と共通部品")).toEqual(["ホーム", "ユーザー一覧", "ユーザーの詳細"]);
 });
 
 describe.each(SAMPLES)("サンプル「$title」", ({ code }) => {
@@ -16,8 +16,8 @@ describe.each(SAMPLES)("サンプル「$title」", ({ code }) => {
     const split = code.startsWith("<project") ? splitProject(code) : null;
     if (split && "errors" in split) throw new Error(split.errors[0].message);
     const entries = split?.project.entries ?? [{ id: 0, kind: "screen" as const, code }];
-    for (const { screen, diagnostics } of createProjectParser()(entries).values()) {
-      expect(screen).not.toBeNull();
+    for (const { broken, diagnostics } of createProjectParser()(entries).values()) {
+      expect(broken).toBe(false);
       expect(diagnostics).toEqual([]);
     }
   });
@@ -34,7 +34,7 @@ describe.each(SAMPLES.filter(isProjectSample))("プロジェクトのサンプ�
     const { entries } = split.project;
     const views = createProjectParser()(entries);
     /** 位置を除いて比べる */
-    const strip = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) => (["span", "use", "useDepth", "component", "generated"].includes(key) ? undefined : item)));
+    const strip = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) => (["span", "use", "useDepth", "component", "generated", "slotted", "isUse"].includes(key) ? undefined : item)));
     for (const { id } of entries.filter(({ kind }) => kind === "screen")) {
       const exported = exportScreen(entries, id);
       if ("error" in exported) throw new Error(exported.error);
