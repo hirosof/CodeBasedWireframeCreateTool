@@ -66,8 +66,10 @@
             <text variant="note">名前、サイズ、枠は、後からコードで変えられます</text>
             <column gap="6">
                 <text>種類</text>
-                <row gap="16"><radio checked="true">画面1つ</radio><radio>プロジェクト</radio></row>
-                <text variant="note">画面や共通部品を足すときに、プロジェクトに変えられます</text>
+                <radio checked="true">画面1つ</radio>
+                <text variant="note" margin="0 0 0 22">1つの画面だけを描きます。後からプロジェクトに変えられます</text>
+                <radio>プロジェクト</radio>
+                <text variant="note" margin="0 0 0 22">複数の画面をまとめます。ヘッダーなどを共通部品にして、使い回せます。<br />画面が1つだけでも、共通部品を作って使いたいときは、こちらを選びます</text>
             </column>
             <input label="名前" value="無題" />
             <column gap="8">
@@ -84,7 +86,7 @@
         </column>
     </component>
 
-    <screen name="1. 広い画面：起動したとき、全部閉じた後" width="1280" height="720" frame="window" title="CodeBasedWireframeCreateTool">
+    <screen name="1. 広い画面：起動したとき、全部閉じた後" width="1280" height="790" frame="window" title="CodeBasedWireframeCreateTool">
         <use component="広い画面の外枠" height="fill">
             <content name="タブの行">
                 <tabs variant="box"><item>新規作成</item></tabs>
@@ -133,7 +135,7 @@
         </use>
     </screen>
 
-    <screen name="3. iPhone：起動したとき、全部閉じた後" width="390" height="664">
+    <screen name="3. iPhone：起動したとき、全部閉じた後" width="390" height="730">
         <use component="狭い画面の外枠" height="fill">
             <content name="名前"><text>新規作成</text></content>
             <use component="開く案内（狭い画面）" />

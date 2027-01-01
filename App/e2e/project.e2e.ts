@@ -393,13 +393,14 @@ test.describe("新規作成", () => {
     await expect(pane.getByRole("textbox", { name: "コード" })).toBeFocused();
   });
 
-  test("画面1つを選んでいる間だけ、プロジェクトに変えられることを添える", async ({ app }) => {
+  test("種類の2つの説明を、どちらを選んでいても出す", async ({ app }) => {
     await app.button("新規").click();
     const pane = app.newFile;
-    const note = pane.getByText("プロジェクトに変えられます");
-    await expect(note).toBeVisible();
-    await pane.getByRole("radio", { name: "プロジェクト" }).click();
-    await expect(note).toHaveCount(0);
+    for (const name of ["画面1つ", "プロジェクト"]) {
+      await pane.getByRole("radio", { name }).click();
+      await expect(pane.getByText("後からプロジェクトに変えられます")).toBeVisible();
+      await expect(pane.getByText("画面が1つだけでも、共通部品を作って使いたいときは")).toBeVisible();
+    }
   });
 
   test("サンプルを、ダブルクリックで開く", async ({ app }) => {

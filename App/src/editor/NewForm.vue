@@ -24,8 +24,17 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [file: NewFile] }>();
 
 const KIND_ITEMS = [
-  { label: "画面1つ", value: "screen" },
-  { label: "プロジェクト", value: "project" },
+  {
+    label: "画面1つ",
+    description: "1つの画面だけを描きます。後からプロジェクトに変えられます",
+    value: "screen",
+  },
+  {
+    label: "プロジェクト",
+    description:
+      "複数の画面をまとめます。ヘッダーなどを共通部品にして、使い回せます。\n画面が1つだけでも、共通部品を作って使いたいときは、こちらを選びます",
+    value: "project",
+  },
 ];
 const DEVICE_LABELS = { phone: "スマートフォン", tablet: "タブレット", desktop: "デスクトップ" };
 const SIZE_ITEMS = [
@@ -148,18 +157,13 @@ defineExpose({ ready, focus: () => nameField.value?.inputRef?.focus() });
     @submit.prevent="submit"
     @keydown.enter="submitFromChoice"
   >
-    <div v-if="isFile" class="flex flex-col gap-2">
-      <URadioGroup
-        v-model="form.kind"
-        legend="種類"
-        orientation="horizontal"
-        :ui="{ fieldset: 'gap-x-6' }"
-        :items="KIND_ITEMS"
-      />
-      <p v-if="!isProject" class="text-sm text-muted">
-        画面や共通部品を足すときに、プロジェクトに変えられます
-      </p>
-    </div>
+    <URadioGroup
+      v-if="isFile"
+      v-model="form.kind"
+      legend="種類"
+      :ui="{ description: 'whitespace-pre-line' }"
+      :items="KIND_ITEMS"
+    />
     <UFormField v-if="isProject" label="プロジェクトの名前">
       <UInput v-model="form.project" class="w-full" autocomplete="off" @focus="selectAll" />
     </UFormField>
