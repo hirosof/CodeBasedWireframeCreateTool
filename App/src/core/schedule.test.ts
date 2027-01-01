@@ -283,6 +283,12 @@ describe("timetable", () => {
     expect(node.lanes).toHaveLength(count);
   });
 
+  it("lineStep は、1時間を割り切れる分だけを読む", () => {
+    expect(read<TimetableNode>('<timetable lineStep="15"/>')).toMatchObject({ node: { lineStep: 15 }, messages: [] });
+    expect(read<TimetableNode>("<timetable/>").node.lineStep).toBeNull();
+    expect(read<TimetableNode>('<timetable lineStep="25"/>')).toMatchObject({ node: { lineStep: null }, messages: [expect.stringContaining("30、20、15、10")] });
+  });
+
   it("hourHeight は、1以上の整数か auto を読む", () => {
     expect(read<TimetableNode>('<timetable hourHeight="auto"/>')).toMatchObject({ node: { hourHeight: "auto" }, messages: [] });
     for (const value of ["0", "1.5", "fill"]) {

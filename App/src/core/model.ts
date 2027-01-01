@@ -296,6 +296,8 @@ export interface TimetableNode extends NodeBase {
   to: number;
   /** 1時間の高さ（px）。auto は、予定の文字がすべて収まる高さ */
   hourHeight: number | "auto";
+  /** 1時間の線の間に引く点線の間隔（分）。引かなければ null */
+  lineStep: number | null;
   lanes: TimetableLane[];
 }
 

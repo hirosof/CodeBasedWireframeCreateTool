@@ -781,7 +781,7 @@ function parseRoot(
     };
   }
 
-  function readTimetable(element: XmlElement, attrs: Attrs): Pick<TimetableNode, "from" | "to" | "hourHeight" | "lanes"> {
+  function readTimetable(element: XmlElement, attrs: Attrs): Pick<TimetableNode, "from" | "to" | "hourHeight" | "lineStep" | "lanes"> {
     const range = { from: parseTime(attrs.get("start") ?? "9:00")!, to: parseTime(attrs.get("end") ?? "18:00")! };
     if (range.from >= range.to) {
       const span = attrSpan(element, attrs.has("start") ? "start" : "end");
@@ -793,6 +793,7 @@ function parseRoot(
     return {
       ...range,
       hourHeight: hourHeight === "auto" ? "auto" : Number(hourHeight),
+      lineStep: attrs.has("lineStep") ? Number(attrs.get("lineStep")) : null,
       lanes: readLanes(element, attrs, range),
     };
   }

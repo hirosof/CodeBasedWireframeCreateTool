@@ -32,13 +32,22 @@ const bodyStyle = computed((): CSSProperties => {
 const hasTitle = computed(() => props.node.lanes.some(({ title }) => title !== ""));
 const hasAllDay = computed(() => props.node.lanes.some(({ bars, allDay }) => bars.length + allDay.length > 0));
 
-const topOf = (time: number) => `${((time - props.node.from) * 100) / total.value}%`;
+/** 割合の端数が切り捨てられ、画像で線が1px上にずれるのを防ぐため、わずかに足す */
+const topOf = (time: number) => `calc(${((time - props.node.from) * 100) / total.value}% + 0.02px)`;
 const lineOf = (time: number) => (time - props.node.from) / unit.value + 1;
 /** 表示する範囲の中の、ちょうどの時刻 */
 const hours = computed(() => {
   const { from, to } = props.node;
   const first = Math.ceil(from / 60) * 60;
   return Array.from({ length: Math.ceil((to - first) / 60) }, (_, i) => first + i * 60);
+});
+
+/** 1時間の線の間に引く点線の時刻 */
+const steps = computed(() => {
+  const { from, to, lineStep } = props.node;
+  if (lineStep === null) return [];
+  const first = Math.floor(from / lineStep) + 1;
+  return Array.from({ length: Math.ceil(to / lineStep) - first }, (_, i) => (first + i) * lineStep).filter((time) => time % 60 !== 0);
 });
 
 /** 列の左の線（1px）と、隣の予定から離して置く */
@@ -73,6 +82,7 @@ const eventStyle = ({ from, to, index, count }: TimetableEvent, lane: number): C
           <div v-for="hour in hours" :key="hour" class="wf-hour" :style="{ top: topOf(hour) }">{{ formatTime(hour) }}</div>
         </div>
         <div v-for="hour in hours.filter((time) => time > node.from)" :key="hour" class="wf-hour-line" :style="{ top: topOf(hour) }"></div>
+        <div v-for="time in steps" :key="time" class="wf-step-line" :style="{ top: topOf(time) }"></div>
         <!-- 予定を格子に直接置き、どの列の予定でも行が高くなるようにする -->
         <template v-for="(lane, i) in node.lanes" :key="i">
           <div class="wf-lane" :style="{ gridArea: `1 / ${i + 2} / -1` }"></div>

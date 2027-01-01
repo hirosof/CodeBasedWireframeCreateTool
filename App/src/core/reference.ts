@@ -847,6 +847,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       start: { summary: "表示する最初の時刻", omitted: "`9:00`" },
       end: { summary: "表示する最後の時刻", omitted: "`18:00`" },
       hourHeight: { summary: "1時間の高さ。`auto` は、予定の文字がすべて収まるまで、表全体を高くする", omitted: "48" },
+      lineStep: { summary: "1時間の線の間に引く点線の間隔（分）。30分や15分の枠を見せる画面で使う", omitted: "点線を引かない" },
     },
     notes: [
       "日付の列は、`date` と `days` で作ります。見出しは自動で並びます。予定のある日だけを `<day>` で書きます。",

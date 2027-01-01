@@ -115,6 +115,7 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
     start: { kind: "time" },
     end: { kind: "time" },
     hourHeight: { kind: "hourHeight" },
+    lineStep: { kind: "enum", values: ["30", "20", "15", "10"] },
   },
 };
 

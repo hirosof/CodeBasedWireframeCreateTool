@@ -934,9 +934,19 @@
   position: relative;
 }
 
-.wf-hour-line {
+.wf-hour-line,
+.wf-step-line {
   position: absolute;
   right: 0;
   left: 48px;
+}
+
+.wf-hour-line {
   border-top: 1px solid var(--wf-line-light);
+}
+
+/* dotted の枠線は、WebKit で点がつぶれて実線に見えるため、背景で描く */
+.wf-step-line {
+  height: 1px;
+  background: repeating-linear-gradient(to right, var(--wf-line-light) 0 2px, transparent 2px 5px);
 }

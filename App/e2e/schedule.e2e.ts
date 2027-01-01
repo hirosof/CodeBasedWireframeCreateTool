@@ -68,7 +68,7 @@ test("timetable の予定は、時刻の位置に置き、重なれば横に並�
   expect(first.width).toBeGreaterThan(second.width * 1.9);
   // 時刻の文字と横線が、予定の始まりに合う
   const line = await boxOf(app.preview.locator(".wf-hour-line").first());
-  expect(line.y - body.y).toBe(60);
+  expect(line.y - body.y).toBeCloseTo(60, 1);
   // 収まらない文字は切り、印を出す
   await expect(app.preview.locator("[data-clipped]")).toHaveText(["4\n5"], { useInnerText: false });
 });
@@ -151,4 +151,16 @@ test("時刻のある予定は、次の日の列に続けて描き、切れた�
   expect(morning.x - night.x).toBeCloseTo(598 / 3, 0);
   const radius = (index: number) => events.nth(index).evaluate((element) => getComputedStyle(element).borderRadius);
   expect([await radius(0), await radius(1)]).toEqual(["3px 3px 0px 0px", "0px 0px 3px 3px"]);
+});
+
+test("lineStep の点線は、1時間の線の間だけに引く", async ({ app }) => {
+  await app.write(`<screen version="1" name="予約" width="648" height="auto">
+    <timetable start="9:15" end="11:00" hourHeight="60" lineStep="15"><lane /></timetable>
+</screen>`);
+  await expect(app.problems).toContainText("問題はありません");
+  const body = await boxOf(app.preview.locator(".wf-timetable-body"));
+  const tops = async (name: string) =>
+    (await app.preview.locator(name).evaluateAll((all) => all.map((line) => line.getBoundingClientRect().y))).map((y) => Math.round(y - body.y));
+  expect(await tops(".wf-hour-line")).toEqual([45]);
+  expect(await tops(".wf-step-line")).toEqual([15, 30, 60, 75, 90]);
 });
