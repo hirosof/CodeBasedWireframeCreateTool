@@ -1,6 +1,6 @@
 ; インストーラーに差し込む処理。
 ; 初期のインストール先を %LOCALAPPDATA%\hirosof\CodeBasedWireframeCreateTool にし、
-; アンインストールのとき、アプリが作ったフォルダーを片付ける。
+; アンインストールのとき、アプリが作ったフォルダーと、関連付けの残りを片付ける。
 
 !define APP_NAME "CodeBasedWireframeCreateTool"
 !define APP_FOLDER "hirosof\${APP_NAME}"
@@ -27,7 +27,31 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+; 右クリックの項目の文を日本語にし、関連付けを、開いているエクスプローラーに伝える
+!macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKCU "Software\Classes\${APP_NAME}.wfdata\shell\open" "" "${APP_NAME} で開く"
+  WriteRegStr HKCU "Software\Classes\${APP_NAME}.wfproj\shell\open" "" "${APP_NAME} で開く"
+  !insertmacro UPDATEFILEASSOC
+!macroend
+
+; 標準の処理は、更新のたびに自分の登録を「前の登録」として控えるため、外した後も拡張子の登録が残る。
+; ほかのアプリの登録は残し、自分のものか空のものだけを消す
+!macro CLEAN_ASSOCIATION EXT
+  ReadRegStr $0 HKCU "Software\Classes\.${EXT}" ""
+  ${If} $0 == ""
+  ${OrIf} $0 == "${APP_NAME}.${EXT}"
+    DeleteRegValue HKCU "Software\Classes\.${EXT}" ""
+  ${EndIf}
+  DeleteRegValue HKCU "Software\Classes\.${EXT}" "${APP_NAME}.${EXT}_backup"
+  DeleteRegKey /ifnosubkeys /ifnovalues HKCU "Software\Classes\.${EXT}"
+!macroend
+
 !macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    !insertmacro CLEAN_ASSOCIATION "wfdata"
+    !insertmacro CLEAN_ASSOCIATION "wfproj"
+    !insertmacro UPDATEFILEASSOC
+  ${EndIf}
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
     RMDir /r "$APPDATA\${APP_FOLDER}"

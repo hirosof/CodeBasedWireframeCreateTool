@@ -1,6 +1,6 @@
 [package]
 name = "codebasedwireframecreatetool"
-version = "1.6.0"
+version = "1.7.0-dev"
 description = "コードベースワイヤーフレーム作成ツール"
 authors = ["hirosof"]
 edition = "2024"
@@ -25,6 +25,7 @@ serde_json = "1"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-persisted-scope = "2"
+tauri-plugin-single-instance = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

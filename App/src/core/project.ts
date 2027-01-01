@@ -176,6 +176,12 @@ function guessAttr(code: string, name: string): string | null {
 export const guessFileTitle = (code: string): string =>
   guessAttr(code, "exportName") || guessAttr(code, "name") || "";
 
+/** 1画面のファイルの、ファイル名に使う名前。exportName がなければ name */
+export function screenFileTitle(code: string): string {
+  const { root } = parseXml(code);
+  return root ? readAttr(root, "exportName") || nameOf(root) : guessFileTitle(code);
+}
+
 /** 呼び出している共通部品の名前 */
 function listUses(element: XmlElement): string[] {
   const own = element.attrs.find((attr) => attr.name === "component")?.value;

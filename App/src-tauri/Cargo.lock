@@ -434,7 +434,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "codebasedwireframecreatetool"
-version = "1.6.0"
+version = "1.7.0-dev"
 dependencies = [
  "serde",
  "serde_json",
@@ -444,6 +444,7 @@ dependencies = [
  "tauri-plugin-fs",
  "tauri-plugin-opener",
  "tauri-plugin-persisted-scope",
+ "tauri-plugin-single-instance",
 ]
 
 [[package]]
@@ -3298,6 +3299,22 @@ dependencies = [
  "tauri",
  "tauri-plugin-fs",
  "thiserror 2.0.24",
+]
+
+[[package]]
+name = "tauri-plugin-single-instance"
+version = "2.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "726b6da0dd5bd1344f84f4108a622c07d01923baacb5c803a605189672c5352f"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "windows-sys 0.61.2",
+ "zbus",
 ]
 
 [[package]]

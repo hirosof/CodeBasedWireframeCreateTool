@@ -12,10 +12,10 @@ import { projectFileTitle, projectName } from "../core/project";
 import { suggestFileName } from "../core/textFile";
 import { createZip } from "../core/zip";
 import type { ZipFile } from "../core/zip";
-import { NEW_SCREEN, useDocument } from "../document/useDocument";
-import type { DocumentState } from "../document/useDocument";
-import { guardClose, setWindowTheme, watchFileDrop } from "../platform";
-import { saveDraft, saveSnapshot } from "../platform/draftStore";
+import { useDocument } from "../document/useDocument";
+import type { Revision, Session } from "../document/useDocument";
+import { guardClose, setWindowTheme, watchFileDrop, watchPassedFiles } from "../platform";
+import { saveSession, saveSnapshot } from "../platform/draftStore";
 import { flushSettings, settingsStorage } from "../platform/settingsStore";
 import type { FilePlatform } from "../platform/types";
 import { findTab } from "../renderer/parts";
@@ -28,10 +28,13 @@ import CodeEditor from "./CodeEditor.vue";
 import CodeTools from "./CodeTools.vue";
 import DialogSelect from "./DialogSelect.vue";
 import EntryList from "./EntryList.vue";
+import FileSwitcher from "./FileSwitcher.vue";
+import FileTabs from "./FileTabs.vue";
 import ImportDialog from "./ImportDialog.vue";
 import InspectionOverlay from "./InspectionOverlay.vue";
 import NameDialog from "./NameDialog.vue";
 import NewDialog from "./NewDialog.vue";
+import NewFilePane from "./NewFilePane.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import PaneSplitter from "./PaneSplitter.vue";
 import PasteDialog from "./PasteDialog.vue";
@@ -41,7 +44,6 @@ import ProblemList from "./ProblemList.vue";
 import ReferencePane from "./reference/ReferencePane.vue";
 import { describeScreenSize } from "./screenSize";
 import ScreenSizeLabel from "./ScreenSizeLabel.vue";
-import SampleGuide from "./SampleGuide.vue";
 import SettingsDialog from "./SettingsDialog.vue";
 import { EVEN, clampRatio } from "./splitRatio";
 import { ask, confirmRequest } from "./useConfirm";
@@ -56,20 +58,21 @@ import type { NamedView } from "./useEntryActions";
 import VarsTable from "./VarsTable.vue";
 import { importRequest } from "./useImportPrompt";
 import { nameRequest } from "./useNamePrompt";
-import { askNewFile, newRequest } from "./useNewPrompt";
+import { newRequest } from "./useNewPrompt";
 import { pasteRequest } from "./usePastePrompt";
 import type { CompletionScope } from "./schema";
 import type { Params } from "../core/template";
 import { usePartInspector } from "./usePartInspector";
 import { useReference } from "./useReference";
 import { useNarrow } from "./useNarrow";
+import { useWaitingFiles } from "./useWaitingFiles";
 import { colorMode, settings, wireframeDark } from "./useSettings";
 
 const props = defineProps<{
   platform: FilePlatform;
   autosaves: boolean;
-  initial: DocumentState;
-  recoverable: DocumentState | null;
+  initial: Session;
+  recoverable: Session | null;
 }>();
 
 const toast = useToast();
@@ -84,7 +87,6 @@ const editor = useTemplateRef("editor");
 const doc = useDocument({
   platform: props.platform,
   initial: props.initial,
-  screenFileTitle: () => entries.current.value?.fileTitle ?? "",
   dialogs: {
     confirmUnsaved: async (name) =>
       (await ask("未保存の変更があります", `「${name}」の変更を保存しますか？`, [
@@ -92,6 +94,17 @@ const doc = useDocument({
         { label: "保存しない", value: "discard" },
         { label: "保存する", value: "save", primary: true },
       ])) ?? "cancel",
+    confirmAllUnsaved: async (names) =>
+      (await ask(
+        "未保存の変更があります",
+        `次の${names.length}個のファイルの変更を保存しますか？`,
+        [
+          { label: "キャンセル", value: "cancel" },
+          { label: "保存しない", value: "discard" },
+          { label: "すべて保存する", value: "save", primary: true },
+        ],
+        names,
+      )) ?? "cancel",
     confirmOverwrite: async (name) =>
       (await ask(
         "ファイルがほかで変更されています",
@@ -102,19 +115,32 @@ const doc = useDocument({
           { label: "別名で保存", value: "saveAs", primary: true },
         ],
       )) ?? "cancel",
-    askNewFile,
-    notify: (kind, message) => {
-      toast.add({ title: message, color: kind, duration: kind === "error" ? 8000 : 2500 });
+    notify: (kind, message, details) => {
+      toast.add({
+        title: message,
+        description: details?.join("\n"),
+        color: kind,
+        duration: kind === "error" ? 8000 : 2500,
+        ui: { description: "whitespace-pre-line" },
+      });
     },
   },
 });
-const { code, text, project, selected, unsplit, dirty, displayName, revision } = doc;
+const { code, text, project, selected, unsplit, dirty, displayName, revision, starting, tabs } = doc;
 const entries = useEntries(doc);
 const actions = useEntryActions(doc, entries);
 /** 全体の値を選んでいる間に、プレビューの代わりに出す表 */
 const varsTable = computed(() => entries.current.value?.vars ?? null);
 /** 画像にできる画面か共通部品があるか */
-const hasScreen = computed(() => entries.items.value.some(({ kind }) => kind !== "vars"));
+const hasScreen = computed(() => !starting.value && entries.items.value.some(({ kind }) => kind !== "vars"));
+/** 「新規作成」のタブ。表示していない間も、書きかけの入力を残すために置いておく */
+const startTab = computed(() => tabs.value.find((tab) => tab.starting));
+const newFilePane = useTemplateRef("newFilePane");
+async function startNew() {
+  doc.createNew();
+  await nextTick();
+  newFilePane.value?.focus();
+}
 const { closed: closedFolders, toggle: toggleFolder, reveal: revealFolder } = useClosedFolders(entries.current, revision);
 /** 表示する画面。プレビューで選んだタブを反映している */
 const { shown: screen, choose: chooseTab } = useTabView(
@@ -124,21 +150,26 @@ const { shown: screen, choose: chooseTab } = useTabView(
 );
 const broken = computed(() => entries.current.value?.broken ?? false);
 
-/** 起動したときの最小の画面のまま、何も書いていないか */
-const untouched = computed(() => !project.value && doc.file.value.name === null && code.value === NEW_SCREEN);
-
 /** 横に並べられない幅か。コード、プレビュー、リファレンスを1つずつ表示する */
 const narrow = useNarrow();
 
 // 狭いときは重ねて出すため、自動では開かない
 const showsList = () => project.value !== null && !narrow.value;
 const listOpen = ref(showsList());
-watch([revision, narrow], () => (listOpen.value = showsList()));
+/** 表示していないファイルで、一覧を開いていたか */
+const otherLists = new WeakMap<Revision, boolean>();
+watch([revision, narrow], ([now], [before]) => {
+  if (now !== before) otherLists.set(before, listOpen.value);
+  listOpen.value = showsList() && (now === before || (otherLists.get(now) ?? true));
+});
 
 function selectEntry(id: number) {
   if (project.value) selected.value = id;
   if (narrow.value) listOpen.value = false;
 }
+
+/** 画面も共通部品もないプロジェクトか */
+const noEntry = computed(() => project.value !== null && selected.value === null);
 
 /** 一覧やエラー表示に出す名前 */
 const label = (name: string) => name || "名前なし";
@@ -325,49 +356,54 @@ async function copyPng(image: ImagePlan, style: PngStyle) {
 }
 
 // 自動保存。前回の内容を復元するか決まるまでは、上書きしない
-let deciding = props.recoverable !== null;
+const deciding = ref(props.recoverable !== null);
 let failed = false;
 async function autosave() {
-  if (!props.autosaves || deciding) return;
+  if (!props.autosaves || deciding.value) return;
   try {
-    await saveDraft(doc.getState());
+    await saveSession(doc.session.value);
     failed = false;
   } catch {
     if (!failed) toast.add({ title: "自動保存できませんでした", color: "error" });
     failed = true;
   }
 }
-watchDebounced([text, selected], autosave, { debounce: 1000 });
+watchDebounced(doc.session, autosave, { debounce: 1000 });
 // ファイルを開いた・保存したときは、参照を失わないようすぐに記録する
 watch(doc.file, autosave);
 useEventListener(window, "pagehide", () => {
-  if (props.autosaves && !deciding) saveSnapshot(doc.getState());
+  if (props.autosaves && !deciding.value) saveSnapshot(doc.session.value);
 });
 
 onMounted(async () => {
-  if (!props.recoverable) return;
+  if (!props.recoverable) {
+    // 閉じる瞬間の控えを、変わったファイルだけで済ませるため、先に一度保存しておく
+    await autosave();
+    return;
+  }
+  const names = props.recoverable.files.map(({ state }) => state.name ?? "新規ファイル");
+  const several = names.length > 1;
   const answer = await ask(
     "未保存の内容が残っています",
-    `「${props.recoverable.name ?? "新規ファイル"}」の、前回保存していない内容を復元しますか？`,
+    several
+      ? `次の${names.length}個のファイルの、前回保存していない内容を復元しますか？`
+      : `「${names[0]}」の、前回保存していない内容を復元しますか？`,
     [
       { label: "破棄する", value: "discard" },
-      { label: "復元する", value: "restore", primary: true },
+      { label: several ? "すべて復元する" : "復元する", value: "restore", primary: true },
     ],
+    several ? names : [],
   );
   // 選ばずに閉じたときは、失われないほうを選ぶ
-  if (answer !== "discard") doc.load(props.recoverable);
-  deciding = false;
+  if (answer !== "discard") doc.restore(props.recoverable);
+  deciding.value = false;
   await autosave();
 });
 
 void guardClose({
-  needsConfirm: () => dirty.value && (settings.value.confirmClose || !props.autosaves),
-  confirm: async () => {
-    const leave = await doc.canLeave();
-    // 「保存しない」を選んだ変更は、次回に復元しない
-    if (leave && dirty.value) doc.revert();
-    return leave === true;
-  },
+  needsConfirm: () => tabs.value.some((tab) => tab.dirty) && (settings.value.confirmClose || !props.autosaves),
+  // ほかの操作の途中なら undefined が返る。その間は閉じない
+  confirm: async () => (await doc.leaveAll()) === true,
   beforeClose: async () => {
     await Promise.all([autosave(), flushSettings()]);
   },
@@ -428,8 +464,8 @@ watch(referenceVisible, async (visible) => {
   previewBody.value.scrollTo(previewScroll);
 });
 
-// 別の画面は、左上から表示する
-watch(selected, () => {
+// 別の画面や別のファイルは、左上から表示する
+watch([selected, revision], () => {
   previewScroll = { left: 0, top: 0 };
   previewBody.value?.scrollTo(previewScroll);
 });
@@ -574,8 +610,16 @@ void watchFileDrop({
   drop: (files) => void doc.openDropped(files),
 });
 
+// 無視すると故障に見えるため、落としたときと違い、開けるようになるまで待つ
+void watchPassedFiles(
+  useWaitingFiles(
+    () => !deciding.value && !settingsOpen.value && !covered.value && !doc.busy.value,
+    (files) => void doc.openDropped(files),
+  ),
+);
+
 function handleHelpKey() {
-  if (settingsOpen.value || covered.value) return;
+  if (settingsOpen.value || covered.value || starting.value) return;
   if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
   else reference.toggle();
 }
@@ -620,16 +664,17 @@ watch(
 <template>
   <div class="flex h-full flex-col">
     <AppToolbar
-      :file-name="displayName"
+      :file-name="narrow && tabs.length === 1 ? displayName : null"
       :dirty="dirty"
       :can-overwrite="platform.canOverwrite"
       :editing="project && entries.current.value ? label(entries.current.value.name) : null"
       :list-open="listOpen && !unsplit"
-      :has-list="!unsplit"
+      :has-list="!unsplit && !starting"
+      :can-save="!starting"
       :narrow="narrow"
       @toggle-list="listOpen = !listOpen"
       :autosaves="autosaves"
-      @new="doc.createNew()"
+      @new="startNew()"
       @open="doc.open()"
       @save="doc.save()"
       @save-as="doc.saveAs()"
@@ -637,10 +682,21 @@ watch(
       @png="openPng"
       @settings="settingsOpen = true"
     />
+    <FileTabs v-if="!narrow" :tabs="tabs" @select="doc.activate" @close="doc.close" />
+    <FileSwitcher v-else-if="tabs.length > 1" :tabs="tabs" @select="doc.activate" @close="doc.close" />
     <p v-if="narrow && !autosaves" class="autosave-notice text-warning">
       別のタブで開いているため、自動保存していません
     </p>
-    <nav v-if="narrow" class="pane-header pane-tabs switcher" aria-label="表示の切り替え">
+    <NewFilePane
+      v-if="startTab"
+      v-show="starting"
+      :key="startTab.id"
+      ref="newFilePane"
+      :narrow="narrow"
+      @open="doc.open()"
+      @start="doc.start"
+    />
+    <nav v-if="narrow && !starting" class="pane-header pane-tabs switcher" aria-label="表示の切り替え">
       <button
         v-for="{ value, label: text } in PANES"
         :key="value"
@@ -652,8 +708,8 @@ watch(
         {{ text }}
       </button>
     </nav>
-    <SampleGuide v-if="narrow && untouched && pane !== 'reference'" @open="doc.createNew('sample')" />
-    <div class="body">
+    <!-- なくすと、ほかのファイルの履歴も失われるため、隠すだけにする -->
+    <div v-show="!starting" class="body">
       <div v-if="narrow && listOpen && !unsplit" class="backdrop" @click="listOpen = false"></div>
       <EntryList
         v-if="listOpen && !unsplit"
@@ -732,7 +788,7 @@ watch(
               :can-redo="editor?.canRedo ?? false"
               @undo="editor?.undo()"
               @redo="editor?.redo()"
-              @format="editor?.format()"
+              @format="!noEntry && editor?.format()"
             />
           </header>
           <div v-if="unsplit" class="unsplit" role="status">
@@ -746,12 +802,13 @@ watch(
               @click="doc.split()"
             />
           </div>
-          <div v-if="project && selected === null" class="pane-body empty">画面も共通部品もありません</div>
-          <div v-else class="pane-body">
+          <div v-if="noEntry" class="pane-body empty">画面も共通部品もありません</div>
+          <!-- なくすと、ほかのファイルの履歴も失われるため、隠すだけにする -->
+          <div v-show="!noEntry" class="pane-body">
             <CodeEditor
-              :key="revision"
               ref="editor"
               v-model="code"
+              :file="revision"
               :entry="selected"
               :diagnostics="entries.current.value?.diagnostics ?? entries.fileProblems.value"
               :dark="colorMode === 'dark'"
@@ -866,11 +923,6 @@ watch(
           >
             <DialogSelect v-model="selectedDialog" :views="dialogViews" />
           </div>
-          <SampleGuide
-            v-if="untouched && !narrow"
-            v-show="!referenceVisible"
-            @open="doc.createNew('sample')"
-          />
           <div v-show="!referenceVisible" ref="previewBody" :class="['pane-body preview', { fitting }]">
             <VarsTable v-if="varsTable" :vars="varsTable" />
             <!-- 縮めても元の大きさの場所を取るため、外側で縮めた後の大きさにする -->
@@ -916,7 +968,7 @@ watch(
         </section>
       </main>
     </div>
-    <ProblemList :sources="problems" :show-names="project !== null" @select="openProblem" />
+    <ProblemList v-if="!starting" :sources="problems" :show-names="project !== null" @select="openProblem" />
     <SettingsDialog v-model:open="settingsOpen" />
     <PngDialog
       v-if="pngScopes.length > 0"

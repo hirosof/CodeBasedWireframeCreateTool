@@ -34,8 +34,8 @@ export interface FileTarget {
   ref: FileRef | null;
 }
 
-/** ウィンドウに落とされたファイル。フォルダーのこともある */
-export interface DroppedFile {
+/** 選ばれたか、ウィンドウに落とされたファイル。落とされたものは、フォルダーのこともある */
+export interface PickedFile {
   name: string;
   read(): Promise<FileTarget & { bytes: Uint8Array }>;
 }
@@ -45,7 +45,7 @@ export interface DropHandlers {
   accepts(): boolean;
   /** 受け付けられるファイルが、重なっているか */
   hover(over: boolean): void;
-  drop(files: DroppedFile[]): void;
+  drop(files: PickedFile[]): void;
 }
 
 export type FileContent = Uint8Array<ArrayBuffer> | (() => Promise<Uint8Array<ArrayBuffer>>);
@@ -56,8 +56,12 @@ export const toBytes = async (content: FileContent) =>
 export interface FilePlatform {
   /** 開いたファイルに上書きできるか。できなければ保存はダウンロードになる */
   canOverwrite: boolean;
-  /** ファイルを選んで読む。取り消されたら null */
-  open(extensions: readonly string[]): Promise<(FileTarget & { bytes: Uint8Array }) | null>;
+  /** ファイルを選ぶ。取り消されたら空になる */
+  open(extensions: readonly string[], multiple: boolean): Promise<PickedFile[]>;
+  /** 同じファイルを指しているか */
+  isSame(a: FileRef, b: FileRef): Promise<boolean>;
+  /** 利用者に見せる、ファイルの場所。分からない環境では null */
+  pathOf(ref: FileRef): string | null;
   /** 選択済みのファイルを読む。なくなっていれば null */
   read(ref: FileRef): Promise<Uint8Array | null>;
   /** 選択済みのファイルに上書きする */

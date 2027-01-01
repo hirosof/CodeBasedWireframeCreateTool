@@ -1,5 +1,5 @@
 import { openType, saveType, toBytes } from "./types";
-import type { DropHandlers, DroppedFile, FilePlatform, FileRef, FileType } from "./types";
+import type { DropHandlers, FilePlatform, FileRef, FileType, PickedFile } from "./types";
 
 // TypeScript の標準の型に含まれない、Chrome・Edge 系のファイル操作
 interface PermissionHandle extends FileSystemFileHandle {
@@ -14,7 +14,7 @@ declare global {
     getAsFileSystemHandle?(): Promise<FileSystemHandle | null>;
   }
   interface Window {
-    showOpenFilePicker?(options: PickerOptions): Promise<FileSystemFileHandle[]>;
+    showOpenFilePicker?(options: PickerOptions & { multiple: boolean }): Promise<FileSystemFileHandle[]>;
     showSaveFilePicker?(
       options: PickerOptions & { suggestedName: string },
     ): Promise<FileSystemFileHandle>;
@@ -47,12 +47,15 @@ async function writeHandle(handle: FileSystemFileHandle, bytes: Uint8Array<Array
 /** Chrome・Edge 系：開いたファイルに上書きできる */
 export const overwritePlatform: FilePlatform = {
   canOverwrite: true,
-  async open(extensions) {
-    const handles = await orNull(window.showOpenFilePicker!(picker(openType(extensions))));
-    if (!handles) return null;
-    const file = await handles[0].getFile();
-    return { name: file.name, ref: handles[0], bytes: await readFile(file) };
+  async open(extensions, multiple) {
+    const handles = await orNull(window.showOpenFilePicker!({ ...picker(openType(extensions)), multiple }));
+    return (handles ?? []).map((handle) => ({
+      name: handle.name,
+      read: async () => ({ name: handle.name, ref: handle, bytes: await readFile(await handle.getFile()) }),
+    }));
   },
+  isSame: (a, b) => (a as FileSystemFileHandle).isSameEntry(b as FileSystemFileHandle),
+  pathOf: () => null,
   async read(ref: FileRef) {
     const handle = ref as PermissionHandle;
     if ((await handle.requestPermission({ mode: "readwrite" })) !== "granted") {
@@ -80,18 +83,24 @@ export const overwritePlatform: FilePlatform = {
 /** Firefox・Safari：保存のたびにダウンロードする */
 export const downloadPlatform: FilePlatform = {
   canOverwrite: false,
-  open: () =>
-    new Promise((resolve, reject) => {
+  open: (_, multiple) =>
+    new Promise((resolve) => {
       const input = document.createElement("input");
       input.type = "file";
-      input.addEventListener("cancel", () => resolve(null));
-      input.addEventListener("change", () => {
-        const file = input.files?.[0];
-        if (!file) return resolve(null);
-        readFile(file).then((bytes) => resolve({ name: file.name, ref: null, bytes }), reject);
-      });
+      input.multiple = multiple;
+      input.addEventListener("cancel", () => resolve([]));
+      input.addEventListener("change", () =>
+        resolve(
+          [...(input.files ?? [])].map((file) => ({
+            name: file.name,
+            read: async () => ({ name: file.name, ref: null, bytes: await readFile(file) }),
+          })),
+        ),
+      );
       input.click();
     }),
+  isSame: async () => false,
+  pathOf: () => null,
   read: async () => null,
   write: async () => {
     throw new Error("この環境では上書き保存できません");
@@ -108,7 +117,7 @@ export const downloadPlatform: FilePlatform = {
   },
 };
 
-function toDropped(item: DataTransferItem): DroppedFile | null {
+function toDropped(item: DataTransferItem): PickedFile | null {
   const file = item.getAsFile();
   if (!file) return null;
   // 上書きに使う参照は、落とされた瞬間にしか取り出せない。取れなければ、保存のときに保存先を選ぶ

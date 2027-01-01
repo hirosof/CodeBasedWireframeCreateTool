@@ -5,7 +5,7 @@ import { createProjectParser, splitProject } from "../core/project";
 import type { CodeKind, EntrySource } from "../core/project";
 import type { Params } from "../core/template";
 import type { Vars } from "../core/vars";
-import type { useDocument } from "../document/useDocument";
+import type { Revision, useDocument } from "../document/useDocument";
 
 /** 一覧、プレビュー、エラー表示に出す、1つの画面か共通部品。または、全体の値 */
 export interface EntryView {
@@ -41,6 +41,8 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
   /** 画面ごとに分けられないファイルの問題 */
   const fileProblems = shallowRef<Diagnostic[]>([]);
   let parse = createProjectParser();
+  /** 表示していないファイルの、直前の結果 */
+  const others = new WeakMap<Revision, { parse: typeof parse; items: EntryView[] }>();
 
   function listSources(): readonly EntrySource[] {
     if (project.value) return project.value.entries;
@@ -74,12 +76,14 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
 
   update();
   watchDebounced(text, update, { debounce: 200 });
-  // 別のファイルに切り替えたら、前のファイルのプレビューは残さない
+  // 別のファイルに切り替えたら、前のファイルのプレビューは残さない。戻ったときは、続きから検査する
   watch(
     revision,
-    () => {
-      parse = createProjectParser();
-      items.value = [];
+    (now, before) => {
+      others.set(before, { parse, items: items.value });
+      const kept = others.get(now);
+      parse = kept?.parse ?? createProjectParser();
+      items.value = kept?.items ?? [];
       update();
     },
     { flush: "sync" },

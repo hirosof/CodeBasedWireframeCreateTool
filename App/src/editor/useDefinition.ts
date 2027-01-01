@@ -2,6 +2,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 import { findParam, findReference, findSlot, findVar } from "../core/definition";
 import type { Vars } from "../core/vars";
+import type { Revision } from "../document/useDocument";
 import type { EntryView } from "./useEntries";
 
 interface Options {
@@ -12,8 +13,7 @@ interface Options {
   items: Readonly<Ref<readonly EntryView[]>>;
   vars: Readonly<Ref<Vars | null>>;
   selected: Ref<number | null>;
-  /** ファイルを開くたびに変わる番号 */
-  revision: Readonly<Ref<number>>;
+  revision: Readonly<Ref<Revision>>;
   /** コード欄が切り替わった後に呼ぶ。position がなければ、前に開いたときの位置のままにする */
   shown: (position: number | null) => void;
 }

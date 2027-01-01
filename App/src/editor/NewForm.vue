@@ -16,6 +16,8 @@ const props = defineProps<{
   /** 新しいファイルか。プロジェクトに加える画面なら、種類を聞かない */
   isFile: boolean;
   initialName: string;
+  /** 現れたときに、名前の欄へカーソルを置くか */
+  autofocus?: boolean;
   /** 使えない画面の名前なら、その理由を返す */
   validate: (name: string) => string | null;
 }>();
@@ -135,7 +137,8 @@ function submitFromChoice(event: KeyboardEvent) {
 
 const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).select();
 
-defineExpose({ ready });
+const nameField = useTemplateRef("nameField");
+defineExpose({ ready, focus: () => nameField.value?.inputRef?.focus() });
 </script>
 
 <template>
@@ -168,7 +171,8 @@ defineExpose({ ready });
         v-model="form.name"
         class="w-full"
         autocomplete="off"
-        autofocus
+        :autofocus="autofocus"
+        ref="nameField"
         @focus="selectAll"
       />
     </UFormField>

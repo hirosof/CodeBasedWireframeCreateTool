@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -5,7 +7,7 @@ import { BaseDirectory, exists, mkdir, readFile, rename, writeFile } from "@taur
 import type { CloseGuard } from "./index";
 import type { SettingsFile } from "./settingsStore";
 import { openType, saveType, toBytes } from "./types";
-import type { DropHandlers, FilePlatform, FileType } from "./types";
+import type { DropHandlers, FilePlatform, FileType, PickedFile } from "./types";
 
 // Tauri では、拡張子の . を付けない
 const filters = ({ description, extensions }: FileType) => [
@@ -13,17 +15,20 @@ const filters = ({ description, extensions }: FileType) => [
 ];
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+const toPicked = (path: string): PickedFile => ({
+  name: fileName(path),
+  read: async () => ({ name: fileName(path), ref: path, bytes: await readFile(path) }),
+});
+
 export const tauriPlatform: FilePlatform = {
   canOverwrite: true,
-  async open(extensions) {
-    const path = await open({
-      filters: filters(openType(extensions)),
-      multiple: false,
-      directory: false,
-    });
-    if (path === null) return null;
-    return { name: fileName(path), ref: path, bytes: await readFile(path) };
+  async open(extensions, multiple) {
+    const chosen = await open({ filters: filters(openType(extensions)), multiple, directory: false });
+    return [chosen ?? []].flat().map(toPicked);
   },
+  // Windows では、大文字と小文字を区別しない
+  isSame: async (a, b) => (a as string).toLowerCase() === (b as string).toLowerCase(),
+  pathOf: (ref) => ref as string,
   async read(ref) {
     const path = ref as string;
     return (await exists(path)) ? readFile(path) : null;
@@ -80,13 +85,18 @@ export async function watchTauriDrop({ accepts, hover, drop }: DropHandlers) {
     if (payload.type === "enter") hasFiles = payload.paths.length > 0;
     hover((payload.type === "enter" || payload.type === "over") && hasFiles && accepts());
     if (payload.type !== "drop" || payload.paths.length === 0 || !accepts()) return;
-    drop(
-      payload.paths.map((path) => ({
-        name: fileName(path),
-        read: async () => ({ name: fileName(path), ref: path, bytes: await readFile(path) }),
-      })),
-    );
+    drop(payload.paths.map(toPicked));
   });
+}
+
+/** ダブルクリックなどで渡されたファイルを受け取る。起動する前に渡されたものも、ここで届く */
+export async function watchTauriPassed(receive: (files: PickedFile[]) => void) {
+  const take = async () => {
+    const paths = await invoke<string[]>("take_passed_files");
+    if (paths.length > 0) receive(paths.map(toPicked));
+  };
+  await listen("files-passed", () => void take());
+  await take();
 }
 
 export const setTauriTheme = (theme: "light" | "dark" | null) => getCurrentWindow().setTheme(theme);

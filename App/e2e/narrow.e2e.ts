@@ -5,8 +5,8 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test("コードとプレビューを切り替え、隠した側は見えない", async ({ app, page }) => {
   const pane = (name: string) =>
     page.getByRole("navigation", { name: "表示の切り替え" }).getByRole("button", { name, exact: true });
-  await pane("コード").tap();
-  await expect(app.code).toBeVisible();
+  // 「新規作成」の間は、切り替えるものがない
+  await expect(pane("コード")).toHaveCount(0);
   await app.write(screenWith("狭い画面の文字"));
 
   // 隠した側は、読み上げの対象からも外れる。描いた文字は、場所で探す
@@ -58,29 +58,31 @@ for (const width of [320, 390]) {
   test(`新規作成のタブと下のボタンが、幅${width}でも1行に収まる`, async ({ app, page }) => {
     await page.setViewportSize({ width, height: 700 });
     await app.button("新規").tap();
-    const dialog = app.dialog("新規作成");
-    const tabs = dialog.getByRole("tab");
+    const pane = app.newFile;
+    const tabs = pane.getByRole("tab");
     await expect(tabs).toHaveCount(3);
     for (const tab of await tabs.all()) {
       await tab.tap();
       const crushed = await tab.locator("span").evaluate((span) => span.scrollWidth > span.clientWidth);
       expect(crushed, "潰れた文字").toBe(false);
-      const buttons = await dialog.getByRole("button", { name: /^(キャンセル|作成|開く)$/ }).all();
-      const tops = await Promise.all(buttons.map(async (button) => (await button.boundingBox())!.y));
-      expect(new Set(tops.map(Math.round)).size).toBe(1);
+      expect(await pane.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      // サンプルは、押すだけで開くため、ボタンを置かない
+      const button = pane.getByRole("button", { name: /^(作成|開く)$/ });
+      await expect(button).toHaveCount((await tab.textContent())!.includes("サンプル") ? 0 : 1);
+      if (await button.count()) await expect(button).toBeInViewport({ ratio: 1 });
     }
   });
 }
 
-test("サンプルは一覧だけを出し、押すとすぐ開く", async ({ app, page }) => {
+test("サンプルは一覧だけを出し、押すとすぐ開く", async ({ app }) => {
   await app.button("新規").tap();
-  const dialog = app.dialog("新規作成");
-  await dialog.getByRole("tab", { name: "サンプル" }).tap();
-  await expect(dialog.getByRole("region", { name: "サンプルの表示" })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "開く", exact: true })).toHaveCount(0);
-  await expect(dialog.getByText("ダブルクリック")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "設定画面" }).tap();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const pane = app.newFile;
+  await pane.getByRole("tab", { name: "サンプル" }).tap();
+  await expect(pane.getByRole("region", { name: "サンプルの表示" })).toHaveCount(0);
+  await expect(pane.getByRole("button", { name: "開く", exact: true })).toHaveCount(0);
+  await expect(pane.getByText("ダブルクリック")).toHaveCount(0);
+  await pane.getByRole("button", { name: "設定画面" }).tap();
+  await expect(pane).toHaveCount(0);
   await expect(app.code).toContainText('name="設定"');
 });
 

@@ -4,13 +4,13 @@ import App from "./App.vue";
 import { decideStartup } from "./document/startup";
 import { settings } from "./editor/useSettings";
 import { selectPlatform } from "./platform";
-import { acquireAutosave, loadDraft } from "./platform/draftStore";
+import { acquireAutosave, loadSession } from "./platform/draftStore";
 
 export async function start() {
   const [platform, primary] = await Promise.all([selectPlatform(), acquireAutosave()]);
-  const draft = primary ? await loadDraft().catch(() => null) : null;
+  const stored = primary ? await loadSession().catch(() => null) : null;
   const startup = decideStartup({
-    draft,
+    stored,
     startup: settings.value.startup,
     primary,
   });

@@ -7,22 +7,37 @@ export class App {
   readonly code: Locator;
   readonly preview: Locator;
   readonly problems: Locator;
+  /** 表示しているファイルの、未保存の印 */
   readonly unsaved: Locator;
+  /** タブの行。狭い画面では、2つ以上開いているときのファイル名の行 */
+  readonly files: Locator;
   /** 画面と共通部品の一覧 */
   readonly list: Locator;
+  /** 「新規作成」のタブの中身 */
+  readonly newFile: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.code = page.getByRole("textbox", { name: "XML コード" });
     this.preview = page.getByRole("region", { name: "プレビュー" });
     this.problems = page.getByRole("region", { name: "エラーと警告" });
-    this.unsaved = page.getByRole("img", { name: "未保存の変更あり" });
+    this.files = page.getByRole("navigation", { name: "開いているファイル" });
+    this.unsaved = this.files
+      .locator("[aria-current]")
+      .or(page.getByRole("banner"))
+      .getByRole("img", { name: "未保存の変更あり" });
+    this.newFile = page.getByRole("region", { name: "新規作成" });
     this.list = page.getByRole("navigation", { name: "画面と共通部品" });
   }
 
   async start() {
     await this.page.goto("/");
-    await expect(this.code).toBeVisible();
+    await expect(this.newFile).toBeVisible();
+  }
+
+  /** 名前からタブを探す */
+  file(name: string) {
+    return this.files.locator("[aria-current], button[title]:not([aria-label])").filter({ hasText: name });
   }
 
   /** ツールバーのボタン */
@@ -30,8 +45,9 @@ export class App {
     return this.page.getByRole("banner").getByRole("button", { name, exact: true });
   }
 
-  /** コード全体を書き換える */
+  /** コード全体を書き換える。「新規作成」を表示していれば、先にファイルを作る */
   async write(xml: string) {
+    if (await this.newFile.isVisible()) await this.newFile.getByRole("button", { name: "作成" }).click();
     await this.code.fill(xml);
   }
 
@@ -48,20 +64,19 @@ export class App {
     for (const item of items) await this.page.getByRole("menuitem", { name: item, exact: true }).click();
   }
 
-  /** 新しいファイルとして開く、貼り付けの画面を出す */
+  /** 新しいファイルとして開く、貼り付けの欄を出す */
   async openPaste() {
     await this.button("新規").click();
-    const dialog = this.dialog("新規作成");
-    await dialog.getByRole("tab", { name: "コードを貼り付け" }).click();
-    return dialog;
+    await this.newFile.getByRole("tab", { name: "コードを貼り付け" }).click();
+    return this.newFile;
   }
 
   /** コードを貼り付けて、新しいファイルとして開く */
   async paste(xml: string) {
-    const dialog = await this.openPaste();
-    await dialog.getByRole("textbox", { name: "コード" }).fill(xml);
-    await dialog.getByRole("button", { name: "開く", exact: true }).click();
-    await expect(this.page.getByRole("dialog")).toHaveCount(0);
+    const pane = await this.openPaste();
+    await pane.getByRole("textbox", { name: "コード" }).fill(xml);
+    await pane.getByRole("button", { name: "開く", exact: true }).click();
+    await expect(pane).toHaveCount(0);
   }
 }
 

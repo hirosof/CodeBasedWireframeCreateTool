@@ -1,0 +1,172 @@
+<project version="1" name="新規作成をタブに移す">
+    <component name="広い画面の外枠" previewWidth="1280">
+        <header padding="6 8" gap="4">
+            <button disabled="true">≡</button>
+            <button>新規</button>
+            <button>開く</button>
+            <button disabled="true">保存</button>
+            <button disabled="true">別名で保存</button>
+            <button disabled="true">書き出し</button>
+            <spacer />
+            <button>設定</button>
+        </header>
+        <divider />
+        <column padding="6 8 0 8"><slot name="タブの行" /></column>
+        <row height="fill" justify="center">
+            <column width="896" height="fill" padding="16 0">
+                <slot />
+            </column>
+        </row>
+    </component>
+
+    <component name="狭い画面の外枠" previewWidth="390">
+        <header padding="6 8" gap="4" align="center">
+            <button height="40" disabled="true">≡</button>
+            <button height="40">新</button>
+            <button height="40">開</button>
+            <button height="40" disabled="true">保</button>
+            <button height="40" disabled="true">書</button>
+            <spacer />
+            <slot name="名前" />
+            <button height="40">設</button>
+        </header>
+        <divider />
+        <slot name="名前の行" />
+        <slot />
+    </component>
+
+    <component name="開く案内（広い画面）" previewWidth="896">
+        <box margin="0 0 16 0">
+            <row padding="12 16" gap="12" align="center">
+                <text>保存したファイルの続きから</text>
+                <button>ファイルを開く</button>
+                <text variant="note">ウィンドウに落としても開けます</text>
+            </row>
+        </box>
+    </component>
+
+    <component name="開く案内（狭い画面）" previewWidth="390">
+        <row padding="8 16" gap="8" align="center">
+            <text width="fill">保存したファイルの続きから</text>
+            <button height="40">ファイルを開く</button>
+        </row>
+        <divider />
+    </component>
+
+    <component name="始め方のタブ" previewWidth="390">
+        <tabs>
+            <item>新しく作る</item>
+            <item>サンプル</item>
+            <item>コードを貼り付け</item>
+        </tabs>
+    </component>
+
+    <component name="新しく作る入力欄" previewWidth="576">
+        <column gap="16">
+            <text variant="note">名前、サイズ、枠は、後からコードで変えられます</text>
+            <column gap="6">
+                <text>種類</text>
+                <row gap="16"><radio checked="true">画面1つ</radio><radio>プロジェクト</radio></row>
+                <text variant="note">画面や共通部品を足すときに、プロジェクトに変えられます</text>
+            </column>
+            <input label="名前" value="無題" />
+            <column gap="8">
+                <text>サイズ</text>
+                <radio>スマートフォン（390 × 844）</radio>
+                <radio>タブレット（820 × 1180）</radio>
+                <radio checked="true">デスクトップ（1280 × 800）</radio>
+                <radio>指定する</radio>
+            </column>
+            <column gap="8">
+                <text>枠</text>
+                <row gap="16"><radio checked="true">なし</radio><radio>ウィンドウ</radio><radio>ブラウザ</radio></row>
+            </column>
+        </column>
+    </component>
+
+    <screen name="1. 広い画面：起動したとき、全部閉じた後" width="1280" height="720" frame="window" title="CodeBasedWireframeCreateTool">
+        <use component="広い画面の外枠" height="fill">
+            <content name="タブの行">
+                <tabs variant="box"><item>新規作成</item></tabs>
+            </content>
+            <use component="開く案内（広い画面）" />
+            <use component="始め方のタブ" selected="新しく作る" />
+            <column height="fill" padding="20 0">
+                <use component="新しく作る入力欄" width="576" />
+            </column>
+            <divider />
+            <row padding="12 0 0 0" justify="end"><button variant="primary">作成</button></row>
+        </use>
+    </screen>
+
+    <screen name="2. 広い画面：ファイルを開いていて、新規を押したとき" width="1280" height="720" frame="window" title="CodeBasedWireframeCreateTool">
+        <use component="広い画面の外枠" height="fill">
+            <content name="タブの行">
+                <tabs variant="box" selected="新規">
+                    <item>● 会員サイト.wfproj　×</item>
+                    <item>予約アプリ.wfproj　×</item>
+                    <item name="新規">新規作成　×</item>
+                </tabs>
+            </content>
+            <use component="開く案内（広い画面）" />
+            <use component="始め方のタブ" selected="サンプル" />
+            <row height="fill" gap="16" padding="16 0">
+                <sidebar width="260" gap="8">
+                    <text variant="note">選ぶと、右に表示します</text>
+                    <menu selected="スマートフォンの画面">
+                        <item>一覧画面</item>
+                        <item>スマートフォンの画面</item>
+                        <item>ダイアログのある画面</item>
+                        <item>設定画面</item>
+                        <item>予定表</item>
+                        <item>年間カレンダー</item>
+                        <item>中身が収まらない画面</item>
+                        <item>複数の画面と共通部品</item>
+                        <item>値を渡す共通部品とくり返し</item>
+                    </menu>
+                </sidebar>
+                <divider />
+                <column width="fill"><image height="fill">選んだサンプルのプレビュー</image></column>
+            </row>
+            <divider />
+            <row padding="12 0 0 0" justify="end"><button variant="primary">開く</button></row>
+        </use>
+    </screen>
+
+    <screen name="3. iPhone：起動したとき、全部閉じた後" width="390" height="664">
+        <use component="狭い画面の外枠" height="fill">
+            <content name="名前"><text>新規作成</text></content>
+            <use component="開く案内（狭い画面）" />
+            <use component="始め方のタブ" selected="新しく作る" />
+            <column height="fill" padding="14 16">
+                <use component="新しく作る入力欄" />
+            </column>
+            <divider />
+            <column padding="10 16"><button variant="primary" width="fill" height="44">作成</button></column>
+        </use>
+    </screen>
+
+    <screen name="4. iPhone：ファイルを開いていて、貼り付けるとき" width="390" height="664">
+        <use component="狭い画面の外枠" height="fill">
+            <content name="名前の行">
+                <row padding="11 12"><text width="fill">新規作成</text><text>▼</text></row>
+                <divider />
+            </content>
+            <use component="開く案内（狭い画面）" />
+            <use component="始め方のタブ" selected="コードを貼り付け" />
+            <column height="fill" padding="14 16" gap="8">
+                <text variant="note">AI が書いたコードなどを、新しいファイルとして開きます</text>
+                <textarea height="fill" placeholder="コードを貼り付けてください" />
+            </column>
+            <divider />
+            <column padding="10 16"><button variant="primary" width="fill" height="44" disabled="true">開く</button></column>
+        </use>
+        <dialog name="開いているファイル" title="開いているファイル" position="bottom" padding="8 16" gap="8">
+            <row align="center"><text width="fill">● 会員サイト.wfproj</text><button>×</button></row>
+            <divider />
+            <row align="center"><text width="fill">予約アプリ.wfproj</text><button>×</button></row>
+            <divider />
+            <row align="center"><text width="fill">新規作成（表示中）</text><button>×</button></row>
+        </dialog>
+    </screen>
+</project>

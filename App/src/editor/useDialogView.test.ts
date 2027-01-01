@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nextTick, ref } from "vue";
+import { nextTick, ref, shallowRef } from "vue";
 import type { Screen } from "../core/model";
 import { parseScreen } from "../core/parse";
 import { NO_DIALOG, useDialogView } from "./useDialogView";
@@ -11,7 +11,7 @@ const bareOf = (...names: string[]) => parseScreen(`<screen>${dialogs(names)}</s
 
 function setup(first: Screen | null) {
   const screen = ref(first);
-  const file = ref(0);
+  const file = shallowRef({});
   const entry = ref(0);
   const view = useDialogView(screen, file, entry);
   const shown = () => view.layers.value.map((dialog) => dialog.name);
@@ -104,7 +104,7 @@ it("画面ごとに選択を覚える", async () => {
   expect(shown()).toEqual([]);
 
   // 開き直すと、覚えた選択も消す
-  file.value++;
+  file.value = {};
   await show(0, screenOf("a", "b"));
   expect(shown()).toEqual([]);
 });
@@ -112,7 +112,14 @@ it("画面ごとに選択を覚える", async () => {
 it("別のファイルでは、同じ名前があっても最初の表示に戻す", async () => {
   const { file, selected, shown, edit } = setup(screenOf("a", "b"));
   selected.value = 1;
-  file.value++;
+  const first = file.value;
+  file.value = {};
   await edit(screenOf("c", "b", "d"));
   expect(shown()).toEqual([]);
+
+  // 元のファイルに戻ると、選んでいたものに戻る
+  selected.value = 2;
+  file.value = first;
+  await edit(screenOf("a", "b"));
+  expect(shown()).toEqual(["b"]);
 });

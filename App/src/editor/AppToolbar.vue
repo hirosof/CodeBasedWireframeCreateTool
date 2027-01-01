@@ -2,13 +2,16 @@
 import UButton from "@nuxt/ui/components/Button.vue";
 
 const props = defineProps<{
-  fileName: string;
+  /** ファイル名を、ほかの行に出しているときは null */
+  fileName: string | null;
   /** プロジェクトで編集中の画面か共通部品の名前 */
   editing: string | null;
   listOpen: boolean;
   /** 一覧に出すものがあるか */
   hasList: boolean;
   dirty: boolean;
+  /** 保存できるファイルを表示しているか */
+  canSave: boolean;
   /** 上書きできない環境では、保存がダウンロードになる */
   canOverwrite: boolean;
   autosaves: boolean;
@@ -46,12 +49,14 @@ const named = (label: string, title?: string) =>
     <UButton
       v-bind="{ ...button, ...named(canOverwrite ? '保存' : 'ダウンロード', 'Ctrl+S') }"
       :icon="canOverwrite ? 'i-lucide-save' : 'i-lucide-download'"
+      :disabled="!canSave"
       @click="emit('save')"
     />
     <UButton
       v-if="canOverwrite"
       v-bind="{ ...button, ...named('別名で保存', 'Ctrl+Shift+S') }"
       icon="i-lucide-save-all"
+      :disabled="!canSave"
       @click="emit('saveAs')"
     />
     <UButton
@@ -63,7 +68,7 @@ const named = (label: string, title?: string) =>
     <div class="ml-auto flex min-w-0 items-center gap-3 px-2 text-sm">
       <!-- 狭いときは入りきらないため、EditorShell がバーの下に出す -->
       <span v-if="!autosaves && !narrow" class="text-warning">別のタブで開いているため、自動保存していません</span>
-      <span class="truncate">
+      <span v-if="fileName !== null" class="truncate">
         <span v-if="dirty" role="img" aria-label="未保存の変更あり" title="未保存の変更あり">● </span>{{ fileName }}
       </span>
       <span v-if="editing !== null && !narrow" class="truncate">編集中: {{ editing }}</span>

@@ -23,6 +23,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import { formatXml } from "../core/format";
 import { locate } from "../core/locate";
 import type { Diagnostic, Span } from "../core/model";
+import type { Revision } from "../document/useDocument";
 import { definitionLink } from "./definitionLink";
 import { completeDialogButtons } from "./dialogButtons";
 import { diffLines } from "./diffLines";
@@ -33,6 +34,8 @@ import type { CompletionScope } from "./schema";
 
 const code = defineModel<string>({ required: true });
 const props = defineProps<{
+  /** 開いているファイルの内容。別の内容に入れ替わると、カーソルと履歴を始めからにする */
+  file: Revision;
   /** 編集中の画面か共通部品。変わると、カーソルと履歴を画面ごとのものに切り替える */
   entry: number | null;
   diagnostics: Diagnostic[];
@@ -231,15 +234,16 @@ watch(
   },
 );
 
-/** ほかの画面の、カーソルや履歴とスクロール位置 */
-const others = new Map<number | null, { state: EditorState; scroll: StateEffect<unknown> }>();
+/** ほかのファイルと画面の、カーソルや履歴とスクロール位置 */
+const others = new WeakMap<Revision, Map<number | null, { state: EditorState; scroll: StateEffect<unknown> }>>();
 
-watch([() => props.entry, code], ([entry, value], [previous]) => {
+watch([() => props.file, () => props.entry, code], ([file, entry, value], [oldFile, oldEntry]) => {
   if (!view) return;
-  if (entry !== previous) {
+  if (file !== oldFile || entry !== oldEntry) {
     closeCompletion(view);
-    others.set(previous, { state: view.state, scroll: view.scrollSnapshot() });
-    const saved = others.get(entry);
+    const left = others.get(oldFile) ?? new Map();
+    others.set(oldFile, left.set(oldEntry, { state: view.state, scroll: view.scrollSnapshot() }));
+    const saved = others.get(file)?.get(entry);
     view.setState(saved?.state ?? createState(value));
     if (saved) {
       view.dispatch({

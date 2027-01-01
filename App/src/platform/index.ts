@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { downloadPlatform, overwritePlatform, watchBrowserDrop } from "./browser";
-import type { DropHandlers, FilePlatform } from "./types";
+import type { DropHandlers, FilePlatform, PickedFile } from "./types";
 
 export async function selectPlatform(): Promise<FilePlatform> {
   if (isTauri()) return (await import("./tauri")).tauriPlatform;
@@ -31,6 +31,11 @@ export async function guardClose(guard: CloseGuard) {
 export async function watchFileDrop(handlers: DropHandlers) {
   if (isTauri()) await (await import("./tauri")).watchTauriDrop(handlers);
   else watchBrowserDrop(handlers);
+}
+
+/** ダブルクリックや、アイコンに落とす操作で、アプリに渡されたファイルを受け取る（Tauri 版のみ） */
+export async function watchPassedFiles(receive: (files: PickedFile[]) => void) {
+  if (isTauri()) await (await import("./tauri")).watchTauriPassed(receive);
 }
 
 /** ウィンドウの枠の配色を合わせる。null はシステムの配色 */

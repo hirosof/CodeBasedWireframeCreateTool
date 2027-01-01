@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { listDialogs } from "./dialogs";
-import { createProjectParser, joinProject, projectFileTitle, splitProject } from "./project";
+import { createProjectParser, joinProject, projectFileTitle, screenFileTitle, splitProject } from "./project";
 import type { Project } from "./project";
 
 function split(source: string): Project {
@@ -348,6 +348,13 @@ describe("編集中", () => {
 });
 
 describe("ファイル名に使う名前", () => {
+  it("1画面のファイル名は、書きかけでも分かる範囲で求める", () => {
+    expect(screenFileTitle('<screen name="A &amp; B"/>')).toBe("A & B");
+    expect(screenFileTitle('<screen name="一覧" exportName="list"/>')).toBe("list");
+    expect(screenFileTitle('<screen name="一覧"><text></screen>')).toBe("一覧");
+    expect(screenFileTitle("")).toBe("");
+  });
+
   it("exportName があれば name の代わりに使い、一覧の名前は変えない", () => {
     const results = parse(
       '<screen name="一覧" exportName=" user  list "/><screen name="設定"/><screen name="空" exportName=""/><component name="部品" exportName="part"/>',

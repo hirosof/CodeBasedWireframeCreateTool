@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nextTick, ref } from "vue";
+import { nextTick, ref, shallowRef } from "vue";
 import type { Screen } from "../core/model";
 import { parseScreen } from "../core/parse";
 import { useTabView } from "./useTabView";
@@ -9,7 +9,7 @@ const screenOf = (last: string, attr = "") =>
 
 function setup() {
   const screen = ref<Screen | null>(screenOf("b"));
-  const file = ref(0);
+  const file = shallowRef({});
   const entry = ref(0);
   const view = useTabView(screen, file, entry);
   const tabs = () => {
@@ -20,7 +20,7 @@ function setup() {
   return { screen, file, entry, selected: () => tabs().selected, press: (index: number) => view.choose(tabs().viewKey!, index) };
 }
 
-it("画面ごとに覚え、別のファイルを開くと戻す", async () => {
+it("画面とファイルごとに覚え、別のファイルを開くと戻す", async () => {
   const { file, entry, selected, press } = setup();
   press(1);
   expect(selected()).toBe(1);
@@ -29,8 +29,12 @@ it("画面ごとに覚え、別のファイルを開くと戻す", async () => {
   await nextTick();
   entry.value = 0;
   expect(selected()).toBe(1);
-  file.value = 1;
+  const first = file.value;
+  file.value = {};
   expect(selected()).toBe(0);
+  await nextTick();
+  file.value = first;
+  expect(selected()).toBe(1);
 });
 
 it("見出しか selected を変えると戻し、書き戻しても前の選択に切り替えない", async () => {
