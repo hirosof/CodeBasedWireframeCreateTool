@@ -68,6 +68,28 @@ test("見ていた高さのまま切り替える", async ({ app, page }) => {
   expect(Math.abs((await body(page)).top - 2000 * scale)).toBeLessThan(3);
 });
 
+test("等倍で右下の端まで動かすと、左上と同じ余白がある", async ({ app, page }) => {
+  await app.write(screen(800));
+  await expect(app.preview.getByText("右端")).toBeVisible();
+  const space = await page.locator(".preview").evaluate((pane) => {
+    const target = pane.querySelector(".preview-screen")!;
+    const distance = () => {
+      const [outer, inner] = [pane.getBoundingClientRect(), target.getBoundingClientRect()];
+      return {
+        left: inner.left - outer.left,
+        top: inner.top - outer.top,
+        right: outer.left + pane.clientWidth - inner.right,
+        bottom: outer.top + pane.clientHeight - inner.bottom,
+      };
+    };
+    const { left, top } = distance();
+    pane.scrollTo(pane.scrollWidth, pane.scrollHeight);
+    const { right, bottom } = distance();
+    return [left, top, right, bottom].map(Math.round);
+  });
+  expect(space).toEqual([16, 16, 16, 16]);
+});
+
 test("スクロールバーが出るかどうかの境目でも、表示が揺れない", async ({ app, page }) => {
   await app.write(screen(800));
   await app.preview.getByRole("button", { name: "幅に合わせる" }).click();

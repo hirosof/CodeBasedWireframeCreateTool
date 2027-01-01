@@ -1262,6 +1262,12 @@ watch(
   position: relative;
 }
 
+/* 画面が表示欄より広いとき、枠も広げないと、右端まで動かしても右の余白が出ない */
+.preview-area:not(.fitted) {
+  width: max-content;
+  min-width: 100%;
+}
+
 .preview-area.pressable {
   cursor: pointer;
 }
