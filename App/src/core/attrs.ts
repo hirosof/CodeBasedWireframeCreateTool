@@ -58,6 +58,8 @@ function describeProblem(spec: AttrSpec, value: string): string | null {
       return /^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 31 ? null : "1〜31の日を、数字だけで書いてください";
     case "time":
       return parseTime(value) === null ? "「9:00」のように、0:00〜24:00の時刻を書いてください" : null;
+    case "duration":
+      return parseTime(value) ? null : "「1:30」のように、0:01〜24:00の長さを「時間:分」で書いてください";
     case "cellHeight":
       return value === "fill" || NUMBER.test(value) ? null : "0以上の数値か fill で指定してください";
     case "hourHeight":

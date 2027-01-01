@@ -103,3 +103,52 @@ test("hourHeight が auto の timetable は、一番収まりにくい予定に�
   await write("auto", "来客");
   await expect.poll(heightOf).toBe(288);
 });
+
+test("日を跨ぐ予定は、続く日の上に1本で描き、週の変わり目で切り、ほかの予定をその下に置く", async ({ app }) => {
+  await app.write(`<screen version="1" name="月" width="703" height="auto">
+    <calendar month="2027-04" cellHeight="80">
+        <day date="9"><event to="12">研修</event></day>
+        <day date="10"><event>会議</event></day>
+    </calendar>
+    <timetable date="2027-04-12" days="3" end="11:00"><day date="13"><event toOffset="1">出張</event></day></timetable>
+</screen>`);
+  await expect(app.problems).toContainText("問題はありません");
+  const cells = app.preview.locator(".wf-day");
+  const bars = app.preview.locator(".wf-event-bar");
+  await expect(bars).toHaveText(["研修", "研修", "出張"]);
+  /** 始まりと終わりの枠からの、左右のすき間 */
+  const gaps = async (bar: Locator, first: Locator, last: Locator) => {
+    const [own, from, to] = await Promise.all([bar, first, last].map(boxOf));
+    return [own.x - from.x, to.x + to.width - own.x - own.width].map(Math.round);
+  };
+  // 4月は木曜に始まるため、9日は13番目のマス
+  expect(await gaps(bars.nth(0), cells.nth(12), cells.nth(13))).toEqual([4, 5]);
+  expect(await gaps(bars.nth(1), cells.nth(14), cells.nth(15))).toEqual([4, 5]);
+  const lanes = app.preview.locator(".wf-lane-all");
+  expect(await gaps(bars.nth(2), lanes.nth(1), lanes.nth(2))).toEqual([4, 3]);
+  const meeting = await boxOf(cells.nth(13).locator(".wf-event"));
+  expect(meeting.y - (await boxOf(bars.nth(0))).y).toBeCloseTo(23, 0);
+  // 続く日の線やマスより手前に描く
+  for (const [bar, next] of [[bars.nth(0), cells.nth(13)], [bars.nth(2), lanes.nth(2)]]) {
+    const { x } = await boxOf(next);
+    const { y } = await boxOf(bar);
+    expect(await bar.evaluate((element, [left, top]) => (element.getRootNode() as ShadowRoot).elementFromPoint(left, top) === element, [x, y + 10])).toBe(true);
+  }
+});
+
+test("時刻のある予定は、次の日の列に続けて描き、切れた側の角を丸くしない", async ({ app }) => {
+  await app.write(`<screen version="1" name="夜勤" width="648" height="auto">
+    <timetable date="2027-04-12" days="3" start="0:00" end="24:00" hourHeight="24"><day date="12"><event start="22:00" end="6:00" toOffset="1">夜勤</event></day></timetable>
+</screen>`);
+  await expect(app.problems).toContainText("問題はありません");
+  const body = await boxOf(app.preview.locator(".wf-timetable-body"));
+  const events = app.preview.locator(".wf-event-timed");
+  await expect(events).toHaveText(["夜勤", "夜勤"]);
+  const [night, morning] = [await boxOf(events.nth(0)), await boxOf(events.nth(1))];
+  expect([night.y - body.y, night.height]).toEqual([22 * 24 + 1, 45]);
+  expect([morning.y - body.y, morning.height]).toEqual([1, 6 * 24 - 3]);
+  // 枠線2と時刻の欄48を除いて、3等分する
+  expect(morning.x - night.x).toBeCloseTo(598 / 3, 0);
+  const radius = (index: number) => events.nth(index).evaluate((element) => getComputedStyle(element).borderRadius);
+  expect([await radius(0), await radius(1)]).toEqual(["3px 3px 0px 0px", "0px 0px 3px 3px"]);
+});

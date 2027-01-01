@@ -26,9 +26,9 @@ it("縮んだ dialog は、指定した幅を添える", () => {
 
 it("カレンダーの日は、中身が超えたときだけ cellHeight を添える", () => {
   const span = { from: 0, to: 0 };
-  expect(describePart({ type: "day", span, cellHeight: 80 }, 182.86, 132, 1, 132)).toBe("day 182.9 × 132（cellHeight 80、+52）");
-  expect(describePart({ type: "day", span, cellHeight: 80 }, 182.86, 132, 1, 80)).toBe("day 182.9 × 132");
-  expect(describePart({ type: "day", span, cellHeight: null }, 40, 30, 1, 30)).toBe("day 40 × 30");
+  expect(describePart({ type: "day", passing: false, span, cellHeight: 80 }, 182.86, 132, 1, 132)).toBe("day 182.9 × 132（cellHeight 80、+52）");
+  expect(describePart({ type: "day", passing: false, span, cellHeight: 80 }, 182.86, 132, 1, 80)).toBe("day 182.9 × 132");
+  expect(describePart({ type: "day", passing: false, span, cellHeight: null }, 40, 30, 1, 30)).toBe("day 40 × 30");
 });
 
 it("時間割の予定は、文字が切れたときだけ足りない分を添える", () => {

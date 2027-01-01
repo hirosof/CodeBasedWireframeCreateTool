@@ -5,6 +5,7 @@ import type { TimetableEvent, TimetableNode } from "../core/model";
 import { commonUnit, DEFAULT_HOUR_HEIGHT, formatTime } from "../core/schedule";
 import { EVENT_GAP } from "./guides";
 import { bindPart } from "./parts";
+import WfEventBars from "./WfEventBars.vue";
 
 const props = defineProps<{ node: TimetableNode }>();
 
@@ -29,7 +30,7 @@ const bodyStyle = computed((): CSSProperties => {
   };
 });
 const hasTitle = computed(() => props.node.lanes.some(({ title }) => title !== ""));
-const hasAllDay = computed(() => props.node.lanes.some(({ allDay }) => allDay.length > 0));
+const hasAllDay = computed(() => props.node.lanes.some(({ bars, allDay }) => bars.length + allDay.length > 0));
 
 const topOf = (time: number) => `${((time - props.node.from) * 100) / total.value}%`;
 const lineOf = (time: number) => (time - props.node.from) / unit.value + 1;
@@ -58,6 +59,7 @@ const eventStyle = ({ from, to, index, count }: TimetableEvent, lane: number): C
       <div v-if="hasAllDay" class="wf-timetable-row" :style="columns">
         <div class="wf-hour wf-hour-all">終日</div>
         <div v-for="(lane, i) in node.lanes" :key="i" class="wf-lane wf-lane-all">
+          <WfEventBars :rows="lane.bars" />
           <div
             v-for="(event, e) in lane.allDay"
             :key="e"
@@ -78,7 +80,7 @@ const eventStyle = ({ from, to, index, count }: TimetableEvent, lane: number): C
             v-for="(event, e) in lane.events"
             :key="e"
             :ref="(element) => bindPart(element, { type: 'event', span: event.span, minutes: event.to - event.from })"
-            :class="['wf-event wf-event-timed', { 'wf-primary': event.primary }]"
+            :class="['wf-event wf-event-timed', { 'wf-primary': event.primary, 'wf-cut-start': event.cutStart, 'wf-cut-end': event.cutEnd }]"
             :style="eventStyle(event, i)"
           >{{ event.text }}</div>
         </template>

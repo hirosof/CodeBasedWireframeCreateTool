@@ -10,6 +10,8 @@ import type { Dialog, Span, WfNode } from "../core/model";
 export interface DrawnDay {
   type: "day";
   span: Span;
+  /** `<day>` を書いていないが、span の日から続く予定が通っているか */
+  passing: boolean;
   /** マスの高さ（px）。数値で指定していなければ null */
   cellHeight: number | null;
 }
@@ -105,7 +107,7 @@ export function findPartsAt(root: ParentNode, layers: readonly Dialog[], positio
       continue;
     }
     const part = drawn.get(element);
-    if (!isWritten(part) || !inside(part.span)) continue;
+    if (!isWritten(part) || !inside(part.span) || ("passing" in part && part.passing)) continue;
     // 内側の部品ほど、後から始まる
     if (part.span.from > best) {
       best = part.span.from;

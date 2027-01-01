@@ -265,6 +265,7 @@ test("破線の出たカレンダーの日と時間割の予定は、理由を�
 <day date="5"><event>会議</event></day>
 <day date="13"><text>短い</text></day>
 <day date="14"><box height="100" /></day>
+<day date="19"><event toOffset="1">1</event><event toOffset="1">2</event><event toOffset="1">3</event></day>
 </calendar>
 <timetable start="9:00" end="11:00" hourHeight="40">
 <lane><event start="9:00" end="9:30">1<br />2</event></lane>
@@ -282,6 +283,10 @@ test("破線の出たカレンダーの日と時間割の予定は、理由を�
   await expect(labelOf(app)).toHaveText("day 100.3 × 132");
   await cells.nth(15).hover(at);
   await expect(labelOf(app)).toHaveText(/^calendar 703 × /);
+  // 書いていない日も、前の日から続く予定で伸びていれば理由を出す
+  await cells.nth(23).hover(at);
+  await expect(labelOf(app)).toHaveText("day 100.3 × 98（cellHeight 80、+18）");
+  await sameBox(framesOf(app), cells.nth(23));
   await app.preview.locator(".wf-day .wf-box").hover();
   await expect(labelOf(app)).toHaveText(/^box [\d.]+ × 100$/);
 

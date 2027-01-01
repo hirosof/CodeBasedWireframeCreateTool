@@ -235,12 +235,19 @@
 - 中に書けるもの：文字・`<br>`
 - `<calendar>` の中と、終日の予定では、1行に収まらない文字を「…」で省きます。
 - 時刻を書いた予定では、文字を折り返します。高さは時刻で決まり、収まらない文字は切れます。切らないようにするには、`<timetable>` の `hourHeight` を大きくするか、`auto` にします。
-- 何日も続く予定は、日ごとに書きます。
+- 何日も続く予定は、始まりの日の `<day>` に1回だけ書き、`to` か `toOffset` で終わりの日を決めます。続く日の上に、1本の帯で描きます。
+- 帯は日付のすぐ下に置き、ほかの予定はその下に並べます。週の変わり目では切って、次の週に続けます。
+- `<timetable>` で時刻と一緒に書くと、次の日からの列に続けて描きます。夜勤は `start="22:00" end="6:00" toOffset="1"` です。表示する時間を、`<timetable>` の `start` と `end` で広げておきます。
+- ふだんは `end` を使います。`endOffset` は、共通部品で始まりの時刻を値として受け取り、長さを変えたくないときに使います。24:00を過ぎれば、次の日に続きます。
+- 月末や最後の列より先に続く予定は、`toOffset` で書きます。見えている所までを描きます。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |
-| `start` | 始まる時刻。`<timetable>` でだけ使う | 時刻（例: `9:00`） | `end` も省略すると、終日の予定になる |
+| `start` | 始まる時刻。`<timetable>` でだけ使う | 時刻（例: `9:00`） | 終わる時刻も省略すると、終日の予定になる |
 | `end` | 終わる時刻。`<timetable>` でだけ使う | 時刻（例: `9:00`） | `start` も省略すると、終日の予定になる |
+| `endOffset` | `end` の代わりに、`start` からの長さを書く。`1:30` なら1時間30分 | 長さ（例: `1:30`） | `end` を使う |
+| `to` | 続く予定の、終わりの日。その日も含む。`<day>` の予定でだけ使う | 日（1〜31） | 1日の予定になる |
+| `toOffset` | `to` の代わりに、`<day>` の日から何日後まで続くか。`2` なら3日間 | 整数（0以上） | 1日の予定になる |
 | `variant` | `primary` で濃い背景にする | `default` / `primary` | `default`（薄い背景） |
 | `text` | 表示する文字。要素の中に書く代わりに使う | 文字 | 要素の中の文字を使う |
 
@@ -251,5 +258,20 @@
         <event start="9:00" end="10:00">朝会</event>
         <event start="10:00" end="11:30" variant="primary">設計の相談<br />会議室A</event>
     </lane>
+</timetable>
+```
+
+```xml
+<calendar month="2027-04" cellHeight="80">
+    <day date="12"><event to="14" variant="primary">出張</event></day>
+    <day date="13"><event>週次会議</event></day>
+    <day date="22"><event toOffset="5">研修</event></day>
+</calendar>
+```
+
+```xml
+<timetable date="2027-04-12" days="3" start="0:00" end="24:00" hourHeight="24">
+    <day date="12"><event start="22:00" end="6:00" toOffset="1">夜勤</event></day>
+    <day date="13"><event start="13:00" endOffset="1:30">面談</event></day>
 </timetable>
 ```

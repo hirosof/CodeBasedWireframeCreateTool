@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CalendarNode, TimetableNode } from "./model";
 import { innerNodes } from "./nodes";
 import { parseScreen } from "./parse";
-import { commonUnit, countDays, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide } from "./schedule";
+import { commonUnit, countDays, formatTime, layBars, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide } from "./schedule";
 
 function read<T>(xml: string) {
   const { screen, diagnostics } = parseScreen(`<screen>${xml}</screen>`);
@@ -55,6 +55,18 @@ describe("日付と時刻", () => {
   });
 });
 
+it("日を跨ぐ予定を週で切り、続く日で同じ段にそろえ、空いた段を使う", () => {
+  const span = { from: 0, to: 0 };
+  const rows = (first: number, count: number, ...events: [string, number, number][]) =>
+    layBars(events.map(([text, from, to]) => ({ text, from, to, span, primary: false })), first, count).map((bars) =>
+      bars.map((bar) => bar && `${bar.cutStart ? "<" : ""}${bar.text}${bar.length}${bar.cutEnd ? ">" : ""}`),
+    );
+  expect(rows(1, 4, ["b", 2, 3], ["a", 1, 2], ["c", 3, 4])).toEqual([["a2"], ["a0", "b2"], ["c2", "b0"], ["c0"]]);
+  expect(rows(4, 3, ["a", 2, 4], ["b", 5, 9], ["c", 1, 3])).toEqual([["<a1"], ["b2>"], ["b0>"]]);
+  // 空いた段は null
+  expect(rows(1, 3, ["a", 1, 2], ["b", 2, 3])).toEqual([["a2"], ["a0", "b2"], [null, "b0"]]);
+});
+
 describe("calendar", () => {
   const days = (node: CalendarNode) => node.weeks.flat().filter((day) => day !== null);
 
@@ -91,6 +103,7 @@ describe("calendar", () => {
     ['<calendar month="2027-04"><day date="1"/><day date="01"/></calendar>', "複数あります"],
     ['<calendar month="2027-04"><day date="1">a</day></calendar>', "<event> か <text> で囲んで"],
     ['<calendar month="2027-04"><day date="1"><event start="9:00">a</event></day></calendar>', "<timetable> の <event> でだけ"],
+    ['<calendar month="2027-04"><day date="1"><event endOffset="1:00">a</event></day></calendar>', "「endOffset」は、<timetable> の <event> でだけ"],
     ['<calendar month="2027-04"><event>a</event></calendar>', "<day> だけです"],
     ['<calendar month="2027-04"><day date="1"><lane/></day></calendar>', "<timetable> の中にだけ"],
     ['<calendar><day date="31"><itm/></day></calendar>', "という要素はありません"],
@@ -99,6 +112,31 @@ describe("calendar", () => {
     ["<row><event>a</event></row>", "<day> と <lane> の中にだけ"],
   ])("%s を警告する", (xml, message) => {
     expect(read(xml).messages.join("\n")).toContain(message);
+  });
+
+  it("日を跨ぐ予定を分け、週と月の終わりで切る", () => {
+    const { node, messages } = read<CalendarNode>(
+      '<calendar month="2027-04"><day date="9"><event to="12">a</event><event toOffset="0">b</event></day><day date="29"><event toOffset="40">c</event></day></calendar>',
+    );
+    expect(messages).toEqual([]);
+    const at = (date: number) => days(node).find((day) => day.date === date)!;
+    expect(at(9)).toMatchObject({ bars: [{ text: "a", length: 2, cutStart: false, cutEnd: true }], children: [{ text: "b" }] });
+    expect(at(10).bars).toMatchObject([{ length: 0 }]);
+    expect(at(11)).toMatchObject({ span: null, bars: [{ text: "a", length: 2, cutStart: true, cutEnd: false }] });
+    expect(at(13).bars).toEqual([]);
+    expect(at(29).bars).toMatchObject([{ length: 2, cutEnd: true }]);
+  });
+
+  it.each([
+    ['<day date="29"><event to="31">a</event></day>', "31日はありません。月末まで", 2],
+    ['<day date="12"><event to="10">a</event></day>', "始まりの日より後の日", null],
+    ['<day date="12"><event to="13" toOffset="5">a</event></day>', "「to」を使います", 2],
+    ['<day date="12"/><day date="12"><event to="13">a</event></day>', "複数あります", null],
+    ['<day date="31"><event toOffset="2">a</event></day>', "31日はありません", null],
+  ])("%s を、1回だけ警告する", (body, message, length) => {
+    const { node, messages } = read<CalendarNode>(`<calendar month="2027-04">${body}</calendar>`);
+    expect(messages).toEqual([expect.stringContaining(message)]);
+    expect(days(node).flatMap(({ bars }) => bars)[0]?.length ?? null).toBe(length);
   });
 
   it("曜日の行の形を選べる", () => {
@@ -138,7 +176,78 @@ describe("timetable", () => {
   ])("%s は警告し、描かない", (event, message) => {
     const { node, messages } = read<TimetableNode>(`<timetable><lane>${event}</lane></timetable>`);
     expect(messages[0]).toContain(message);
-    expect(node.lanes).toEqual([{ title: "", allDay: [], events: [] }]);
+    expect(node.lanes).toEqual([{ title: "", bars: [], allDay: [], events: [] }]);
+  });
+
+  it("日を跨ぐ予定を、終日の欄に続けて置く", () => {
+    const { node, messages } = read<TimetableNode>(
+      '<timetable date="2027-04-29" days="4"><day dateOffset="1"><event to="1">a</event><event>b</event></day><day date="1"><event toOffset="9">c</event></day></timetable>',
+    );
+    expect(messages).toEqual([]);
+    expect(node.lanes).toMatchObject([
+      { bars: [], allDay: [] },
+      { bars: [{ text: "a", length: 2 }], allDay: [{ text: "b" }] },
+      { bars: [{ text: "a", length: 0 }, { text: "c", length: 2, cutEnd: true }] },
+      { bars: [null, { text: "c", length: 0 }] },
+    ]);
+  });
+
+  it.each([
+    ['<timetable date="2027-04-12" days="3"><day date="13"><event to="20">a</event></day></timetable>', "4/12〜4/14 の中にありません。最後の列まで", 2],
+    ['<timetable date="2027-04-12" days="3"><day date="13"><event to="12">a</event></day></timetable>', "始まりの日より後の日", null],
+    ['<timetable><lane><event toOffset="1">a</event></lane></timetable>', "<day> に書いた予定でだけ", null],
+  ])("%s の終わりの日を、1回だけ警告する", (xml, message, length) => {
+    const { node, messages } = read<TimetableNode>(xml);
+    expect(messages).toEqual([expect.stringContaining(message)]);
+    expect(node.lanes.flatMap(({ bars }) => bars).find(Boolean)?.length ?? null).toBe(length);
+  });
+
+  it("時刻のある予定を、日の変わり目で分け、次の日の予定と並べる", () => {
+    const week = (events: string) =>
+      read<TimetableNode>(`<timetable date="2027-04-12" days="4" start="0:00" end="24:00">${events}</timetable>`);
+    const shape = ({ lanes }: TimetableNode) =>
+      lanes.map(({ events }) => events.map((e) => `${e.cutStart ? "<" : ""}${formatTime(e.from)}-${formatTime(e.to)}${e.cutEnd ? ">" : ""} ${e.index}/${e.count}`));
+    const night = [["22:00-24:00> 0/1"], ["<0:00-6:00 0/2", "5:00-8:00 1/2"], [], []];
+    const early = '<day date="13"><event start="5:00" end="8:00">b</event></day>';
+    for (const end of ['end="6:00" toOffset="1"', 'to="13" end="6:00"', 'endOffset="8:00"']) {
+      const { node, messages } = week(`${early}<day date="12"><event start="22:00" ${end}>a</event></day>`);
+      expect(messages).toEqual([]);
+      expect(shape(node)).toEqual(night);
+    }
+    // 間の日は1日中。最後の列より先は描かない
+    const long = week('<day date="13"><event start="15:00" end="10:00" toOffset="5">a</event></day>');
+    expect(long.messages).toEqual([]);
+    expect(shape(long.node)).toEqual([[], ["15:00-24:00> 0/1"], ["<0:00-24:00> 0/1"], ["<0:00-24:00> 0/1"]]);
+    // ちょうど 24:00 までなら、次の日に続けない
+    expect(shape(week('<day date="12"><event start="22:00" endOffset="2:00">a</event></day>').node)).toEqual([["22:00-24:00 0/1"], [], [], []]);
+  });
+
+  it("次の日に続く予定は、見える所だけを描き、どこも見えなければ警告する", () => {
+    const day = (event: string) => read<TimetableNode>(`<timetable date="2027-04-12" days="2"><day date="12">${event}</day></timetable>`);
+    const seen = day('<event start="22:00" endOffset="12:00">a</event>');
+    expect(seen.messages).toEqual([]);
+    expect(seen.node.lanes).toMatchObject([{ events: [] }, { events: [{ from: 540, to: 600 }] }]);
+    expect(day('<event start="17:00" endOffset="2:00">a</event>').messages).toEqual([]);
+    expect(day('<event start="22:00" end="6:00" toOffset="1">a</event>').messages).toEqual([expect.stringContaining("の外にあるため")]);
+  });
+
+  it.each([
+    ['<event start="10:00" end="11:00" endOffset="3:00">a</event>', "「end」を使います", 660],
+    ['<event start="10:00" endOffset="1:00" toOffset="2">a</event>', "「endOffset」を使います", 660],
+    ['<event start="10:00" endOffset="90">a</event>', "「1:30」のように", null],
+    ['<event start="10:00" endOffset="0:00">a</event>', "「1:30」のように", null],
+    ['<event endOffset="1:00">a</event>', "「start」に時刻を", null],
+    ['<event start="15:00" end="10:00">a</event>', "「toOffset」に1を", null],
+  ])("%s を、1回だけ警告する", (event, message, to) => {
+    const { node, messages } = read<TimetableNode>(`<timetable date="2027-04-12" days="3"><day date="12">${event}</day></timetable>`);
+    expect(messages).toEqual([expect.stringContaining(message)]);
+    expect(node.lanes.flatMap(({ events }) => events)[0]?.to ?? null).toBe(to);
+  });
+
+  it("lane の予定は、24:00 で切る", () => {
+    const { node, messages } = read<TimetableNode>('<timetable end="24:00"><lane><event start="22:00" endOffset="8:00">a</event></lane></timetable>');
+    expect(messages).toEqual([]);
+    expect(node.lanes).toMatchObject([{ events: [{ from: 1320, to: 1440, cutEnd: true }] }]);
   });
 
   it("date から列を作り、日か位置で書いた予定を入れる", () => {

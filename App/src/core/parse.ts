@@ -28,8 +28,8 @@ import type {
   TitleAlign,
   WfNode,
 } from "./model";
-import { countDays, formatTime, DEFAULT_HOUR_HEIGHT, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide } from "./schedule";
-import type { Period, WeekStart, WeekdayStyle } from "./schedule";
+import { countDays, formatTime, DEFAULT_HOUR_HEIGHT, layBars, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide, splitByDay, DAY_MINUTES } from "./schedule";
+import type { LongEvent, Period, WeekStart, WeekdayStyle } from "./schedule";
 import { findItems, hasSelectable, selectItem } from "./selectItem";
 import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 import type { ElementSpec } from "./spec";
@@ -142,6 +142,9 @@ export const COMPONENT_PROBLEMS = {
   broken: "は XML に誤りがあるため、表示できません",
   cycle: "は、この共通部品を呼び出しています。循環する呼び出しは表示できません",
 };
+
+/** 横に並べる前の、時刻のある予定 */
+type TimedEvent = Omit<TimetableEvent, "index" | "count">;
 
 /** 1画面の XML を画面データに変換する */
 export function parseScreen(source: string, find: FindComponent = () => "unknown"): ParseResult {
@@ -684,18 +687,42 @@ function parseRoot(
     return { attrs, text: readText(element, attrs), primary: attrs.get("variant") === "primary" };
   }
 
-  function readDay(element: XmlElement): CalendarDay["children"] {
-    return element.children.flatMap((child): CalendarDay["children"] => {
+  /** 予定が終わる日の番号。from は始まりの日の番号、find は、表示する範囲にない日なら警告して最後の次を返す */
+  function readLastDay(element: XmlElement, attrs: Attrs, from: number, find: (date: number) => number): number {
+    const to = attrs.get("to");
+    const offset = attrs.get("toOffset");
+    if (to !== undefined && offset !== undefined) {
+      warn(attrSpan(element, "toOffset"), "「toOffset」は「to」と一緒には使えません。「to」を使います");
+    }
+    if (to === undefined) return from + Number(offset ?? 0);
+    const last = find(Number(to));
+    if (last >= from) return last;
+    warn(attrSpan(element, "to"), "「to」には、始まりの日より後の日を書いてください。1日の予定として描きます");
+    return from;
+  }
+
+  /** date は、表示できない日なら null。日を跨ぐ予定は long に分ける */
+  function readDay(
+    element: XmlElement,
+    date: number | null,
+    findLast: (owner: XmlElement) => (date: number) => number,
+  ): Pick<CalendarDay, "children"> & { long: LongEvent[] } {
+    const long: LongEvent[] = [];
+    const children = element.children.flatMap((child): CalendarDay["children"] => {
       if (child.kind === "text" && child.text.trim() !== "") {
         warn(child.span, "<day> に直接書いた文字は表示されません。<event> か <text> で囲んでください");
         return [];
       }
       if (child.kind === "text" || child.name !== "event") return readChildren({ ...element, children: [child] });
-      const { attrs: _, ...event } = readEvent(child);
-      const time = child.attrs.find(({ name }) => name === "start" || name === "end");
+      const { attrs, ...event } = readEvent(child);
+      const time = child.attrs.find(({ name }) => ["start", "end", "endOffset"].includes(name));
       if (time) warn(time.span, `「${time.name}」は、<timetable> の <event> でだけ使えます`);
-      return [{ type: "event", ...event }];
+      const last = date === null ? null : readLastDay(child, attrs, date, findLast(child));
+      if (date === null || last === null || last === date) return [{ type: "event", ...event }];
+      long.push({ ...event, span: element.span, from: date, to: last });
+      return [];
     });
+    return { children, long };
   }
 
   function readCalendar(element: XmlElement, attrs: Attrs): Pick<CalendarNode, "weekdays" | "weeks" | "cellHeight"> {
@@ -709,20 +736,30 @@ function parseRoot(
       if (date > last) warn(attrSpan(owner, name), `${target!.year}年${target!.month}月に、${date}日はありません`);
     };
 
+    const findLast = (owner: XmlElement) => (date: number) => {
+      if (date <= last) return date;
+      warn(attrSpan(owner, "to"), `${target!.year}年${target!.month}月に、${date}日はありません。月末まで描きます`);
+      return last + 1;
+    };
+
     const written = new Map<number, Pick<CalendarDay, "span" | "children">>();
+    const long: LongEvent[] = [];
     for (const day of pickChildren(element, ["day"])) {
       const value = readAttrs(day, STRUCTURE_SPECS.day).get("date");
       const offset = day.attrs.find(({ name }) => name === "dateOffset");
       if (offset) warn(offset.span, "「dateOffset」は、<timetable> の <day> でだけ使えます。「date」に日を書いてください");
-      const children = readDay(day);
+      const date = Number(value ?? NaN);
+      const own = readDay(day, date <= last ? date : null, findLast);
       if (value === undefined) {
         if (!offset && !day.attrs.some(({ name }) => name === "date")) warn(day.nameSpan, "「date」に、日を書いてください");
         continue;
       }
-      const date = Number(value);
       checkDate(day, "date", date);
       if (written.has(date)) warn(attrSpan(day, "date"), `${date}日の <day> が複数あります。最初のものを使います`);
-      else written.set(date, { span: day.span, children });
+      else {
+        written.set(date, { span: day.span, children: own.children });
+        long.push(...own.long);
+      }
     }
 
     const selected = attrs.has("selected") ? Number(attrs.get("selected")) : null;
@@ -731,11 +768,15 @@ function parseRoot(
     const cellHeight = attrs.get("cellHeight");
     return {
       weekdays: listWeekdays(weekStart, (attrs.get("weekday") ?? "short") as WeekdayStyle),
-      weeks: (target ? listWeeks(target, weekStart) : []).map((week) =>
-        week.map((date) =>
-          date === null ? null : { date, selected: date === selected, ...(written.get(date) ?? { span: null, children: [] }) },
-        ),
-      ),
+      weeks: (target ? listWeeks(target, weekStart) : []).map((week) => {
+        const dates = week.filter((date) => date !== null);
+        const bars = layBars(long, dates[0], dates.length);
+        return week.map((date) =>
+          date === null
+            ? null
+            : { date, selected: date === selected, bars: bars[date - dates[0]], ...(written.get(date) ?? { span: null, children: [] }) },
+        );
+      }),
       cellHeight: cellHeight === undefined ? null : cellHeight === "fill" ? "fill" : Number(cellHeight),
     };
   }
@@ -777,17 +818,21 @@ function parseRoot(
     const dates = first
       ? listDates(first, Number(attrs.get("days") ?? 7), (attrs.get("weekday") ?? "short") as WeekdayStyle)
       : [];
-    const columns = dates.map(({ title }): TimetableLane => ({ title, allDay: [], events: [] }));
+    const columns = dates.map(({ title }): TimetableLane => ({ title, bars: [], allDay: [], events: [] }));
     const lanes: TimetableLane[] = [];
     const used = new Set<number>();
+    const long: LongEvent[] = [];
+    /** 列ごとの、時刻のある予定。次の日に続く分は、後の列に入る */
+    const timed = dates.map((): TimedEvent[] => []);
     for (const child of written) {
       const own = readAttrs(child, STRUCTURE_SPECS[child.name as "day" | "lane"]);
-      const events = readEvents(child, range);
       if (child.name === "lane") {
-        lanes.push({ title: normalize(own.get("title") ?? ""), ...events });
+        const events = readEvents(child, range, null, dates);
+        lanes.push({ title: normalize(own.get("title") ?? ""), bars: [], allDay: events.allDay, events: placeSideBySide(events.timed) });
         continue;
       }
       const index = first && findColumn(child, own, dates);
+      const events = readEvents(child, range, index, dates);
       if (index === null) continue;
       if (used.has(index)) {
         const span = attrSpan(child, own.has("date") ? "date" : "dateOffset");
@@ -795,10 +840,17 @@ function parseRoot(
         continue;
       }
       used.add(index);
-      Object.assign(columns[index], events);
+      columns[index].allDay = events.allDay;
+      long.push(...events.long);
+      for (const { day, ...event } of events.timed) timed[index + day]?.push(event);
     }
+    const bars = layBars(long, 0, columns.length);
+    columns.forEach((column, i) => Object.assign(column, { bars: bars[i], events: placeSideBySide(timed[i]) }));
     return first ? columns : lanes;
   }
+
+  const nameRange = (dates: ReturnType<typeof listDates>) =>
+    [dates[0], dates.at(-1)!].map((column) => `${column.month}/${column.date}`).join("〜");
 
   /** <day> を入れる列の位置。なければ null */
   function findColumn(day: XmlElement, attrs: Attrs, dates: ReturnType<typeof listDates>): number | null {
@@ -816,8 +868,7 @@ function parseRoot(
     if (date !== undefined) {
       const index = dates.findIndex((column) => column.date === Number(date));
       if (index >= 0) return index;
-      const [from, to] = [dates[0], dates.at(-1)!].map((column) => `${column.month}/${column.date}`);
-      warn(attrSpan(day, "date"), `${Number(date)}日は、<timetable> で表示する ${from}〜${to} の中にありません`);
+      warn(attrSpan(day, "date"), `${Number(date)}日は、<timetable> で表示する ${nameRange(dates)} の中にありません`);
       return null;
     }
     if (Number(offset) < dates.length) return Number(offset);
@@ -825,35 +876,76 @@ function parseRoot(
     return null;
   }
 
-  function readEvents(element: XmlElement, range: Period): Omit<TimetableLane, "title"> {
+  /** index は日付の列の位置。<lane> か、表示できない <day> なら null。終日の、日を跨ぐ予定は long に分ける */
+  function readEvents(
+    element: XmlElement,
+    range: Period,
+    index: number | null,
+    dates: ReturnType<typeof listDates>,
+  ): Pick<TimetableLane, "allDay"> & { long: LongEvent[]; timed: (TimedEvent & { day: number })[] } {
     const allDay: EventContent[] = [];
-    const events: (EventContent & Period & Pick<TimetableEvent, "span">)[] = [];
+    const long: LongEvent[] = [];
+    const timed: (TimedEvent & { day: number })[] = [];
+    const isLane = element.name === "lane";
+    const shown = `<timetable> で表示する ${formatTime(range.from)}〜${formatTime(range.to)}`;
     for (const child of pickChildren(element, ["event"])) {
       const { attrs, ...content } = readEvent(child);
       const isWritten = (name: string) => child.attrs.some((attr) => attr.name === name);
-      if (!isWritten("start") && !isWritten("end")) {
-        allDay.push(content);
+      const warnUnused = (names: string[], reason: string) => {
+        for (const name of names) if (attrs.has(name)) warn(attrSpan(child, name), `「${name}」は、${reason}`);
+      };
+      const byLength = isWritten("endOffset") && !isWritten("end");
+      if (isLane) warnUnused(["to", "toOffset"], "日付の列の <day> に書いた予定でだけ使えます");
+      else if (byLength) warnUnused(["to", "toOffset"], "「endOffset」と一緒には使えません。「endOffset」を使います");
+      if (isWritten("end")) warnUnused(["endOffset"], "「end」と一緒には使えません。「end」を使います");
+
+      /** 何日後に終わるか */
+      const days =
+        isLane || byLength || index === null
+          ? 0
+          : readLastDay(child, attrs, index, (date) => {
+              const found = dates.findIndex((column) => column.date === date);
+              if (found >= 0) return found;
+              warn(attrSpan(child, "to"), `${date}日は、<timetable> で表示する ${nameRange(dates)} の中にありません。最後の列まで描きます`);
+              return dates.length;
+            }) - index;
+      if (!isWritten("start") && !isWritten("end") && !byLength) {
+        if (days === 0) allDay.push(content);
+        else long.push({ ...content, span: element.span, from: index!, to: index! + days });
         continue;
       }
+
       const from = parseTime(attrs.get("start") ?? "");
-      const to = parseTime(attrs.get("end") ?? "");
-      if (from === null || to === null) {
-        const missing = ["start", "end"].find((name) => !isWritten(name));
-        if (missing) warn(child.nameSpan, `「${missing}」に時刻を書いてください。終日の予定なら、「start」も「end」も書きません`);
-      } else if (from >= to) {
-        warn(attrSpan(child, "start"), "「start」は「end」より前にしてください。この予定は表示されません");
-      } else {
-        const shown = `<timetable> で表示する ${formatTime(range.from)}〜${formatTime(range.to)}`;
-        if (from >= range.to || to <= range.from) {
-          warn(attrSpan(child, "start"), `${shown} の外にあるため、この予定は表示されません`);
-          continue;
+      const end = parseTime(attrs.get(byLength ? "endOffset" : "end") ?? "");
+      if (from === null || end === null) {
+        const missing = ["start", ...(byLength ? [] : ["end"])].find((name) => !isWritten(name));
+        if (missing) {
+          warn(child.nameSpan, `「${missing}」に時刻を書いてください。終日の予定なら、「start」「end」「endOffset」を書きません`);
         }
+        continue;
+      }
+      const to = byLength ? from + end : days * DAY_MINUTES + end;
+      if (from >= to) {
+        const hint = isLane ? "" : "。次の日まで続くなら、「toOffset」に1を書いてください";
+        warn(attrSpan(child, "start"), `「start」は「end」より前にしてください。この予定は表示されません${hint}`);
+        continue;
+      }
+      const columns = isLane ? 1 : dates.length - (index ?? 0);
+      const parts = splitByDay({ from, to }).filter((part) => part.day < columns && part.from < range.to && part.to > range.from);
+      if (parts.length === 0) {
+        warn(attrSpan(child, "start"), `${shown} の外にあるため、この予定は表示されません`);
+        continue;
+      }
+      // 長さで書いた予定と日を跨ぐ予定は、範囲を超えることがふつうに起きるため、知らせない
+      if (!byLength && days === 0) {
         if (from < range.from) warn(attrSpan(child, "start"), `${shown} の中だけを描きます`);
         if (to > range.to) warn(attrSpan(child, "end"), `${shown} の中だけを描きます`);
-        events.push({ ...content, span: child.span, from: Math.max(from, range.from), to: Math.min(to, range.to) });
+      }
+      for (const part of parts) {
+        timed.push({ ...content, span: child.span, ...part, from: Math.max(part.from, range.from), to: Math.min(part.to, range.to) });
       }
     }
-    return { allDay, events: placeSideBySide(events) };
+    return { allDay, long, timed };
   }
 
   const isDisabled = (attrs: Attrs) => attrs.get("disabled") === "true";

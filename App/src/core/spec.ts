@@ -26,6 +26,8 @@ export type AttrSpec =
   | { kind: "time" }
   /** カレンダーのマスの高さ。数値か fill */
   | { kind: "cellHeight" }
+  /** 時間と分で書く長さ。「1:30」 */
+  | { kind: "duration" }
   /** 1時間の高さ。1以上の整数か auto */
   | { kind: "hourHeight" }
   | { kind: "enum"; values: readonly string[] };
@@ -202,7 +204,18 @@ export const STRUCTURE_SPECS = {
   // timetable の中に書けるのは event だけ。解析で確かめる
   day: { attrs: { date: { kind: "date" }, dateOffset: { kind: "integer", min: 0 } }, children: ["event", ...PART_NAMES, "for"] },
   lane: { attrs: { title: STRING }, children: ["event", "for"] },
-  event: { attrs: { start: { kind: "time" }, end: { kind: "time" }, variant: VARIANT, text: STRING }, children: IN_TEXT },
+  event: {
+    attrs: {
+      start: { kind: "time" },
+      end: { kind: "time" },
+      endOffset: { kind: "duration" },
+      to: { kind: "date" },
+      toOffset: { kind: "integer", min: 0 },
+      variant: VARIANT,
+      text: STRING,
+    },
+    children: IN_TEXT,
+  },
   tr: { attrs: {}, children: ["th", "td", "for"] },
   th: CELL,
   td: CELL,

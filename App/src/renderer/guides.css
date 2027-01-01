@@ -18,6 +18,11 @@
   pointer-events: none;
 }
 
+/* 日を跨ぐ予定の上に出す */
+.wf-day[data-stretched]::after {
+  z-index: 2;
+}
+
 [data-clipped]::after {
   position: absolute;
   right: 0;

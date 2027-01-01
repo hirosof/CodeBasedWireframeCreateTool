@@ -2,6 +2,8 @@
  * カレンダーの日付の並びと、時間割の時刻の計算。
  */
 
+import type { BarRows, EventBar, EventContent } from "./model";
+
 /** `2027-04` か `2027/04`。月の前の0は省ける */
 export function parseMonth(value: string): { year: number; month: number } | null {
   const found = /^(\d{4})[-/](\d{1,2})$/.exec(value);
@@ -88,9 +90,43 @@ const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 export const commonUnit = (lengths: readonly number[]) => lengths.reduce(gcd);
 
 export interface Period {
-  /** 0:00 からの分 */
+  /** 時刻では、0:00 からの分 */
   from: number;
   to: number;
+}
+
+/** 日を跨ぐ予定。from と to は日の番号で、to の日も含む */
+export type LongEvent = EventContent & Period & Pick<EventBar, "span">;
+
+/** 日を跨ぐ予定を、first から count 日分の中で切り、日ごとの段に置く。早く始まるもの、長いものほど上になる */
+export function layBars(events: readonly LongEvent[], first: number, count: number): BarRows[] {
+  // 空いた段は、要素のない穴のままにして見分ける
+  const days = Array.from({ length: count }, (): BarRows => []);
+  for (const { from, to, ...event } of [...events].sort((a, b) => a.from - b.from || b.to - a.to)) {
+    const start = Math.max(from, first);
+    const end = Math.min(to, first + count - 1);
+    if (start > end) continue;
+    const covered = days.slice(start - first, end - first + 1);
+    let row = 0;
+    while (covered.some((rows) => row in rows)) row++;
+    covered.forEach((rows, i) => {
+      rows[row] = { ...event, length: i === 0 ? covered.length : 0, cutStart: from < start, cutEnd: to > end };
+    });
+  }
+  return days.map((rows) => Array.from(rows, (bar) => bar ?? null));
+}
+
+export const DAY_MINUTES = 24 * 60;
+
+/** 始まりの日の 0:00 から数えた時間を、日ごとに分ける。day は始まりの日を0とする */
+export function splitByDay({ from, to }: Period): (Period & { day: number; cutStart: boolean; cutEnd: boolean })[] {
+  return Array.from({ length: Math.ceil(to / DAY_MINUTES) }, (_, day) => ({
+    day,
+    from: Math.max(from - day * DAY_MINUTES, 0),
+    to: Math.min(to - day * DAY_MINUTES, DAY_MINUTES),
+    cutStart: from < day * DAY_MINUTES,
+    cutEnd: to > (day + 1) * DAY_MINUTES,
+  })).filter((part) => part.from < part.to);
 }
 
 /** 時間が重なる予定を、横に並べる。続けて重なるものは、同じ幅にそろえる */

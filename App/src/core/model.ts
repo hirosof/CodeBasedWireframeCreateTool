@@ -231,6 +231,20 @@ export interface EventContent {
   primary: boolean;
 }
 
+/** 日を跨ぐ予定を、週の変わり目と表示の端で切ったもの。通る日のすべてに、同じ段で置く */
+export interface EventBar extends EventContent {
+  /** 始まりの日の <day> の位置 */
+  span: Span;
+  /** この日から描くマスの数。前の日から続いていれば0 */
+  length: number;
+  /** 切れた先に、まだ続きがあるか */
+  cutStart: boolean;
+  cutEnd: boolean;
+}
+
+/** 日付のすぐ下の、帯の段。空いた段は null */
+export type BarRows = (EventBar | null)[];
+
 export interface CalendarEvent extends EventContent {
   type: "event";
 }
@@ -240,6 +254,7 @@ export interface CalendarDay {
   selected: boolean;
   /** <day> の位置。書いていない日は null */
   span: Span | null;
+  bars: BarRows;
   children: (CalendarEvent | WfNode)[];
 }
 
@@ -255,6 +270,9 @@ export interface CalendarNode extends NodeBase {
 
 export interface TimetableEvent extends EventContent {
   span: Span;
+  /** 日の変わり目で切れた先に、まだ続きがあるか */
+  cutStart: boolean;
+  cutEnd: boolean;
   /** 0:00 からの分。表示する範囲で切ったもの */
   from: number;
   to: number;
@@ -265,6 +283,8 @@ export interface TimetableEvent extends EventContent {
 
 export interface TimetableLane {
   title: string;
+  /** 終日の欄の、日を跨ぐ予定 */
+  bars: BarRows;
   allDay: EventContent[];
   events: TimetableEvent[];
 }
