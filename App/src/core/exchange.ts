@@ -1,12 +1,12 @@
 import type { ComponentContent, Span } from "./model";
-import { REPEATED, expandSource, indentLike, innerOf, trimLines } from "./expandSource";
+import { REPEATED, expandSource, indentLike, innerOf, innerSpan, trimLines } from "./expandSource";
 import { COMPONENT_PROBLEMS, parseComponent, parseScreen } from "./parse";
 import type { EntryKind, EntrySource, ProjectEntry } from "./project";
 import { nameOf, normalize, splitProject } from "./project";
 import { setFolder, takeImported } from "./projectEdit";
 import { findItems } from "./selectItem";
 import type { ItemPlace } from "./selectItem";
-import { LAYOUT, PROJECT_SPECS } from "./spec";
+import { ALL_ELEMENTS, LAYOUT, PROJECT_SPECS } from "./spec";
 import { MAX_TURNS, bindValues, childrenNamed as childrenOf, readParams, readSets } from "./template";
 import type { Values } from "./template";
 import { parseXml } from "./xml";
@@ -57,6 +57,47 @@ const LAYOUT_ATTRS = Object.keys(LAYOUT);
 const SIZE_ATTRS = Object.keys(PROJECT_SPECS.use.attrs).filter(
   (name) => name !== "component" && name !== "selected",
 );
+
+const nameAttr = (element: XmlElement) => normalize(element.attrs.find(({ name }) => name === "name")?.value ?? "");
+
+/** 前の空白ごと除くか、字下げを合わせて入れ替える */
+function replaceElement(source: string, { span }: XmlElement, text: string): string {
+  const before = source.slice(0, span.from);
+  return (text === "" ? before.trimEnd() : before + indentLike(text, source, span.from)) + source.slice(span.to);
+}
+
+/** 共通部品の差し込み口を、名前ごとに入れ替える。画面で表示しないものは除く */
+function replaceSlots(source: string, change: (slot: XmlElement, source: string) => string): string {
+  const seen = new Set<string>();
+  const found: { slot: XmlElement; usable: boolean }[] = [];
+  const visit = (parent: XmlElement) => {
+    for (const child of parent.children) {
+      if (child.kind === "text") continue;
+      if (child.name !== "slot") {
+        visit(child);
+        continue;
+      }
+      const usable = ALL_ELEMENTS[parent.name]?.children.includes("slot") === true && !seen.has(nameAttr(child));
+      if (usable) seen.add(nameAttr(child));
+      found.push({ slot: child, usable });
+    }
+  };
+  visit(parseXml(source, "component").root!);
+  // 後ろから書き換え、前の位置をずらさない
+  return found.reverse().reduce((code, { slot, usable }) => replaceElement(code, slot, usable ? change(slot, source) : ""), source);
+}
+
+/** 差し込み口の、代わりの中身。中に書いた <slot> は、画面でも表示しないため除く */
+const fallbackOf = (slot: XmlElement, source: string) => {
+  const { from, to } = innerSpan(source, slot);
+  const text = childrenDeep(slot)
+    .filter(({ name }) => name === "slot")
+    .reverse()
+    .reduce((code, { span }) => code.slice(0, span.from - from) + code.slice(span.to - from), source.slice(from, to));
+  return trimLines(text);
+};
+const childrenDeep = (element: XmlElement): XmlElement[] =>
+  element.children.flatMap((child) => (child.kind === "text" ? [] : child.name === "slot" ? [child] : [child, ...childrenDeep(child)]));
 
 function findBySpan(element: XmlElement, { from, to }: Span): XmlElement | null {
   if (element.span.from === from && element.span.to === to) return element;
@@ -149,18 +190,32 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
     use: XmlElement,
     callers: readonly string[],
     used: number,
+    given: ReadonlyMap<string, string>,
   ): { text: string; turns: number } {
     const name = normalize(use.attrs.find((attr) => attr.name === "component")?.value ?? "");
     if (name === "") throw new ExpandError("「component」のない <use> があります");
-    const { content, turns, ...component } = resolve(name, use, callers);
+    const { turns, ...component } = resolve(name, use, callers);
+    let { code, root, content } = component;
+    const hasSlots = childrenDeep(root).some((element) => element.name === "slot");
+    if (hasSlots) {
+      // selected が差し込んだ中身に効かないよう、渡されたものは、項目を選んでから入れる
+      code = replaceSlots(code, (slot, source) =>
+        given.has(nameAttr(slot)) ? `<slot${pickAttrs(source, slot, ["name"])} />` : fallbackOf(slot, source),
+      );
+      root = parseXml(code, "component").root!;
+      content = parseComponent(code, () => "unknown").content!;
+    }
     const isRepeated = use.attrs.some((attr) => attr.name === REPEATED);
     // 画面でも表示しないもの
     if ((turns > 0 && used + turns > MAX_TURNS) || (isRepeated && content.dialogs.length > 0)) return { text: "", turns: 0 };
-    let { code, root } = component;
     const selected = use.attrs.find((attr) => attr.name === "selected");
     const place = selected && findItems(content, normalize(selected.value))[0];
     if (place) {
       code = writeSelected(code, place, pickAttrs(source, use, ["selected"]));
+      root = parseXml(code, "component").root!;
+    }
+    if (hasSlots) {
+      code = replaceSlots(code, (slot) => given.get(nameAttr(slot)) ?? "");
       root = parseXml(code, "component").root!;
     }
     const inner = innerOf(code, root);
@@ -181,20 +236,49 @@ export function exportScreen(entries: readonly EntrySource[], id: number): { sou
   ): { code: string; turns: number } {
     const { code: source, ...expanded } = expandSource(original, kind, values);
     let { turns } = expanded;
-    let result = "";
-    let position = 0;
-    const visit = (element: XmlElement) => {
-      if (element.name === "use") {
-        const replaced = replaceUse(source, element, callers, turns);
-        turns += replaced.turns;
-        result += source.slice(position, element.span.from) + replaced.text;
+    /** from から to までの use を置き換える。skipped は、除く要素の名前 */
+    const replaceIn = (elements: readonly XmlElement[], from: number, to: number, skipped: readonly string[] = []): string => {
+      let result = "";
+      let position = from;
+      const visit = (element: XmlElement) => {
+        if (element.name !== "use" && !skipped.includes(element.name)) {
+          for (const child of element.children) if (child.kind === "element") visit(child);
+          return;
+        }
+        const before = source.slice(position, element.span.from);
+        if (element.name === "use") {
+          const given = readGiven(element);
+          const replaced = replaceUse(source, element, callers, turns, given);
+          turns += replaced.turns;
+          result += before + replaced.text;
+        } else {
+          result += before.trimEnd();
+        }
         position = element.span.to;
-        return;
-      }
-      for (const child of element.children) if (child.kind === "element") visit(child);
+      };
+      elements.forEach(visit);
+      return result + source.slice(position, to);
     };
-    visit(parseXml(source, kind).root!);
-    return { code: result + source.slice(position), turns };
+    const elementsOf = (element: XmlElement) => element.children.filter((child) => child.kind === "element");
+    /** 差し込む中身のコードを、名前ごとに読む */
+    const readGiven = (use: XmlElement): Map<string, string> => {
+      const given = new Map<string, string>();
+      const inside = innerSpan(source, use);
+      const outside = ["set", "content"];
+      const direct = elementsOf(use);
+      if (direct.some(({ name }) => !outside.includes(name))) {
+        given.set("", trimLines(replaceIn(direct, inside.from, inside.to, outside)));
+      }
+      for (const content of childrenOf(use, "content")) {
+        const { from, to } = innerSpan(source, content);
+        const text = trimLines(replaceIn(elementsOf(content), from, to));
+        const name = nameAttr(content);
+        if (name !== "" && !given.has(name)) given.set(name, text);
+      }
+      return given;
+    };
+    const { root } = parseXml(source, kind);
+    return { code: replaceIn([root!], 0, source.length), turns };
   }
 
   const { code } = entries.find((entry) => entry.id === id)!;

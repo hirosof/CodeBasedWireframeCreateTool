@@ -256,18 +256,22 @@ export const PROJECT_SPECS = {
     },
     children: ["param", ...PART_NAMES, "dialog", "use", "for"],
   },
-  use: { attrs: { component: STRING, selected: STRING, ...COMMON }, children: ["set"] },
+  use: { attrs: { component: STRING, selected: STRING, ...COMMON }, children: ["set", "content", ...PART_NAMES, "for"] },
+  /** 差し込み口。中には、何も渡されなかったときに表示する部品を書く */
+  slot: { attrs: { name: STRING }, children: [...PART_NAMES, "for"] },
+  content: { attrs: { name: STRING }, children: [...PART_NAMES, "for"] },
   param: { attrs: { name: STRING, default: STRING, description: STRING }, children: [] },
   set: { attrs: { name: STRING, value: STRING }, children: [] },
 } satisfies Record<string, ElementSpec>;
 
-/** 普通の部品を置ける場所には、use も書ける */
-const withUse = ({ attrs, children }: ElementSpec): ElementSpec => ({
-  attrs,
-  children: children.includes(PART_NAMES[0]) ? [...new Set([...children, "use"])] : children,
-});
+/** 普通の部品を置ける場所には、use と slot も書ける */
+const withUse = (name: string, { attrs, children }: ElementSpec): ElementSpec => {
+  if (!children.includes(PART_NAMES[0])) return { attrs, children };
+  const added = ["screen", "for", "slot"].includes(name) ? ["use"] : ["use", "slot"];
+  return { attrs, children: [...new Set([...children, ...added])] };
+};
 
 /** .wfproj で使えるすべての要素。補完とリファレンスで使う */
 export const ALL_ELEMENTS: Record<string, ElementSpec> = Object.fromEntries(
-  Object.entries({ ...ELEMENTS, ...PROJECT_SPECS }).map(([name, spec]) => [name, withUse(spec)]),
+  Object.entries({ ...ELEMENTS, ...PROJECT_SPECS }).map(([name, spec]) => [name, withUse(name, spec)]),
 );

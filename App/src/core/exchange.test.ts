@@ -15,7 +15,7 @@ function exportLast(source: string) {
 }
 /** 位置を除いた表示内容 */
 const shapeOf = (value: unknown) =>
-  JSON.parse(JSON.stringify(value, (key, item) => (["span", "use", "component", "generated"].includes(key) ? undefined : item)));
+  JSON.parse(JSON.stringify(value, (key, item) => (["span", "use", "useDepth", "component", "generated", "slotted"].includes(key) ? undefined : item)));
 
 describe("取り込み", () => {
   it("version と、前後のコメントを除く", () => {

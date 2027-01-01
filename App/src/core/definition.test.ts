@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { findParam, findReference } from "./definition";
+import { findParam, findReference, findSlot } from "./definition";
 
 function at(marked: string, onTag = false) {
   return findReference(marked.replace("|", ""), marked.indexOf("|"), onTag);
@@ -17,6 +17,16 @@ it.each([
   ['<screen><use component=" カード " wid|', null],
 ])("%s", (source, param) => {
   expect(at(source)).toMatchObject({ component: "カード", param });
+});
+
+it("content のタグでは、差し込み口の名前を返す。中の部品は対象にしない", () => {
+  const body = (inner: string) => `<screen><use component="枠">${inner}</use></screen>`;
+  expect(at(body('<content na|me="左"><text>a</text></content>'))).toMatchObject({ component: "枠", param: null, slot: "左" });
+  expect(at(body('<content name="左"><te|xt>a</text></content>'))).toBeNull();
+  expect(at(body("<te|xt>a</text>"))).toBeNull();
+  const source = '<component name="枠"><slot /><row><slot name="左" /></row></component>';
+  expect(source.slice(findSlot(source, "左")!)).toMatch(/^ name="左"/);
+  expect(findSlot(source, "右")).toBeNull();
 });
 
 it("文字参照を戻して読む", () => {

@@ -161,8 +161,8 @@ describe("値の誤り", () => {
     );
     expect(screen.children).toMatchObject([{ children: [{ text: "3" }] }]);
     expect(screen.problems).toEqual([
-      "warning|文|<use> の中に書けるのは <set> だけです",
-      "warning|text|<use> の中に書けるのは <set> だけです",
+      "warning|文|<use> に直接書いた文字は表示されません。<text> で囲んでください",
+      "warning|text|「a」に名前のない <slot> がないため、<use> に直接書いた部品は表示されません",
       "warning|set|「name」に、渡す値の名前を書いてください",
       'warning|name="y"|「a」に「y」という <param> はありません',
       'warning|set|「value」に、渡す値を書いてください。空の値を渡すには、value="" と書きます',

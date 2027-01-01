@@ -80,28 +80,73 @@ CodeBasedWireframeCreateTool は、XML を書くとワイヤーフレームを�
 
 ```xml
 <project version="1" name="サンプルアプリ">
-    <component name="上部">
+    <component name="外枠">
         <header padding="16 24">
             <heading>サンプルアプリ</heading>
         </header>
         <divider />
+        <row height="fill">
+            <sidebar width="200" padding="16">
+                <menu>
+                    <item>ホーム</item>
+                    <item>設定</item>
+                </menu>
+            </sidebar>
+            <divider />
+            <main padding="24" gap="16">
+                <slot />
+            </main>
+        </row>
     </component>
 
     <screen name="ホーム" device="desktop">
-        <use component="上部" />
-        <main padding="24" gap="16">
+        <use component="外枠" selected="ホーム" height="fill">
             <text>ようこそ</text>
-        </main>
+        </use>
     </screen>
 
     <screen name="設定" device="desktop">
-        <use component="上部" />
-        <main padding="24" gap="16">
+        <use component="外枠" selected="設定" height="fill">
             <switch checked="true">通知を受け取る</switch>
-        </main>
+        </use>
     </screen>
 </project>
 ```
+
+### 画面の外枠を共通にするとき
+
+ヘッダーやメニューの並びが複数の画面で同じなら、上の例のように、外枠を1つの共通部品にし、画面ごとに違う所に `<slot />` を書きます。画面の側は、`<use>` の中に部品を書きます。`<use>` の高さは中身に合わせるため、外枠には `height="fill"` を書きます。
+
+本文のほかにも違う所があれば、`<slot name="左側" />` のように名前を付け、`<content>` で渡します。
+
+```xml
+<project version="1" name="会議室の予約">
+    <component name="外枠">
+        <row height="fill">
+            <sidebar width="240" padding="16" gap="16">
+                <heading>会議室の予約</heading>
+                <slot name="左側" />
+            </sidebar>
+            <divider />
+            <main padding="24" gap="16">
+                <slot />
+            </main>
+        </row>
+    </component>
+
+    <screen name="予約の一覧" device="desktop">
+        <use component="外枠" height="fill">
+            <content name="左側">
+                <checkbox checked="true">会議室A</checkbox>
+            </content>
+            <heading>予約の一覧</heading>
+        </use>
+    </screen>
+</project>
+```
+
+- 渡さなかった差し込み口には、何も表示しない。`<slot>` の中に部品を書いておくと、代わりにそれを表示する
+- `<dialog>` は差し込めない。`<use>` の中ではなく、`<screen>` の直下に並べて書く
 
 ### 共通部品だけを頼まれたら
 
@@ -300,7 +345,8 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 - 共通メニューの選択中の項目は、画面ごとに `<use component="メニュー" selected="設定" />` のように書く。共通部品の中で呼び出した、別の共通部品のメニューにも届く。どれも選ばない画面では `<component>` の側の `selected` が残るため、`<component>` の中の `<menu>` には書かない
 - 詳細や編集など、メニューに項目がない画面では、その画面の元になる項目（商品詳細なら「商品一覧」）を選択中にする
 - 1つの `<component>` に、`<dialog>` とほかの部品を混ぜない
-- 共通部品に、中身を差し込む場所は作れない。画面の外枠を共通にしたいときは、ヘッダーやメニューをそれぞれ共通部品にし、それらを並べる `<row>` や `<main>` は画面ごとに書く
+- `<slot>` は、`<component>` の中の、部品を並べられる所にだけ書く。`<for>` の中や、`<list>`・`<table>` などの直下には書けない。同じ名前の `<slot>` は1つだけにする
+- `<use>` の中に書いた部品の `{名前}` は、書いた側の値になる。共通部品の `<param>` は使えない
 - 共通部品に渡す値は、`<use>` の属性ではなく、中の `<set name="…" value="…" />` で書く
 - `{名前}` は、`<param>` か、外側の `<for>` の `counter` などで宣言した所でだけ使える。`{n+1}` のような計算や、条件による出し分けはできない
 - `<for>` の番号は、共通部品の中からは見えない。`<set>` の `value` に書いて渡す
@@ -324,6 +370,6 @@ PC とスマートフォンなど、幅ごとに `<screen>` を分けます。�
 - `<screen>` の `width` と `height` は、設計時の画面の大きさです。その大きさの枠を描かず、中身を画面全体に広げます。`minHeight` と `maxHeight` も、設計時の高さの目安です。中の要素に書かれた `width` などは守ります
 - `frame`・`title`・`url` は、見本として付けたウィンドウやブラウザの枠です。画面の中身には入れません
 - 項目、文言、並び順は変えません。色、余白、文字の大きさは、指定がなければ整えてかまいません
-- `<dialog>` は開閉する部品に、`<component>` は使い回す部品にします。`<param>` は、その部品に渡す値です。`default` は見本の値なので、データがないときの表示には使いません
+- `<dialog>` は開閉する部品に、`<component>` は使い回す部品にします。`<param>` は、その部品に渡す値です。`default` は見本の値なので、データがないときの表示には使いません。`<slot>` は、呼び出す側の中身を受け取る場所です
 - `<for>` は、データの数だけ並べる一覧にします。`count` や `rows` の数と、「商品1」のような番号付きの文言は見本です
 - 補ったことは、最後に短く伝えます。送信先などの動作だけでなく、足した余白などの見た目も含めます

@@ -107,7 +107,7 @@ const COUNTERS: readonly string[] = ["counter", "rowCounter", "columnCounter"];
 export function isFixed(element: string, attr: string): boolean {
   if (element === "component") return !Object.hasOwn(LAYOUT, attr);
   if (element === "for") return COUNTERS.includes(attr);
-  return element === "param" || (element === "use" && attr === "component") || (element === "set" && attr === "name");
+  return element === "param" || (element === "use" && attr === "component") || (attr === "name" && ["set", "slot", "content"].includes(element));
 }
 
 /** 書いた文字をそのまま表示する属性ではなく、値が決まらなければ使えないもの */
@@ -276,7 +276,13 @@ export const acceptsRepeat = (parent: string) => childrenOf(parent).includes("fo
 /** 格子で並べられる要素か */
 export const acceptsGrid = (parent: string) => childrenOf(parent).includes("column");
 /** count で並べる <for> の gap で、中の部品の間隔を変えられる要素か。grid は、自身の gap だけでマスを並べる */
-const acceptsGap = (parent: string) => parent !== "grid" && Object.hasOwn(ALL_ELEMENTS[parent]?.attrs ?? {}, "gap");
+const acceptsGap = (parent: string) =>
+  // 差し込む中身の間隔は、差し込んだ先の部品どうしの間隔になる
+  ["use", "slot", "content"].includes(parent) || (parent !== "grid" && Object.hasOwn(ALL_ELEMENTS[parent]?.attrs ?? {}, "gap"));
+
+/** くり返しの中に書けない要素か。parent は、くり返しの外側の要素の名前 */
+export const isOutsideRepeat = (name: string, parent: string) =>
+  name === "dialog" || (parent === "use" && (name === "set" || name === "content"));
 
 /** <for> の gap。同じ <for> から並べた部品どうしの間に使う */
 export interface Spacing {
@@ -438,8 +444,8 @@ export function expandElement(
         spacing: grid ? null : own,
       };
       return visitChildren(original.children, grid ? "column" : parent, inner).filter((child) => {
-        if (child.kind === "text" || child.name !== "dialog") return true;
-        warn(child.nameSpan, "<for> の中に <dialog> は書けません");
+        if (child.kind === "text" || !isOutsideRepeat(child.name, parent)) return true;
+        warn(child.nameSpan, `<for> の中に <${child.name}> は書けません`);
         return false;
       });
     });

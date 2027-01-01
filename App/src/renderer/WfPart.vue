@@ -35,7 +35,9 @@ const emptyFrame = computed(() => {
 <template>
   <!-- 余白や枠線が比率の計算に混ざらないよう、サイズは外枠が受け持つ -->
   <div :ref="(element) => bindPart(element, node)" :class="['wf-cell', { 'wf-divider': node.type === 'divider' }]" :style="size">
-    <div v-if="node.type === 'box'" :class="['wf-box', { 'wf-box-group': node.titleOnBorder }]">
+    <div v-if="node.slot !== undefined" class="wf-slot">差し込み口{{ node.slot && `：${node.slot}` }}</div>
+
+    <div v-else-if="node.type === 'box'" :class="['wf-box', { 'wf-box-group': node.titleOnBorder }]">
       <div v-if="node.titleOnBorder" :class="['wf-group-title', `wf-group-title-${node.titleAlign}`]">
         <div>{{ node.title }}</div>
       </div>

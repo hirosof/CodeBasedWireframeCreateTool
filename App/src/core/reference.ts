@@ -1333,6 +1333,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "中に `height=\"fill\"` の部品があっても、`<use>` にも `height=\"fill\"` を書かないと、残りいっぱいには広がりません。",
       "`<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。",
       "中の文字や値を変えるには、`<set>` で値を渡します。",
+      "共通部品に `<slot>` があれば、中に部品を書いて差し込めます。画面の外枠は、`height=\"fill\"` を付けて置きます。`selected` は、差し込んだ部品には効きません。",
     ],
     examples: [
       {
@@ -1442,9 +1443,77 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       },
     ],
   },
+  slot: {
+    summary: "共通部品の中の、画面ごとに中身を変えられる場所（差し込み口）",
+    keywords: ["差し込み口", "差し込み", "外枠", "レイアウト", "テンプレート", "スロット", "中身", "共通部品"],
+    attrs: {
+      name: { summary: "差し込み口の名前。2つ以上置くときに、`<content>` で渡す先を選ぶ", omitted: "`<use>` に直接書いた部品が入る" },
+    },
+    notes: [
+      "`<component>` の中で、部品を並べられる所に書きます。`<for>` の中と、`<list>` や `<table>` などの直下には書けません。",
+      "差し込んだ部品は、そこに直接書いたのと同じように並びます。幅や高さの `fill` も、そのまま使えます。",
+      "中に部品を書いておくと、何も渡されなかったときに、代わりに表示します。書かなければ、何も表示しません。",
+      "共通部品だけを表示しているときは、空の差し込み口の場所を、点線の枠で示します。",
+      "文字や値だけを変えるには、`<param>` を使います。",
+    ],
+    examples: [
+      {
+        component: `<component name="外枠">
+    <header padding="8 16"><text>商品管理</text></header>
+    <divider />
+    <main padding="16" gap="8">
+        <slot />
+    </main>
+    <slot name="下"><footer padding="8 16"><text>© 2027</text></footer></slot>
+</component>`,
+        xml: `<screen name="一覧" width="400" height="240">
+    <use component="外枠" height="fill">
+        <heading>商品一覧</heading>
+        <text>120件</text>
+    </use>
+</screen>`,
+      },
+    ],
+  },
+  content: {
+    summary: "名前の付いた差し込み口に渡す中身",
+    keywords: ["差し込み口", "差し込み", "中身", "渡す", "スロット"],
+    attrs: {
+      name: { summary: "渡す先の `<slot>` の名前", omitted: "省略できない。警告し、渡さない" },
+    },
+    notes: [
+      "`<use>` の直下に書きます。名前のない `<slot>` に渡す部品は、`<content>` で囲まず、`<use>` に直接書きます。",
+      "中の `{名前}` は、`<content>` を書いた側の値や番号になります。共通部品の `<param>` は使えません。",
+      "`<dialog>` は渡せません。`<screen>` の直下に書きます。",
+      "中を空にすると、`<slot>` に書いた代わりの中身も表示しません。",
+    ],
+    examples: [
+      {
+        component: `<component name="二列">
+    <row height="fill">
+        <sidebar width="120" padding="12" gap="8">
+            <text>メニュー</text>
+            <slot name="左側" />
+        </sidebar>
+        <divider />
+        <main padding="12" gap="8"><slot /></main>
+    </row>
+</component>`,
+        xml: `<screen name="予約" width="400" height="160">
+    <use component="二列" height="fill">
+        <content name="左側">
+            <checkbox checked="true">会議室A</checkbox>
+        </content>
+        <heading>予約</heading>
+        <text>今日は3件です。</text>
+    </use>
+</screen>`,
+      },
+    ],
+  },
   param: {
     summary: "共通部品に渡せる値の宣言",
-    keywords: ["値", "変数", "引数", "パラメーター", "パラメータ", "プロパティ", "差し込み"],
+    keywords: ["値", "変数", "引数", "パラメーター", "パラメータ", "プロパティ"],
     attrs: {
       name: {
         summary: "値の名前。使う所に `{名前}` のように書く。空白と `{`・`}` は使えない",
@@ -1701,7 +1770,7 @@ export const GROUPS: readonly { title: string; names: readonly ElementName[] }[]
   { title: "重ね表示", names: ["dialog"] },
   { title: "くり返し", names: ["for"] },
   { title: "画面と項目", names: ["screen", "item", "tabItem", "tr", "th", "td", "day", "lane", "event"] },
-  { title: "プロジェクト", names: ["project", "component", "use", "param", "set"] },
+  { title: "プロジェクト", names: ["project", "component", "use", "param", "set", "slot", "content"] },
 ];
 const ELEMENT_NAMES = GROUPS.flatMap((group) => group.names);
 

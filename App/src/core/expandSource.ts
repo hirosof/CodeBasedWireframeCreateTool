@@ -7,6 +7,7 @@ import {
   fillAttr,
   ignore,
   isCdata,
+  isOutsideRepeat,
   joinTexts,
   readRepeat,
   runRepeat,
@@ -37,7 +38,7 @@ const escapeValue = escapeWith(/[&<>"'\n\r\t]/g);
 const escapeText = escapeWith(/[&<>]/g);
 
 /** 開始タグと終了タグの間。中身がなければ空 */
-function innerSpan(source: string, { span }: XmlElement): Span {
+export function innerSpan(source: string, { span }: XmlElement): Span {
   const raw = source.slice(span.from, span.to);
   // 引用符の中の > は、タグの終わりではない
   const open = /^<(?:"[^"]*"|'[^']*'|[^>"'])*>/.exec(raw)![0];
@@ -116,6 +117,8 @@ export function expandSource(
         const cdata = `<![CDATA[${text.replaceAll("]]>", "]]]]><![CDATA[>")}]]>`;
         return [{ ...child.span, text: isCdata(source, child.span) ? cdata : escapeText(text) }];
       }
+      // <for> の中の <slot> は、画面でも表示しない
+      if (repeated && child.name === "slot") return [remove(child.span)];
       if (child.name === "for" && acceptsRepeat(parent)) {
         if (kind === "screen" && !repeated && !usesComponent(child)) return [];
         const text = expandRepeat(child, parent, scope);
@@ -136,11 +139,12 @@ export function expandSource(
     if (grid && !acceptsGrid(parent)) return "";
 
     const span = innerSpan(source, element);
-    const children = element.children.filter((child) => child.kind === "text" || child.name !== "dialog");
-    const dialogs = childrenNamed(element, "dialog").map((dialog) => remove(dialog.span));
+    const isExcluded = (child: XmlElement["children"][number]) => child.kind === "element" && isOutsideRepeat(child.name, parent);
+    const children = element.children.filter((child) => !isExcluded(child));
+    const excluded = element.children.filter(isExcluded).map((child) => remove(child.span));
     const { rows, blanks } = runRepeat(repeat, budget, (counters) => {
       const inner = new Map([...scope, ...counters]);
-      return applyEdits(source, span, [...editChildren(children, grid ? "column" : parent, inner, true), ...dialogs]);
+      return applyEdits(source, span, [...editChildren(children, grid ? "column" : parent, inner, true), ...excluded]);
     });
     if (!grid) {
       // 1行に書かれていれば、文字の間に空白が増えないよう、そのままつなげる

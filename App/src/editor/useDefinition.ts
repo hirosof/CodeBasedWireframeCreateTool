@@ -1,6 +1,6 @@
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
-import { findParam, findReference } from "../core/definition";
+import { findParam, findReference, findSlot } from "../core/definition";
 import type { EntryView } from "./useEntries";
 
 interface Options {
@@ -67,9 +67,10 @@ export function useDefinition({ code, cursor, items, selected, revision, shown }
   async function open() {
     const item = target.value;
     if (!item || selected.value === null) return;
-    const param = reference.value?.param ?? null;
+    const { param = null, slot = null } = reference.value ?? {};
     trail.value = [...trail.value, selected.value];
-    await show(item.id, param === null ? null : findParam(item.code, param));
+    const position = param !== null ? findParam(item.code, param) : slot !== null ? findSlot(item.code, slot) : null;
+    await show(item.id, position);
   }
 
   async function back() {

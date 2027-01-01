@@ -149,16 +149,18 @@ const completionScope = computed((): CompletionScope => {
   if (!project.value) return { root: "screen", components: null, folders: [] };
   // 自分自身を呼び出すと循環するため、候補から除く
   const components = new Map<string, Params>();
-  for (const { kind, id, name, params } of entries.items.value) {
+  const slots = new Map<string, readonly string[]>();
+  for (const { kind, id, name, params, slots: names } of entries.items.value) {
     if (kind === "component" && id !== selected.value && name !== "" && !components.has(name)) {
       components.set(name, params);
+      slots.set(name, names);
     }
   }
   const root = entries.current.value?.kind ?? "screen";
   // 編集中の項目だけにある名前は、書きかけのことがあるため除く
   const others = entries.items.value.filter(({ kind, id }) => kind === root && id !== selected.value);
   const folders = groupByFolder(others).folders.map(({ name }) => name);
-  return { root, components, folders };
+  return { root, components, slots, folders };
 });
 
 function confirmExport({ id, name, fileTitle }: EntryView) {

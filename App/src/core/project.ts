@@ -3,6 +3,7 @@ import { parser } from "@lezer/xml";
 import type { Diagnostic, Screen } from "./model";
 import { parseComponent, parseScreen } from "./parse";
 import type { CallableComponent, FindComponent } from "./parse";
+import { showSlots } from "./slots";
 import { DEVICES } from "./spec";
 import { readParams } from "./template";
 import type { Params } from "./template";
@@ -143,6 +144,8 @@ export interface EntryResult {
   screen: Screen | null;
   /** 共通部品に渡せる値。壊れている間は、直前の正常な内容から読む */
   params: Params;
+  /** 共通部品の、名前の付いた差し込み口。書いた順に並べ、params と同じく壊れている間も残す */
+  slots: readonly string[];
   diagnostics: Diagnostic[];
 }
 
@@ -171,6 +174,15 @@ function listUses(element: XmlElement): string[] {
     ...(element.name === "use" && own !== undefined ? [normalize(own)] : []),
     ...element.children.flatMap((child) => (child.kind === "element" ? listUses(child) : [])),
   ];
+}
+
+/** 名前の付いた差し込み口を、書いた順に集める */
+function listSlots(root: XmlElement): string[] {
+  const visit = (element: XmlElement): string[] => [
+    ...(element.name === "slot" ? [readAttr(element, "name")] : []),
+    ...element.children.flatMap((child) => (child.kind === "element" ? visit(child) : [])),
+  ];
+  return [...new Set(visit(root))].filter((name) => name !== "");
 }
 
 interface Parsed {
@@ -232,13 +244,14 @@ export function createProjectParser() {
 
     /** 値を渡せる形にする。渡した値ごとに、中身を作り直す */
     function createCallable(code: string, find: FindComponent): CallableComponent | "broken" {
-      const { content, params, turns, diagnostics } = parseComponent(code, find);
+      const { content, params, slots, turns, diagnostics } = parseComponent(code, find);
       if (!content) return "broken";
       const isKnown = (problem: Diagnostic) =>
         diagnostics.some(({ from, to, message }) => from === problem.from && to === problem.to && message === problem.message);
       const called = new Map<string, ReturnType<CallableComponent["call"]>>();
       return {
         params,
+        slots,
         call(passed) {
           if (passed.size === 0) return { content, turns, problems: [] };
           const key = JSON.stringify([...passed]);
@@ -288,14 +301,14 @@ export function createProjectParser() {
       entries.map(({ id, kind, code }) => {
         const name = names.get(id)!;
         const root = roots.get(id);
-        let result: Omit<EntryResult, "name" | "folder" | "fileTitle" | "params">;
+        let result: Omit<EntryResult, "name" | "folder" | "fileTitle" | "params" | "slots">;
         if (kind === "screen") {
           result = parseScreen(code, findFrom(null));
         } else {
           const { content, preview, diagnostics } = parseComponent(code, findFrom(name));
           const screen = root &&
             content && {
-              ...content,
+              ...showSlots(content),
               span: root.span,
               name,
               frame: null,
@@ -328,7 +341,8 @@ export function createProjectParser() {
         const exportName = root ? readAttr(root, "exportName") : guessAttr(code, "exportName");
         const good = kind === "component" ? lastGood.get(id) : undefined;
         const params: Params = good ? readParams(good.root) : new Map();
-        return [id, { name, folder, fileTitle: exportName || name, params, ...result }];
+        const slots = good ? listSlots(good.root) : [];
+        return [id, { name, folder, fileTitle: exportName || name, params, slots, ...result }];
       }),
     );
   };

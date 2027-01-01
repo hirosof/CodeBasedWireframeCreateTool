@@ -204,6 +204,54 @@ test("マウスで押すと、コードのその部品へ移る", async ({ app, 
   await jumped('<useQ component="確認"');
 });
 
+test("差し込んだ部品は、画面の部品として調べられ、コードのその場所へ移る", async ({ app, page }) => {
+  await app.paste(`<project version="1" name="確認">
+    <screen name="一覧" width="400" height="300">
+        <use component="枠" height="fill">
+            <box title="本文"><text>差し込んだ文</text></box>
+            <content name="左">
+                <button>左のボタン</button>
+            </content>
+        </use>
+        <use component="確認"><text>ダイアログの文</text></use>
+    </screen>
+    <component name="枠"><text>枠の文</text><row height="fill"><column width="100"><slot name="左" /></column><main padding="10"><slot /></main></row></component>
+    <component name="確認"><dialog title="確認" width="200" padding="20"><slot /><text>決まった文</text></dialog></component>
+</project>`);
+  const jumped = async (expected: string) => {
+    await expect(app.code).toBeFocused();
+    await page.keyboard.press("Q");
+    await expect(app.code).toContainText(expected);
+    await page.keyboard.press("Backspace");
+    await expect(app.code).not.toContainText("Q");
+    await expect(app.problems).toContainText("問題はありません");
+  };
+  await toggle(app).click();
+  await app.preview.getByText("差し込んだ文").click();
+  await jumped("<textQ>差し込んだ文</text>");
+  await app.preview.getByText("左のボタン").click();
+  await jumped("<buttonQ>左のボタン</button>");
+  await app.preview.getByText("枠の文").click();
+  await jumped('<useQ component="枠"');
+
+  await app.code.hover();
+  await goToLine(app, 2);
+  await expect(labelOf(app)).toHaveText(/^use「枠」 400 × 300/);
+  await goToLine(app, 3);
+  await expect(labelOf(app)).toHaveText(/^box 280 × /);
+  await goToLine(app, 4);
+  await expect(labelOf(app)).toHaveText(/^use「枠」 /);
+  await goToLine(app, 5);
+  await expect(labelOf(app)).toHaveText(/^button /);
+
+  await app.preview.getByRole("combobox", { name: "表示するダイアログ" }).click();
+  await page.getByRole("option", { name: "確認", exact: true }).click();
+  await app.preview.getByText("ダイアログの文").click();
+  await jumped("<textQ>ダイアログの文</text>");
+  await app.preview.getByText("決まった文").click();
+  await jumped('<useQ component="確認"');
+});
+
 test.describe("狭い画面", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

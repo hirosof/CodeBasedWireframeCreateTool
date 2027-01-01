@@ -9,7 +9,9 @@ export interface Reference {
   component: string;
   /** <set> の中なら、渡している値の名前 */
   param: string | null;
-  /** その <use> か <set> の開始タグ */
+  /** <content> のタグなら、渡す先の差し込み口の名前 */
+  slot: string | null;
+  /** その <use> か <set>、<content> の開始タグ */
   tag: Span;
 }
 
@@ -43,7 +45,7 @@ function depthOf(node: SyntaxNode | null | undefined): number {
 }
 
 /**
- * 指定した位置が <use> か、その中の <set> にあれば、呼び出している共通部品を調べる。
+ * 指定した位置が <use> か、その中の <set> か <content> にあれば、呼び出している共通部品を調べる。
  * XML が書きかけでもよい。onTag なら、タグの上だけを対象にする。
  */
 export function findReference(source: string, position: number, onTag = false): Reference | null {
@@ -61,10 +63,12 @@ export function findReference(source: string, position: number, onTag = false): 
   const open = tagOf(element);
   if (!open) return null;
   const tag = { from: open.from, to: open.to };
-  if (name === "use") return { component: readAttr(source, element, "component"), param: null, tag };
-  const parent = name === "set" ? closest(element.parent) : null;
+  if (name === "use") return { component: readAttr(source, element, "component"), param: null, slot: null, tag };
+  const parent = name === "set" || name === "content" ? closest(element.parent) : null;
   if (!parent || readTagName(source, parent) !== "use") return null;
-  return { component: readAttr(source, parent, "component"), param: readAttr(source, element, "name") || null, tag };
+  const target = readAttr(source, element, "name") || null;
+  const component = readAttr(source, parent, "component");
+  return { component, param: name === "set" ? target : null, slot: name === "content" ? target : null, tag };
 }
 
 /** 共通部品のコードで、値を宣言している <param> の、名前の直後の位置。なければ null */
@@ -76,4 +80,16 @@ export function findParam(source: string, name: string): number | null {
     }
   }
   return null;
+}
+
+/** 共通部品のコードで、その名前の <slot> の、名前の直後の位置。なければ null */
+export function findSlot(source: string, name: string): number | null {
+  let found: number | null = null;
+  parser.parse(source).iterate({
+    enter: ({ node }) => {
+      if (found !== null || node.name !== "Element" || readTagName(source, node) !== "slot") return;
+      if (readAttr(source, node, "name") === name) found = tagOf(node)!.getChild("TagName")!.to;
+    },
+  });
+  return found;
 }

@@ -10,15 +10,15 @@ export function innerNodes(node: WfNode): WfNode[] {
   return "children" in node ? node.children : [];
 }
 
-/** すぐ中の部品を置き換えた、新しい部品を作る */
-export function mapInner(node: WfNode, change: (inner: WfNode) => WfNode): WfNode {
-  const inside = <T extends { children: WfNode[] }>(target: T): T => ({ ...target, children: target.children.map(change) });
+/** すぐ中の部品を置き換えた、新しい部品を作る。1つを、いくつかの部品に置き換えてもよい */
+export function mapInner(node: WfNode, change: (inner: WfNode) => WfNode | WfNode[]): WfNode {
+  const inside = <T extends { children: WfNode[] }>(target: T): T => ({ ...target, children: target.children.flatMap(change) });
   if (node.type === "table") return { ...node, rows: node.rows.map((row) => row.map(inside)) };
   if (node.type === "tabs") return { ...node, panels: node.panels?.map((panel) => panel && inside(panel)) ?? null };
   if (node.type === "calendar") {
     const changeDay = (day: CalendarDay): CalendarDay => ({
       ...day,
-      children: day.children.map((child) => (child.type === "event" ? child : change(child))),
+      children: day.children.flatMap((child) => (child.type === "event" ? child : change(child))),
     });
     return { ...node, weeks: node.weeks.map((week) => week.map((day) => day && changeDay(day))) };
   }

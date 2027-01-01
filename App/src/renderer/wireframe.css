@@ -732,6 +732,18 @@
   text-align: right;
 }
 
+/* 共通部品だけを表示するときの、空の差し込み口 */
+.wf-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1px dashed var(--wf-line);
+  color: var(--wf-note);
+  font-size: 12px;
+}
+
 .wf-calendar {
   isolation: isolate;
   display: grid;

@@ -4,8 +4,8 @@
 
 横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
 - 中の部品を左から順に並べます。右端に寄せるには `justify` か `<spacer>` を使います。
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -29,8 +29,8 @@
 
 縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
 - `<row>` の中に置くと、左右に分かれた画面を作れます。
 - 枠のない領域としても使えます（HTML の `div` に近いもの）。
 
@@ -61,8 +61,8 @@
 
 内容の違うものを、同じ幅の列に並べる格子。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
 - 左上から右へ並べ、`columns` の数で次の段に移ります。最後の段の余りは空けます。
 - 列は、どれも同じ幅です。変えたいときは `<row>` を使います。中の部品は列の幅いっぱいに広がるため、`width` は要りません。
 - 段の高さは、その段で一番高い部品に合わせます。部品の高さをそろえるには、`height="fill"` と書きます。
@@ -97,8 +97,8 @@
 
 画面や領域の上部。横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
 - 上下中央に揃うほかは、`<row>` と同じです。書いた順に並ぶため、上部に置くには先頭に書きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
 
@@ -124,8 +124,8 @@
 
 画面や領域の下部。横並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
 - 上下中央に揃うほかは、`<row>` と同じです。画面の下端に付けるには、前に `<main>` を置きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
 - `<dialog>` のボタン欄にも使えます。
@@ -151,8 +151,8 @@
 
 主な内容の領域。残りを埋める。縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
 - 大きさを省略すると残りの領域を埋めるほかは、`<column>` と同じです。
 - `<header>` と `<footer>` の間に置くと、`<footer>` が下端に付きます。
 - `<row>` の中でメニューと並べると、残りの幅を埋めます。
@@ -199,8 +199,8 @@
 
 左右に置くメニューなどの領域。縦並び。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
 - 幅を省略すると200pxになるほかは、`<column>` と同じです。
 - `<row>` の中で `<main>` と並べます。右に置くには、`<main>` の後に書きます。
 - 枠や区切り線は付きません。線を引くには `<divider>` を置きます。
@@ -234,8 +234,8 @@
 
 枠付きの領域。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
-- 中に書けるもの：すべての部品・`<for>`・`<use>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
+- 中に書けるもの：すべての部品・`<for>`・`<use>`・`<slot>`
 - 中の部品は縦に並びます。横に並べるには、中に `<row>` を置きます。
 - `titlePosition="border"` は、WPF などの GroupBox や HTML の fieldset の形です。`open` とは一緒に使えません。
 - `open="true"` は見出しに「▾」を付け、`open="false"` は「▸」を付けて中身を隠します。閉じている間は `height` を使いません。
@@ -285,7 +285,7 @@
 
 余白。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：なし
 - 大きさを1つも書かないと、並び方向の残りをすべて埋めます。残りがなければ広がりません。
 - 部品どうしの間隔を揃えるだけなら、親の `gap` を使います。
@@ -309,7 +309,7 @@
 
 区切り線。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：なし
 - 縦並びの中では横線、横並びの中では縦線になります。
 

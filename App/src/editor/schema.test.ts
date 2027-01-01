@@ -94,11 +94,30 @@ it("br は、文字を書ける要素の中だけに出す", () => {
   expect(complete("<screen><table><tr><td><for><|</for></td></tr></table></screen>", FILE)).toContain("br");
 });
 
-it("param は共通部品の直下、set は use の中だけに出す", () => {
+it("param は共通部品の直下、set と content は use の中だけに出す", () => {
   expect(complete("<component><|</component>", COMPONENT)).toContain("param");
   expect(complete("<component><row><|</row></component>", COMPONENT)).not.toContain("param");
-  expect(complete("<screen><use><|</use></screen>", SCREEN)).toEqual(["set"]);
-  expect(complete("<screen><|</screen>", SCREEN)).not.toContain("set");
+  expect(complete("<screen><use><|</use></screen>", SCREEN)).toEqual(expect.arrayContaining(["set", "content", "text", "use", "for"]));
+  expect(complete("<screen><|</screen>", SCREEN)).not.toEqual(expect.arrayContaining(["set"]));
+  expect(complete("<screen><|</screen>", SCREEN)).not.toContain("content");
+});
+
+it("slot は共通部品の、部品を並べられる所だけに出す", () => {
+  for (const inner of ["<|", "<row><|</row>", "<dialog><|</dialog>", "<use><|</use>", "<use><content><|</content></use>"]) {
+    expect(complete(`<component>${inner}</component>`, COMPONENT)).toContain("slot");
+    expect(complete(`<screen>${inner}</screen>`, SCREEN)).not.toContain("slot");
+  }
+  for (const inner of ["<for><|</for>", "<list><|</list>", "<slot><|</slot>"]) {
+    expect(complete(`<component>${inner}</component>`, COMPONENT)).not.toContain("slot");
+  }
+});
+
+it("content の name に、差し込み口の名前を出す。ほかの content に書いた名前は除く", () => {
+  const scope = { ...SCREEN, slots: new Map([["上部", ["左", 'a&"b']]]) };
+  const inUse = (inner: string) => `<screen><use component="上部">${inner}</use></screen>`;
+  expect(complete(inUse('<content name="|" />'), scope)).toEqual(['"左"', '"a&amp;&quot;b"']);
+  expect(complete(inUse('<content name="左" /><content name="|" />'), scope)).toEqual(['"a&amp;&quot;b"']);
+  expect(open(inUse('<content name="|" />'), SCREEN)).toBeNull();
 });
 
 describe("set の name", () => {

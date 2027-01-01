@@ -4,7 +4,7 @@
 
 同じ形のくり返し。
 
-- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<calendar>`・`<timetable>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<tr>`・`<th>`・`<td>`・`<day>`・`<lane>`・`<component>`
+- 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<select>`・`<list>`・`<table>`・`<menu>`・`<tabs>`・`<calendar>`・`<timetable>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<tr>`・`<th>`・`<td>`・`<day>`・`<lane>`・`<component>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：外側の要素に書けるもの（`<dialog>` を除く）
 - `count` は数で、`columns` と `rows` は格子で並べます。どちらか一方だけを書きます。
 - 総数が決まっているものを格子に並べるには、`<grid>` の中で `count` を使います。段数や、最後の段の余りを計算せずに済みます。

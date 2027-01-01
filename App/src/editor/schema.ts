@@ -18,6 +18,8 @@ export interface CompletionScope {
   root: "screen" | "component" | "project";
   /** 呼び出せる共通部品の名前と、渡せる値。1画面のファイルでは null にし、use を候補に出さない */
   components: ReadonlyMap<string, Params> | null;
+  /** 共通部品の名前と、名前の付いた差し込み口 */
+  slots?: ReadonlyMap<string, readonly string[]>;
   /** 今あるフォルダーの名前。root と同じ種類のもの */
   folders: readonly string[];
 }
@@ -55,45 +57,47 @@ function unusableInFor(state: EditorState, pos: number): string[] {
   return ALL_ELEMENTS.for.children.filter((name) => !usable.includes(name)).flatMap((name) => [name, `<${name}`]);
 }
 
-/** カーソルが set の name の値にあるときの、渡せる値の候補。ほかの場所では null */
-function listSetNames(
-  state: EditorState,
-  pos: number,
-  components: ReadonlyMap<string, Params>,
-): Completion[] | null {
+/** カーソルが set か content の name の値にあるときの、渡す先の候補。ほかの場所では null */
+function listTargetNames(state: EditorState, pos: number, { components, slots }: CompletionScope): Completion[] | null {
   const isUse = (node: SyntaxNode) => isElement(node) && nameOf(state, node) === "use";
 
   const inner = syntaxTree(state).resolveInner(pos, -1);
   const attr = closest(inner, ({ name }) => name === "Attribute")?.getChild("AttributeName");
-  const set = closest(inner, isElement);
-  if (!attr || state.sliceDoc(attr.from, attr.to) !== "name" || !set || nameOf(state, set) !== "set") return null;
-  const use = closest(set.parent, isUse);
-  const params = use && components.get((readAttr(state, use, "component") ?? "").replace(/\s+/g, " ").trim());
-  if (!params) return [];
+  const target = closest(inner, isElement);
+  const element = target && nameOf(state, target);
+  if (!attr || state.sliceDoc(attr.from, attr.to) !== "name" || (element !== "set" && element !== "content")) return null;
+  const use = closest(target!.parent, isUse);
+  if (!use) return [];
+  const component = (readAttr(state, use, "component") ?? "").replace(/\s+/g, " ").trim();
+  const names: [name: string, detail?: string][] =
+    element === "set"
+      ? [...(components?.get(component) ?? [])].map(([name, param]) => [name, describeParam(param)])
+      : (slots?.get(component) ?? []).map((name) => [name]);
 
-  // 書きかけの set が閉じていないと、後ろの set はその中にあるように読まれるため、深さによらず集める
+  // 書きかけの要素が閉じていないと、後ろの要素はその中にあるように読まれるため、深さによらず集める
   const written = new Set<string>();
   use.cursor().iterate(({ node }) => {
-    if (!isElement(node) || node.from === set.from || nameOf(state, node) !== "set") return;
-    if (closest(node.parent, isUse)?.from === use.from) written.add(readAttr(state, node, "name")?.trim() ?? "");
+    if (!isElement(node) || node.from === target!.from || nameOf(state, node) !== element) return;
+    if (closest(node.parent, isUse)?.from === use.from) written.add((readAttr(state, node, "name") ?? "").replace(/\s+/g, " ").trim());
   });
-  return [...params]
+  return names
     .filter(([name]) => !written.has(name))
-    .map(([name, param], i) => ({
+    .map(([name, detail], i) => ({
       label: `"${escapeAttr(name)}"`,
       type: "constant",
-      detail: describeParam(param),
+      detail,
       // 宣言した順に並べる
       boost: -Math.min(i, 99),
     }));
 }
 
 /** 要素と属性の定義から、コード補完の候補を作る */
-export function createCompletionSource({ root, components, folders }: CompletionScope): CompletionSource {
+export function createCompletionSource(scope: CompletionScope): CompletionSource {
+  const { root, components, folders } = scope;
   const listValues = (name: string, attr: string, spec: AttrSpec) => {
     if (name === "use" && attr === "component") return components ? [...components.keys()].map(escapeAttr) : [];
-    // 実際の候補は、呼び出している共通部品から listSetNames で作る
-    if (name === "set" && attr === "name") return [""];
+    // 実際の候補は、呼び出している共通部品から listTargetNames で作る
+    if ((name === "set" || name === "content") && attr === "name") return [""];
     if (name === root && attr === "folder") return folders.map(escapeAttr);
     return spec.kind === "enum" ? spec.values : undefined;
   };
@@ -102,7 +106,8 @@ export function createCompletionSource({ root, components, folders }: Completion
       name,
       top: name === root,
       completion: isElementName(name) ? describe(ELEMENT_DOCS[name].summary) : undefined,
-      children: spec.children,
+      // 画面には差し込み口を書けない
+      children: root === "screen" ? spec.children.filter((child) => child !== "slot") : spec.children,
       attributes: Object.entries(spec.attrs)
         // 1画面のファイルでは、フォルダーに分けない
         .filter(([attr]) => components !== null || attr !== "folder")
@@ -116,10 +121,10 @@ export function createCompletionSource({ root, components, folders }: Completion
   const complete = completeFromSchema(elements, []);
   return (context) => {
     let found = complete(context) as CompletionResult | null;
-    const setNames = found && components && listSetNames(context.state, context.pos, components);
-    if (found && setNames) {
-      if (setNames.length === 0) return null;
-      found = { ...found, options: setNames };
+    const names = found && components && listTargetNames(context.state, context.pos, scope);
+    if (found && names) {
+      if (names.length === 0) return null;
+      found = { ...found, options: names };
     }
     const unusable = [...unusableInItem(context.state, context.pos), ...unusableInFor(context.state, context.pos)];
     const result = found && {

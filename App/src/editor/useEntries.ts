@@ -22,6 +22,8 @@ export interface EntryView {
   broken: boolean;
   /** 共通部品に渡せる値 */
   params: Params;
+  /** 共通部品の、名前の付いた差し込み口 */
+  slots: readonly string[];
   diagnostics: Diagnostic[];
 }
 
@@ -47,7 +49,7 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
     const sources = listSources();
     const results = parse(sources, project.value !== null);
     items.value = sources.map(({ id, kind, code: source }) => {
-      const { name, folder, fileTitle, screen, params, diagnostics } = results.get(id)!;
+      const { name, folder, fileTitle, screen, params, slots, diagnostics } = results.get(id)!;
       return {
         id,
         kind,
@@ -58,6 +60,7 @@ export function useEntries({ code, text, project, selected, unsplit, revision }:
         screen: screen ?? previous.get(id) ?? null,
         broken: screen === null,
         params,
+        slots,
         diagnostics,
       };
     });

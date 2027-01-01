@@ -37,6 +37,10 @@ interface NodeBase {
   gapBefore?: number;
   /** `use` で呼び出した共通部品の名前。中の部品の位置は、共通部品のコードのもの */
   component?: string;
+  /** 差し込み口なら、その名前。なければ空文字。中身は、何も渡されなかったときに表示するもの */
+  slot?: string;
+  /** 差し込んだ部品なら、囲んでいる `use` を何段さかのぼった所のコードに書いたものか */
+  slotted?: number;
   /** 格子のくり返しやセルの文字のために補った部品。コードには書かれていない */
   generated?: true;
 }
@@ -328,6 +332,8 @@ export interface Dialog extends Layout {
   span: Span;
   /** 共通部品に入れたものなら、呼び出した `use` の位置。span は共通部品のコードのもの */
   use?: Span;
+  /** 何段の `use` を通って呼び出したか */
+  useDepth?: number;
   /** プレビューで選ぶときの名前。省略時は空文字 */
   name: string;
   /** 書き出すファイル名に、名前の代わりに使う文字。省略時は空文字 */

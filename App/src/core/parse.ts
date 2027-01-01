@@ -31,6 +31,7 @@ import type {
 import { countDays, formatTime, DEFAULT_HOUR_HEIGHT, layBars, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide, splitByDay, DAY_MINUTES } from "./schedule";
 import type { LongEvent, Period, WeekStart, WeekdayStyle } from "./schedule";
 import { findItems, hasSelectable, selectItem } from "./selectItem";
+import { closeSlots, fillSlots } from "./slots";
 import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 import type { ElementSpec } from "./spec";
 import {
@@ -67,6 +68,8 @@ function describeMisplaced(name: string): string {
   if (name === "use") return "<use> はここには書けません";
   if (name === "param") return "<param> は <component> の直下にだけ書けます";
   if (name === "set") return "<set> は <use> の中にだけ書けます";
+  if (name === "slot") return "<slot> は、<component> の中の、部品を並べられる所にだけ書けます";
+  if (name === "content") return "<content> は <use> の直下にだけ書けます";
   if (name === "project") return "<project> は .wfproj の最上位にだけ書けます";
   if (name === "component") return "<component> は <project> の直下にだけ書けます";
   if (!Object.hasOwn(ELEMENTS, name)) return `<${name}> という要素はありません`;
@@ -133,6 +136,8 @@ export type FindComponent = (name: string) => CallableComponent | "unknown" | "b
 
 export interface CallableComponent {
   params: Params;
+  /** 差し込み口の名前。名前のないものは空文字 */
+  slots: ReadonlySet<string>;
   /** 値を渡したときの中身、中のくり返しの回数、渡したために出る誤り */
   call(passed: Values): { content: ComponentContent; turns: number; problems: Diagnostic[] };
 }
@@ -221,18 +226,19 @@ export function parseComponent(
 ): {
   content: ComponentContent | null;
   params: Params;
+  slots: ReadonlySet<string>;
   turns: number;
   preview: PreviewSize;
   diagnostics: Diagnostic[];
 } {
-  const { root, attrs, content, params, turns, diagnostics } = parseRoot(source, "component", find, passed);
+  const { root, attrs, content, params, slots, turns, diagnostics } = parseRoot(source, "component", find, passed);
   const width = attrs?.get("previewWidth");
   const height = attrs?.get("previewHeight") ?? "auto";
   const preview = {
     width: width === undefined ? null : Number(width),
     height: height === "auto" ? null : Number(height),
   };
-  return { content: root && content, params, turns, preview, diagnostics };
+  return { content: root && content, params, slots, turns, preview, diagnostics };
 }
 
 /** 読み取った <item> */
@@ -244,7 +250,7 @@ interface ItemSource {
   open: boolean;
 }
 
-type RootResult = { params: Params; turns: number; diagnostics: Diagnostic[] } & (
+type RootResult = { params: Params; slots: ReadonlySet<string>; turns: number; diagnostics: Diagnostic[] } & (
   | { root: null; attrs: null; content: null }
   | { root: XmlElement; attrs: Attrs; content: ComponentContent }
 );
@@ -257,7 +263,7 @@ function parseRoot(
 ): RootResult {
   const { root: written, errors } = parseXml(source, rootName);
   const failed = (diagnostics: Diagnostic[]) =>
-    ({ root: null, attrs: null, content: null, params: new Map(), turns: 0, diagnostics }) as const;
+    ({ root: null, attrs: null, content: null, params: new Map(), slots: new Set<string>(), turns: 0, diagnostics }) as const;
   if (!written) return failed(errors);
   if (written.name !== rootName) {
     const message = `最上位の要素は <${rootName}> にしてください（現在は <${written.name}>）`;
@@ -272,6 +278,9 @@ function parseRoot(
   const fail = add("error");
   /** くり返した回数。呼び出した共通部品の中の分も足す */
   let turns = 0;
+  /** 読み取った差し込み口の名前。書いた順に並ぶ */
+  const slots = new Set<string>();
+  let insideSlot = false;
 
   /** 共通部品の param を読む。param は部品ではないため除く */
   function takeParams(component: XmlElement): { root: XmlElement; params: Params } {
@@ -328,6 +337,8 @@ function parseRoot(
         add(child, [readPart(child, child.name)]);
       } else if (child.name === "use") {
         add(child, placeUse(child));
+      } else if (child.name === "slot" && rootName === "component") {
+        add(child, readSlot(child));
       } else {
         warn(child.nameSpan, describeMisplaced(child.name));
       }
@@ -335,17 +346,62 @@ function parseRoot(
     return nodes;
   }
 
+  /** 差し込み口を、呼び出した側で中身と入れ替えるための目印にする */
+  function readSlot(element: XmlElement): WfNode[] {
+    const attrs = readAttrs(element, PROJECT_SPECS.slot);
+    if (turnOf(element.span) || insideSlot) {
+      warn(element.nameSpan, `<${insideSlot ? "slot" : "for"}> の中に <slot> は書けません`);
+      return [];
+    }
+    const name = normalize(attrs.get("name") ?? "");
+    if (slots.has(name)) {
+      warn(attrSpan(element, "name"), `${name === "" ? "名前のない" : `「${name}」という`} <slot> が、ほかにもあります。最初のものを使います`);
+      return [];
+    }
+    slots.add(name);
+    insideSlot = true;
+    const children = readChildren(element);
+    insideSlot = false;
+    return [
+      {
+        type: "column",
+        direction: "column",
+        span: element.span,
+        slot: name,
+        ...readSize(new Map(), { width: "fill" }),
+        margin: parseEdges("0")!,
+        ...readLayout(new Map()),
+        children,
+      },
+    ];
+  }
+
+  /** 差し込む中身を、名前ごとに読む。名前のない差し込み口には、use に直接書いた部品を入れる */
+  function readContents(element: XmlElement) {
+    const contents = new Map<string, { nodes: WfNode[]; span: Span }>();
+    const direct = element.children.filter((child) => child.kind === "text" || (child.name !== "set" && child.name !== "content"));
+    const nodes = readChildren({ ...element, children: direct });
+    const first = direct.find((child) => child.kind === "element");
+    if (first) contents.set("", { nodes, span: first.nameSpan });
+    for (const content of childrenNamed(element, "content")) {
+      const name = normalize(readAttrs(content, PROJECT_SPECS.content).get("name") ?? "");
+      const nodes = readChildren(content);
+      const span = attrSpan(content, "name");
+      if (name === "") warn(span, "「name」に、<slot> の名前を書いてください。名前のない <slot> には、<use> に直接書いた部品が入ります");
+      else if (contents.has(name)) warn(span, `「${name}」に渡す <content> が、ほかにもあります。最初のものを使います`);
+      else contents.set(name, { nodes, span });
+    }
+    return contents;
+  }
+
   /** use が呼び出す共通部品。使えなければ null */
   function readUse(element: XmlElement) {
     const attrs = readAttrs(element, PROJECT_SPECS.use);
-    for (const child of element.children) {
-      if (child.kind === "element" && child.name === "set") {
-        readAttrs(child, PROJECT_SPECS.set);
-        warnContent(child);
-      } else if (child.kind === "element" || child.text.trim() !== "") {
-        warn(child.kind === "element" ? child.nameSpan : child.span, "<use> の中に書けるのは <set> だけです");
-      }
+    for (const set of childrenNamed(element, "set")) {
+      readAttrs(set, PROJECT_SPECS.set);
+      warnContent(set);
     }
+    const contents = readContents(element);
     const name = normalize(attrs.get("component") ?? "");
     if (name === "") {
       fail(element.nameSpan, "「component」に、共通部品の名前を書いてください");
@@ -356,6 +412,12 @@ function parseRoot(
     if (typeof component === "string") {
       fail(span, `「${name}」${COMPONENT_PROBLEMS[component]}`);
       return null;
+    }
+    const given = new Map<string, WfNode[]>();
+    for (const [slot, { nodes, span }] of contents) {
+      if (component.slots.has(slot)) given.set(slot, nodes);
+      else if (slot !== "") warn(span, `「${name}」に「${slot}」という <slot> はありません`);
+      else warn(span, `「${name}」に名前のない <slot> がないため、<use> に直接書いた部品は表示されません`);
     }
     const passed = readSets(element, name, component.params, warn);
     for (const [param, { initial }] of component.params) {
@@ -373,7 +435,10 @@ function parseRoot(
       const rest = problems.length > 1 ? `（ほか${problems.length - 1}件）` : "";
       warn(span, `「${name}」に渡した値で、中に誤りが出ます。${problems[0].message}${rest}`);
     }
-    return { name, attrs, content: applySelected(element, attrs, name, content) };
+    if (component.slots.size === 0) return { name, attrs, content: applySelected(element, attrs, name, content) };
+    // selected は、差し込んだ中身には効かない
+    const selected = applySelected(element, attrs, name, closeSlots(content, given));
+    return { name, attrs, content: fillSlots(selected, given) };
   }
 
   /** use の selected で名前を指定された項目を、共通部品の menu か tabs で選択中にする */
@@ -667,9 +732,11 @@ function parseRoot(
           : { text, span: child.span };
         continue;
       }
-      flush(isPart(child.name) || child.name === "use");
+      const isSlot = child.name === "slot" && rootName === "component";
+      flush(isPart(child.name) || child.name === "use" || isSlot);
       if (isPart(child.name)) children.push(readPart(child, child.name));
       else if (child.name === "use") children.push(...placeUse(child));
+      else if (isSlot) children.push(...readSlot(child));
       else warn(child.nameSpan, describeMisplaced(child.name));
     }
     flush(false);
@@ -1199,7 +1266,7 @@ function parseRoot(
             if (!use.attrs.has(name)) continue;
             warn(attrSpan(child, name), `<dialog> を入れた共通部品の呼び出しでは、「${name}」は使えません`);
           }
-          dialogs.push(...use.content.dialogs.map((dialog) => ({ ...dialog, use: child.span })));
+          dialogs.push(...use.content.dialogs.map((dialog) => ({ ...dialog, use: child.span, useDepth: (dialog.useDepth ?? 0) + 1 })));
           places.push(child.nameSpan);
         } else if (use) {
           add(child, [placeParts(child, use)]);
@@ -1256,5 +1323,5 @@ function parseRoot(
   }
   const content = { ...readLayout(attrs), children, dialogs };
   const diagnostics = mergeTurns(found).sort((a, b) => a.from - b.from);
-  return { root, attrs, content, params, turns, diagnostics };
+  return { root, attrs, content, params, slots, turns, diagnostics };
 }

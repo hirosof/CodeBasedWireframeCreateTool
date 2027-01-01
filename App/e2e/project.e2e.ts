@@ -207,6 +207,24 @@ test("渡した値を表示し、誤りは呼び出した画面に出す", async
   await expect(app.preview.getByText("買い物用")).toBeVisible();
 });
 
+test("共通部品だけの表示では、空の差し込み口を枠で示す。画面には出さない", async ({ app }) => {
+  await app.paste(`<project version="1" name="差し込み">
+    <component name="枠" previewWidth="400"><slot name="左側" /><slot><text>代わりの文</text></slot><slot name="下" /></component>
+    <screen name="一覧" width="400" height="300"><use component="枠"><content name="下"><text>下の文</text></content></use></screen>
+</project>`);
+  await expect(app.preview.getByText("下の文")).toBeVisible();
+  await expect(app.preview.getByText("代わりの文")).toBeVisible();
+  await expect(app.preview.locator(".wf-slot")).toHaveCount(0);
+  await expect(app.problems).toContainText("問題はありません");
+
+  await entries(app).filter({ hasText: "枠" }).click();
+  await expect(app.preview.getByText("差し込み口：左側", { exact: true })).toBeVisible();
+  await expect(app.preview.getByText("差し込み口：下", { exact: true })).toBeVisible();
+  await expect(app.preview.getByText("代わりの文")).toBeVisible();
+  const box = (await app.preview.locator(".wf-slot").first().boundingBox())!;
+  expect(box.height).toBeGreaterThan(20);
+});
+
 test("set の name に、渡せる値を補完で選べる", async ({ app, page }) => {
   await app.paste(`<project version="1" name="値">
     <component name="確認">

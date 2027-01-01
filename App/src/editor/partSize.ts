@@ -6,7 +6,7 @@ const round = (value: number) => Math.round(value * 10) / 10;
 
 const nameOf = (part: DrawnPart) => {
   if (!("type" in part)) return "dialog";
-  return "component" in part && part.component !== undefined ? `use「${part.component}」` : part.type;
+  return "component" in part && part.component !== undefined ? `use「${part.component}」` : "slot" in part && part.slot !== undefined ? "slot" : part.type;
 };
 
 /**

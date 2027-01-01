@@ -55,6 +55,12 @@ export function findTab(path: readonly EventTarget[]): { key: string; index: num
   return { key: part.viewKey, index: [...heading.parentElement!.children].indexOf(heading) };
 }
 
+const isUse = (part: DrawnPart) => "component" in part && part.component !== undefined;
+/** 差し込んだ部品を書いたコードまで、何段さかのぼるか */
+const levelsUp = (part: DrawnPart) => ("slotted" in part && part.slotted) || 0;
+/** 一番手前の dialog を書いたコードまでの、use の段数。画面に直接書いていれば0 */
+const depthOf = (layers: readonly Dialog[]) => layers.reduce((sum, { useDepth = 0 }) => sum + useDepth, 0);
+
 /** コードで、部品を書いた場所 */
 export interface PartSource {
   span: Span;
@@ -64,20 +70,25 @@ export interface PartSource {
 
 /**
  * イベントの起きた場所の部品を、今の画面のコードで書いた場所。部品がなければ null。
- * 共通部品の中なら、一番外側の use の場所にする。
+ * 共通部品の中なら、一番外側の use の場所にする。共通部品に差し込んだ部品なら、それ自身の場所になる。
  */
 export function findSource(path: readonly EventTarget[], layers: readonly Dialog[]): PartSource | null {
   const parts = path.flatMap((target) => (target instanceof Element && drawn.get(target)) || []);
   if (parts.length === 0) return null;
   // 触れられるのは、一番手前の dialog だけ
+  let depth = depthOf(layers);
+  /** 画面に書いた、一番内側の部品 */
+  let found: PartSource | null = null;
+  for (const part of [...parts].reverse()) {
+    depth -= levelsUp(part);
+    if (depth === 0) {
+      const isText = part === parts[0] && "type" in part && part.type === "text" && part.generated === true;
+      if (isText || isWritten(part)) found = { span: part.span, isText };
+    }
+    if (isUse(part)) depth++;
+  }
   const called = layers.find(({ use }) => use)?.use;
-  if (called) return { span: called, isText: false };
-  const use = [...parts].reverse().find((part) => "component" in part);
-  if (use) return { span: use.span, isText: false };
-  const [inner] = parts;
-  if ("type" in inner && inner.type === "text" && inner.generated) return { span: inner.span, isText: true };
-  const written = parts.find(isWritten);
-  return written ? { span: written.span, isText: false } : null;
+  return found ?? (called ? { span: called, isText: false } : null);
 }
 
 /**
@@ -89,24 +100,25 @@ export function findPartsAt(root: ParentNode, layers: readonly Dialog[], positio
   const top = layers.at(-1);
   const area = top ? [...root.querySelectorAll(".wf-dialog")].at(-1) : root.querySelector(".wf-screen-body");
   if (!area) return [];
-  // 共通部品から来た dialog の中の位置は、共通部品のコードのもの
+  // 共通部品から来た dialog は、画面のコードでは use の場所にある。差し込んだ部品だけは、画面のコードに書いてある
   const called = layers.findIndex(({ use }) => use);
-  if (called >= 0) return called === layers.length - 1 && inside(layers[called].use!) ? [area] : [];
+  if (called >= 0 && !inside(layers[called].use!)) return [];
   // 表示していない dialog の中
-  if (top?.dialogs.some(({ use, span }) => inside(use ?? span))) return [];
+  if (called < 0 && top?.dialogs.some(({ use, span }) => inside(use ?? span))) return [];
 
-  /** 共通部品の中に描いたもの */
-  const foreign = new Set<Element>();
+  const base = depthOf(layers);
+  /** 中に描いたものの、use の段数 */
+  const depths = new Map<Element, number>();
   let best = -1;
   let found: Element[] = [];
   for (const element of [...(top ? [area] : []), ...area.querySelectorAll(".wf-cell, .wf-day, .wf-event-timed")]) {
     const outer = element.parentElement?.closest(".wf-cell");
-    const caller = outer && drawn.get(outer);
-    if (outer && (foreign.has(outer) || (caller && "component" in caller))) {
-      foreign.add(element);
-      continue;
-    }
     const part = drawn.get(element);
+    if (!part) continue;
+    const depth = ((outer && depths.get(outer)) ?? base) - levelsUp(part);
+    depths.set(element, depth + (isUse(part) ? 1 : 0));
+    // 共通部品の中の位置は、共通部品のコードのもの
+    if (depth !== 0) continue;
     if (!isWritten(part) || !inside(part.span) || ("passing" in part && part.passing)) continue;
     // 内側の部品ほど、後から始まる
     if (part.span.from > best) {
@@ -115,5 +127,5 @@ export function findPartsAt(root: ParentNode, layers: readonly Dialog[], positio
     }
     if (part.span.from === best) found.push(element);
   }
-  return found;
+  return found.length === 0 && called >= 0 && called === layers.length - 1 ? [area] : found;
 }
