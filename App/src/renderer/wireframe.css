@@ -828,7 +828,10 @@
 }
 
 .wf-event-timed {
-  position: absolute;
+  /* 後に描くため、時刻の線と列の線の上に重なる */
+  position: relative;
+  /* 高さは時刻で決め、文字では変えない */
+  min-height: 0;
   white-space: pre-line;
 }
 
@@ -886,6 +889,7 @@
 }
 
 .wf-hours {
+  grid-area: 1 / 1 / -1;
   position: relative;
 }
 

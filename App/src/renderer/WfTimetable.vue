@@ -2,18 +2,37 @@
 import { computed } from "vue";
 import type { CSSProperties } from "vue";
 import type { TimetableEvent, TimetableNode } from "../core/model";
-import { formatTime } from "../core/schedule";
+import { commonUnit, DEFAULT_HOUR_HEIGHT, formatTime } from "../core/schedule";
+import { EVENT_GAP } from "./guides";
+import { bindPart } from "./parts";
 
 const props = defineProps<{ node: TimetableNode }>();
 
 const columns = computed(() => ({
   gridTemplateColumns: `48px repeat(${Math.max(props.node.lanes.length, 1)}, minmax(0, 1fr))`,
 }));
+const total = computed(() => props.node.to - props.node.from);
+/** 行の長さ（分）。予定の始まりと終わりが、行の境目に来る */
+const unit = computed(() =>
+  commonUnit([total.value, ...props.node.lanes.flatMap(({ events }) => events.flatMap(({ from, to }) => [from - props.node.from, to - props.node.from]))]),
+);
+/**
+ * 行を同じ高さの格子にする。auto では、文字が一番収まりにくい予定に合わせて、全部の行が同じだけ高くなる。
+ * 数値では、格子の高さが決まっているため、予定の文字では変わらない
+ */
+const bodyStyle = computed((): CSSProperties => {
+  const { hourHeight } = props.node;
+  return {
+    ...columns.value,
+    gridTemplateRows: `repeat(${total.value / unit.value}, minmax(0, 1fr))`,
+    height: hourHeight === "auto" ? undefined : `${(total.value * hourHeight) / 60}px`,
+  };
+});
 const hasTitle = computed(() => props.node.lanes.some(({ title }) => title !== ""));
 const hasAllDay = computed(() => props.node.lanes.some(({ allDay }) => allDay.length > 0));
 
-const toPx = (minutes: number) => (minutes * props.node.hourHeight) / 60;
-const topOf = (minutes: number) => toPx(minutes - props.node.from);
+const topOf = (time: number) => `${((time - props.node.from) * 100) / total.value}%`;
+const lineOf = (time: number) => (time - props.node.from) / unit.value + 1;
 /** 表示する範囲の中の、ちょうどの時刻 */
 const hours = computed(() => {
   const { from, to } = props.node;
@@ -21,12 +40,11 @@ const hours = computed(() => {
   return Array.from({ length: Math.ceil((to - first) / 60) }, (_, i) => first + i * 60);
 });
 
-/** 線と、隣の予定から離して置く */
-const eventStyle = ({ from, to, index, count }: TimetableEvent): CSSProperties => ({
-  top: `${topOf(from) + 1}px`,
-  height: `${Math.max(toPx(to - from) - 3, 1)}px`,
-  left: `calc(${(index * 100) / count}% + 2px)`,
-  width: `calc(${100 / count}% - 4px)`,
+/** 列の左の線（1px）と、隣の予定から離して置く */
+const eventStyle = ({ from, to, index, count }: TimetableEvent, lane: number): CSSProperties => ({
+  gridArea: `${lineOf(from)} / ${lane + 2} / ${lineOf(to)}`,
+  margin: `1px 0 ${EVENT_GAP - 1}px calc((100% - 1px) * ${index / count} + 3px)`,
+  width: `calc((100% - 1px) / ${count} - 4px)`,
 });
 </script>
 
@@ -47,19 +65,23 @@ const eventStyle = ({ from, to, index, count }: TimetableEvent): CSSProperties =
           >{{ event.text }}</div>
         </div>
       </div>
-      <div class="wf-timetable-row wf-timetable-body" :style="{ ...columns, height: `${toPx(node.to - node.from)}px` }">
+      <div class="wf-timetable-row wf-timetable-body" :style="bodyStyle">
+        <div v-if="node.hourHeight === 'auto'" class="wf-hours" :style="{ height: `${(total * DEFAULT_HOUR_HEIGHT) / 60}px` }"></div>
         <div class="wf-hours">
-          <div v-for="hour in hours" :key="hour" class="wf-hour" :style="{ top: `${topOf(hour)}px` }">{{ formatTime(hour) }}</div>
+          <div v-for="hour in hours" :key="hour" class="wf-hour" :style="{ top: topOf(hour) }">{{ formatTime(hour) }}</div>
         </div>
-        <div v-for="hour in hours.filter((time) => time > node.from)" :key="hour" class="wf-hour-line" :style="{ top: `${topOf(hour)}px` }"></div>
-        <div v-for="(lane, i) in node.lanes" :key="i" class="wf-lane">
+        <div v-for="hour in hours.filter((time) => time > node.from)" :key="hour" class="wf-hour-line" :style="{ top: topOf(hour) }"></div>
+        <!-- 予定を格子に直接置き、どの列の予定でも行が高くなるようにする -->
+        <template v-for="(lane, i) in node.lanes" :key="i">
+          <div class="wf-lane" :style="{ gridArea: `1 / ${i + 2} / -1` }"></div>
           <div
             v-for="(event, e) in lane.events"
             :key="e"
+            :ref="(element) => bindPart(element, { type: 'event', span: event.span, minutes: event.to - event.from })"
             :class="['wf-event wf-event-timed', { 'wf-primary': event.primary }]"
-            :style="eventStyle(event)"
+            :style="eventStyle(event, i)"
           >{{ event.text }}</div>
-        </div>
+        </template>
       </div>
     </div>
   </div>

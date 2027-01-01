@@ -152,6 +152,13 @@ describe("文字の中の br", () => {
     );
   });
 
+  it("br が2つ以上あれば、短くても改行する。表のセルは1行のままにする", () => {
+    const formatted = "<screen>\n    <text>\n        a<br />\n        <br />\n        b\n    </text>\n</screen>";
+    expect(format("<screen><text>a<br/><br/>b</text></screen>")).toBe(formatted);
+    expect(format(formatted)).toBe(formatted);
+    expect(format("<table><tr><td>a<br/>b<br/>c</td></tr></table>")).toContain("<td>a<br />b<br />c</td>");
+  });
+
   it("100文字を超えたら、br の後で改行する", () => {
     check(
       `<screen><text>${long}<br/>${long}<br/><br/>b</text></screen>`,

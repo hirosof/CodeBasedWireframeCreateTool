@@ -238,6 +238,8 @@ export interface CalendarEvent extends EventContent {
 export interface CalendarDay {
   date: number;
   selected: boolean;
+  /** <day> の位置。書いていない日は null */
+  span: Span | null;
   children: (CalendarEvent | WfNode)[];
 }
 
@@ -252,6 +254,7 @@ export interface CalendarNode extends NodeBase {
 }
 
 export interface TimetableEvent extends EventContent {
+  span: Span;
   /** 0:00 からの分。表示する範囲で切ったもの */
   from: number;
   to: number;
@@ -271,7 +274,8 @@ export interface TimetableNode extends NodeBase {
   /** 0:00 からの分 */
   from: number;
   to: number;
-  hourHeight: number;
+  /** 1時間の高さ（px）。auto は、予定の文字がすべて収まる高さ */
+  hourHeight: number | "auto";
   lanes: TimetableLane[];
 }
 

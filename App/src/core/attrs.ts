@@ -60,6 +60,8 @@ function describeProblem(spec: AttrSpec, value: string): string | null {
       return parseTime(value) === null ? "「9:00」のように、0:00〜24:00の時刻を書いてください" : null;
     case "cellHeight":
       return value === "fill" || NUMBER.test(value) ? null : "0以上の数値か fill で指定してください";
+    case "hourHeight":
+      return value === "auto" || (/^\d+$/.test(value) && Number(value) >= 1) ? null : "1以上の整数か auto で指定してください";
     case "enum":
       return spec.values.includes(value) ? null : `使える値は ${spec.values.join("、")} です`;
   }

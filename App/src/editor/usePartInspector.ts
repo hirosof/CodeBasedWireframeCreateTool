@@ -2,7 +2,9 @@ import { useEventListener, useMediaQuery } from "@vueuse/core";
 import { ref, shallowRef, watch } from "vue";
 import type { Ref } from "vue";
 import type { Dialog } from "../core/model";
+import { measureClipped, measureDays } from "../renderer/guides";
 import { drawnPart, findPart, findPartsAt, findSource } from "../renderer/parts";
+import type { DrawnPart } from "../renderer/parts";
 import { describePart } from "./partSize";
 
 /** 縮小した後の、画面の左上からの位置（px） */
@@ -47,6 +49,17 @@ interface Options {
   entry: () => unknown;
 }
 
+/** 大きさとは別に測る、カレンダーの日と予定の中身に必要な高さと、時間割の1時間の高さ */
+function measureExtra(element: Element, part: DrawnPart): number | undefined {
+  if (!(element instanceof HTMLElement) || !("type" in part)) return undefined;
+  if (part.type === "day") return measureDays([element])[0];
+  if (part.type === "timetable") {
+    const body = element.querySelector<HTMLElement>(".wf-timetable-body");
+    return body ? (body.offsetHeight * 60) / (part.to - part.from) : undefined;
+  }
+  return part.type === "event" ? (measureClipped(element) ?? undefined) : undefined;
+}
+
 /** 部品を調べるモード。マウスか指で選んだ部品か、コードのカーソルがある部品の大きさを出す */
 export function usePartInspector(options: Options) {
   // 開いていたかは保存しない
@@ -76,6 +89,8 @@ export function usePartInspector(options: Options) {
     const origin = options.origin();
     const body = options.body.value;
     if (pointed && !pointed.isConnected) pointed = null;
+    // <day> を消した日のように、要素が残ったまま部品でなくなれば、外側の部品にする
+    while (pointed && !drawnPart(pointed)) pointed = pointed.parentElement;
     const elements = (pointed ? [pointed] : atCursor).filter((element) => element.isConnected);
     const part = elements.length > 0 ? drawnPart(elements[0]) : undefined;
     if (!active.value || !origin || !body || !part) {
@@ -98,7 +113,7 @@ export function usePartInspector(options: Options) {
       frames,
       pressable: usable && byMouse && pointed !== null,
       hasButton: usable && !byMouse && (touchScreen.value || pointed !== null),
-      text: describePart(part, (right - left) / scale, (bottom - top) / scale, elements.length),
+      text: describePart(part, (right - left) / scale, (bottom - top) / scale, elements.length, measureExtra(elements[0], part)),
       // スクロールバーの分を除く
       visible: place({
         left: view.left,

@@ -846,7 +846,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       weekday: { summary: "見出しの曜日の形。`long` は「12（月曜日）」、`none` は「12」", omitted: "`short`（「12（月）」）" },
       start: { summary: "表示する最初の時刻", omitted: "`9:00`" },
       end: { summary: "表示する最後の時刻", omitted: "`18:00`" },
-      hourHeight: { summary: "1時間の高さ", omitted: "48" },
+      hourHeight: { summary: "1時間の高さ。`auto` は、予定の文字がすべて収まるまで、表全体を高くする", omitted: "48" },
     },
     notes: [
       "日付の列は、`date` と `days` で作ります。見出しは自動で並びます。予定のある日だけを `<day>` で書きます。",
@@ -854,6 +854,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "予定は `<event>` に時刻を書きます。位置と高さは、自動で決まります。",
       "時刻のない `<event>` は、終日の予定として上の欄に置きます。",
       "時間が重なる予定は、横に並べます。",
+      "高さは、時間の範囲と `hourHeight` で決まります。`height=\"fill\"` を書いても、予定表は伸びません。",
+      "短い予定に何行も書くと、`hourHeight=\"auto\"` では表がとても高くなります。画面に収めたいときは、数値で書くか、文字を減らします。",
       "「1限」「2限」のような学校の時間割は、`<table>` で書きます。",
     ],
     examples: [
@@ -1091,7 +1093,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "`<calendar>` の中と、終日の予定では、1行に収まらない文字を「…」で省きます。",
-      "時刻を書いた予定では、文字を折り返します。高さは時刻で決まり、収まらない文字は切れます。",
+      "時刻を書いた予定では、文字を折り返します。高さは時刻で決まり、収まらない文字は切れます。切らないようにするには、`<timetable>` の `hourHeight` を大きくするか、`auto` にします。",
       "何日も続く予定は、日ごとに書きます。",
     ],
     examples: [
@@ -1306,6 +1308,8 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "中身を入れた `<column>` と同じように並びます。",
       "`<dialog>` を入れた共通部品は、`<screen>` か `<dialog>` の直下にだけ置けます。`width`・`height`・`margin` は使えません。",
       "共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。中で呼び出した、別の共通部品のメニューにも届きます。",
+      "`selected` の項目は、`<menu>` と `<tabs>` の両方から探します。同じ名前の項目が複数あると警告し、最初のものを選択中にします。両方を変えるときは、片方を `<param>` で渡します。",
+      "中に `height=\"fill\"` の部品があっても、`<use>` にも `height=\"fill\"` を書かないと、残りいっぱいには広がりません。",
       "`<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。",
       "中の文字や値を変えるには、`<set>` で値を渡します。",
     ],
@@ -1717,6 +1721,8 @@ function describeValues(spec: AttrSpec): string {
       return "時刻（例: `9:00`）";
     case "cellHeight":
       return "数値（px） / `fill`";
+    case "hourHeight":
+      return "整数（1以上） / `auto`";
     case "enum":
       return spec.values.map((value) => `\`${value}\``).join(" / ");
   }

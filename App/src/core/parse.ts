@@ -22,12 +22,13 @@ import type {
   TabPanel,
   TabsNode,
   TextAlign,
+  TimetableEvent,
   TimetableLane,
   TimetableNode,
   TitleAlign,
   WfNode,
 } from "./model";
-import { countDays, formatTime, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide } from "./schedule";
+import { countDays, formatTime, DEFAULT_HOUR_HEIGHT, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide } from "./schedule";
 import type { Period, WeekStart, WeekdayStyle } from "./schedule";
 import { findItems, hasSelectable, selectItem } from "./selectItem";
 import { DEVICES, ELEMENTS, PART_SPECS, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
@@ -708,7 +709,7 @@ function parseRoot(
       if (date > last) warn(attrSpan(owner, name), `${target!.year}年${target!.month}月に、${date}日はありません`);
     };
 
-    const written = new Map<number, CalendarDay["children"]>();
+    const written = new Map<number, Pick<CalendarDay, "span" | "children">>();
     for (const day of pickChildren(element, ["day"])) {
       const value = readAttrs(day, STRUCTURE_SPECS.day).get("date");
       const offset = day.attrs.find(({ name }) => name === "dateOffset");
@@ -721,7 +722,7 @@ function parseRoot(
       const date = Number(value);
       checkDate(day, "date", date);
       if (written.has(date)) warn(attrSpan(day, "date"), `${date}日の <day> が複数あります。最初のものを使います`);
-      else written.set(date, children);
+      else written.set(date, { span: day.span, children });
     }
 
     const selected = attrs.has("selected") ? Number(attrs.get("selected")) : null;
@@ -732,7 +733,7 @@ function parseRoot(
       weekdays: listWeekdays(weekStart, (attrs.get("weekday") ?? "short") as WeekdayStyle),
       weeks: (target ? listWeeks(target, weekStart) : []).map((week) =>
         week.map((date) =>
-          date === null ? null : { date, selected: date === selected, children: written.get(date) ?? [] },
+          date === null ? null : { date, selected: date === selected, ...(written.get(date) ?? { span: null, children: [] }) },
         ),
       ),
       cellHeight: cellHeight === undefined ? null : cellHeight === "fill" ? "fill" : Number(cellHeight),
@@ -747,9 +748,10 @@ function parseRoot(
       warn(span, `${written}。9:00〜18:00として扱います`);
       Object.assign(range, { from: 9 * 60, to: 18 * 60 });
     }
+    const hourHeight = attrs.get("hourHeight") ?? DEFAULT_HOUR_HEIGHT;
     return {
       ...range,
-      hourHeight: Number(attrs.get("hourHeight") ?? 48),
+      hourHeight: hourHeight === "auto" ? "auto" : Number(hourHeight),
       lanes: readLanes(element, attrs, range),
     };
   }
@@ -825,7 +827,7 @@ function parseRoot(
 
   function readEvents(element: XmlElement, range: Period): Omit<TimetableLane, "title"> {
     const allDay: EventContent[] = [];
-    const events: (EventContent & Period)[] = [];
+    const events: (EventContent & Period & Pick<TimetableEvent, "span">)[] = [];
     for (const child of pickChildren(element, ["event"])) {
       const { attrs, ...content } = readEvent(child);
       const isWritten = (name: string) => child.attrs.some((attr) => attr.name === name);
@@ -848,7 +850,7 @@ function parseRoot(
         }
         if (from < range.from) warn(attrSpan(child, "start"), `${shown} の中だけを描きます`);
         if (to > range.to) warn(attrSpan(child, "end"), `${shown} の中だけを描きます`);
-        events.push({ ...content, from: Math.max(from, range.from), to: Math.min(to, range.to) });
+        events.push({ ...content, span: child.span, from: Math.max(from, range.from), to: Math.min(to, range.to) });
       }
     }
     return { allDay, events: placeSideBySide(events) };

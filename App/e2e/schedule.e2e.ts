@@ -22,15 +22,18 @@ test("calendar は、幅を等分し、マスの高さをそろえ、長い予�
   expect((await boxOf(app.preview.locator(".wf-event"))).height).toBe(20);
 });
 
-test("calendar の中身が cellHeight を超えたら、その週だけ伸ばして印を出す", async ({ app }) => {
+test("calendar の中身が cellHeight を超えたら、その週だけ伸ばし、原因の日に印を出す", async ({ app }) => {
   await app.write(`<screen version="1" name="月" width="400" height="600">
-    <calendar month="2027-04" cellHeight="60"><day date="5"><for count="4"><event>a</event></for></day></calendar>
+    <calendar month="2027-04" cellHeight="60"><day date="5"><for count="4"><event>a</event></for></day><day date="6"><box height="fill" /></day></calendar>
 </screen>`);
   const cells = app.preview.locator(".wf-day");
   await expect(cells).toHaveCount(35);
   expect((await boxOf(cells.nth(0))).height).toBe(60);
   expect((await boxOf(cells.nth(8))).height).toBeGreaterThan(100);
-  await expect(app.preview.locator(".wf-day[data-stretched]")).toHaveCount(7);
+  // 残りを埋める部品は、週が伸びた分だけ広がっていても、原因ではない
+  expect((await boxOf(app.preview.locator(".wf-box"))).height).toBeGreaterThan(60);
+  await expect(app.preview.locator("[data-stretched]")).toHaveCount(1);
+  await expect(cells.nth(8)).toHaveAttribute("data-stretched");
 });
 
 test("timetable の日付の列は、見出しを並べ、書いた日に予定を置く", async ({ app }) => {
@@ -68,4 +71,35 @@ test("timetable の予定は、時刻の位置に置き、重なれば横に並�
   expect(line.y - body.y).toBe(60);
   // 収まらない文字は切り、印を出す
   await expect(app.preview.locator("[data-clipped]")).toHaveText(["4\n5"], { useInnerText: false });
+});
+
+test("hourHeight が auto の timetable は、一番収まりにくい予定に合わせて、全体を同じ割合で高くする", async ({ app }) => {
+  const write = (hourHeight: string, text: string) =>
+    app.write(`<screen version="1" name="週" width="648" height="auto">
+    <timetable start="9:00" end="15:00" hourHeight="${hourHeight}">
+        <lane title="a"><event start="9:00" end="10:00">朝会</event></lane>
+        <lane title="b"><event start="13:30" end="14:00">${text}</event></lane>
+    </timetable>
+</screen>`);
+  const body = app.preview.locator(".wf-timetable-body");
+  const heightOf = async () => (await boxOf(body)).height;
+  await write("48", "aaa<br /><br />444<br />666");
+  await expect(app.preview.locator("[data-clipped]")).toHaveCount(1);
+  expect(await heightOf()).toBe(288);
+
+  // 文字に68と、前後の予定との間隔に3が要る
+  await write("auto", "aaa<br /><br />444<br />666");
+  await expect.poll(heightOf).toBeCloseTo(142 * 6, 0);
+  await expect(app.problems).toContainText("問題はありません");
+  await expect(app.preview.locator("[data-clipped]")).toHaveCount(0);
+  const events = app.preview.locator(".wf-event-timed");
+  expect((await boxOf(events.nth(0))).height).toBeCloseTo(139, 0);
+  expect((await boxOf(events.nth(1))).y - (await boxOf(body)).y).toBeCloseTo(142 * 4.5 + 1, 0);
+  await app.preview.getByRole("button", { name: "調べる", exact: true }).click();
+  await body.hover({ position: { x: 10, y: 5 } });
+  await expect(app.preview.locator(".inspection .label")).toHaveText(/^timetable 648 × \d+(\.\d)?（hourHeight 142）$/);
+
+  // 短い予定だけなら、省略したときと同じ
+  await write("auto", "来客");
+  await expect.poll(heightOf).toBe(288);
 });

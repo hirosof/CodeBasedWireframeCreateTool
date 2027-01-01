@@ -258,3 +258,48 @@ test.describe("狭い画面", () => {
     await expect(labelOf(app)).toHaveText("box 800 × 100");
   });
 });
+
+test("破線の出たカレンダーの日と時間割の予定は、理由を出し、コードへ移れる", async ({ app }) => {
+  const xml = `<screen version="1" name="予定" width="703" height="700">
+<calendar month="2027-04" cellHeight="80">
+<day date="5"><event>会議</event></day>
+<day date="13"><text>短い</text></day>
+<day date="14"><box height="100" /></day>
+</calendar>
+<timetable start="9:00" end="11:00" hourHeight="40">
+<lane><event start="9:00" end="9:30">1<br />2</event></lane>
+</timetable>
+</screen>`;
+  await app.write(xml);
+  await toggle(app).click();
+  const cells = app.preview.locator(".wf-day");
+  const at = { position: { x: 60, y: 10 } };
+  await cells.nth(17).hover(at);
+  await expect(labelOf(app)).toHaveText("day 100.3 × 132（cellHeight 80、+52）");
+  await sameBox(framesOf(app), cells.nth(17));
+  // 同じ週の、原因でない日と、書いていない日
+  await cells.nth(16).hover(at);
+  await expect(labelOf(app)).toHaveText("day 100.3 × 132");
+  await cells.nth(15).hover(at);
+  await expect(labelOf(app)).toHaveText(/^calendar 703 × /);
+  await app.preview.locator(".wf-day .wf-box").hover();
+  await expect(labelOf(app)).toHaveText(/^box [\d.]+ × 100$/);
+
+  const event = app.preview.locator(".wf-event-timed");
+  await event.hover();
+  await expect(labelOf(app)).toHaveText("event 648 × 17（文字の高さ 36、+19、hourHeight 78 で収まる）");
+  await app.write(xml.replace('hourHeight="40"', 'hourHeight="78"'));
+  await event.hover();
+  await expect(labelOf(app)).toHaveText("event 648 × 36");
+  await expect(app.preview.locator("[data-clipped]")).toHaveCount(0);
+  await event.click();
+  await expect(app.preview.locator(".inspection .label")).toHaveText(/^event /);
+  await cells.nth(17).click(at);
+  await app.code.hover();
+  await expect(labelOf(app)).toHaveText(/^day .*cellHeight 80/);
+
+  // 日を書き換えると、前の日には残らない
+  await app.write(`<screen version="1" name="予定" width="703" height="700"><calendar month="2027-04" cellHeight="80"><day date="15" /></calendar></screen>`);
+  await cells.nth(17).hover(at);
+  await expect(labelOf(app)).toHaveText(/^calendar 703 × /);
+});

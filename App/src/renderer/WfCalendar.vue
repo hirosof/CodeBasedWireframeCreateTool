@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { CalendarNode } from "../core/model";
+import type { CalendarDay, CalendarNode } from "../core/model";
+import { bindPart } from "./parts";
+import type { DrawnDay } from "./parts";
 import type { Placement } from "./style";
 import WfPart from "./WfPart.vue";
 
@@ -17,6 +19,11 @@ const cellStyle = computed(() => {
   const { cellHeight } = props.node;
   return typeof cellHeight === "number" ? { minHeight: `${cellHeight}px`, "--wf-height": `${cellHeight}px` } : undefined;
 });
+/** 書いていない日は、カレンダー全体として調べる */
+const drawnDay = (day: CalendarDay | null): DrawnDay | null => {
+  const { cellHeight } = props.node;
+  return day?.span ? { type: "day", span: day.span, cellHeight: typeof cellHeight === "number" ? cellHeight : null } : null;
+};
 </script>
 
 <template>
@@ -26,6 +33,7 @@ const cellStyle = computed(() => {
       <div
         v-for="(day, d) in week"
         :key="d"
+        :ref="(element) => bindPart(element, drawnDay(day))"
         :class="['wf-day', { 'wf-sized': cellStyle }]"
         :style="cellStyle"
       >

@@ -24,6 +24,19 @@ it("縮んだ dialog は、指定した幅を添える", () => {
   expect(describePart(dialog('height="200"'), 390, 232)).toBe("dialog 390 × 232（指定 200、+32）");
 });
 
+it("カレンダーの日は、中身が超えたときだけ cellHeight を添える", () => {
+  const span = { from: 0, to: 0 };
+  expect(describePart({ type: "day", span, cellHeight: 80 }, 182.86, 132, 1, 132)).toBe("day 182.9 × 132（cellHeight 80、+52）");
+  expect(describePart({ type: "day", span, cellHeight: 80 }, 182.86, 132, 1, 80)).toBe("day 182.9 × 132");
+  expect(describePart({ type: "day", span, cellHeight: null }, 40, 30, 1, 30)).toBe("day 40 × 30");
+});
+
+it("時間割の予定は、文字が切れたときだけ足りない分を添える", () => {
+  const event = { type: "event", span: { from: 0, to: 0 }, minutes: 30 } as const;
+  expect(describePart(event, 200, 21)).toBe("event 200 × 21");
+  expect(describePart(event, 200, 47, 1, 68)).toBe("event 200 × 47（文字の高さ 68、+21、hourHeight 142 で収まる）");
+});
+
 it("共通部品は名前を、くり返しは個数を添える", () => {
   expect(describePart({ ...part("<column />"), component: "カード" }, 200, 120)).toBe("use「カード」 200 × 120");
   expect(describePart(part('<box height="20" />'), 191, 40, 13)).toBe("box 191 × 40（指定 20、+20、13個の1つ目）");

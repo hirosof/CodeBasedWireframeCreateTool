@@ -26,6 +26,8 @@ export type AttrSpec =
   | { kind: "time" }
   /** カレンダーのマスの高さ。数値か fill */
   | { kind: "cellHeight" }
+  /** 1時間の高さ。1以上の整数か auto */
+  | { kind: "hourHeight" }
   | { kind: "enum"; values: readonly string[] };
 
 export interface ElementSpec {
@@ -110,7 +112,7 @@ const PART_ATTRS: Record<WfNode["type"], Record<string, AttrSpec>> = {
     weekday: WEEKDAY,
     start: { kind: "time" },
     end: { kind: "time" },
-    hourHeight: { kind: "integer", min: 1 },
+    hourHeight: { kind: "hourHeight" },
   },
 };
 

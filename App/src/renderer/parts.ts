@@ -3,20 +3,39 @@ import type { Dialog, Span, WfNode } from "../core/model";
 /*
  * 描いた要素と、元の部品の対応。部品を調べるモードで使う。
  * 部品の大きさは、外枠の .wf-cell か、dialog の .wf-dialog が受け持つ。
+ * 破線が出るカレンダーの日と時間割の予定も、部品と同じように調べられる。
  */
 
-export type DrawnPart = WfNode | Dialog;
+/** カレンダーの、`<day>` を書いた日 */
+export interface DrawnDay {
+  type: "day";
+  span: Span;
+  /** マスの高さ（px）。数値で指定していなければ null */
+  cellHeight: number | null;
+}
+
+/** 時間割の、時刻のある予定 */
+export interface DrawnEvent {
+  type: "event";
+  span: Span;
+  /** 表示している長さ（分） */
+  minutes: number;
+}
+
+export type DrawnPart = WfNode | Dialog | DrawnDay | DrawnEvent;
 
 const drawn = new WeakMap<Element, DrawnPart>();
 
-/** 描くたびに呼び、要素に部品を結び付ける。取り除かれるときは要素が null になる */
-export function bindPart(element: unknown, part: DrawnPart) {
-  if (element instanceof Element) drawn.set(element, part);
+/** 描くたびに呼び、要素に部品を結び付ける。取り除かれるときは要素が null になる。部品でなくなれば null を渡す */
+export function bindPart(element: unknown, part: DrawnPart | null) {
+  if (!(element instanceof Element)) return;
+  if (part) drawn.set(element, part);
+  else drawn.delete(element);
 }
 export const drawnPart = (element: Element): DrawnPart | undefined => drawn.get(element);
 
 const isWritten = (part: DrawnPart | undefined): part is DrawnPart =>
-  part !== undefined && !("type" in part && part.generated);
+  part !== undefined && !("generated" in part && part.generated);
 
 /** イベントの起きた場所の、一番内側の部品。path は内側から並ぶ */
 export function findPart(path: readonly EventTarget[]): Element | null {
@@ -78,7 +97,7 @@ export function findPartsAt(root: ParentNode, layers: readonly Dialog[], positio
   const foreign = new Set<Element>();
   let best = -1;
   let found: Element[] = [];
-  for (const element of [...(top ? [area] : []), ...area.querySelectorAll(".wf-cell")]) {
+  for (const element of [...(top ? [area] : []), ...area.querySelectorAll(".wf-cell, .wf-day, .wf-event-timed")]) {
     const outer = element.parentElement?.closest(".wf-cell");
     const caller = outer && drawn.get(outer);
     if (outer && (foreign.has(outer) || (caller && "component" in caller))) {

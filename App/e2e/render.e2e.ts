@@ -90,6 +90,28 @@ test("AI 用の説明の「高さの目安」が、実際の高さに合う", as
   }
 });
 
+test("AI 用の説明の、カレンダーと時間割の高さの計算が、実際に合う", async ({ app }) => {
+  const guide: string = await readFile(new URL("../scripts/ai-guide.md", import.meta.url), "utf8");
+  const numbersOf = (start: string) =>
+    [...guide.split("\n").find((text) => text.startsWith(start))!.matchAll(/\d+/g)].map(([value]) => Number(value));
+  const [date, event, , three] = numbersOf("- 予定が収まる");
+  const [base, extra, , allDay] = numbersOf("- 日か見出しのある時間割");
+  expect(date + event * 3).toBe(three);
+  const events = (count: number) => "<event>予定</event>".repeat(count);
+  await app.write(`<screen version="1" name="予定" width="703" height="auto">
+    <calendar month="2027-04" cellHeight="1"><day date="5">${events(1)}</day><day date="12">${events(3)}</day></calendar>
+    <timetable date="2027-04-12" days="2" end="12:00" hourHeight="40" />
+    <timetable date="2027-04-12" days="2" end="12:00"><day date="12">${events(1)}</day><day date="13">${events(2)}</day></timetable>
+</screen>`);
+  const days = app.preview.locator(".wf-day");
+  await expect(days).toHaveCount(35);
+  expect((await boxOf(days.nth(7))).height).toBe(date + event);
+  expect((await boxOf(days.nth(14))).height).toBe(three);
+  const tables = app.preview.locator(".wf-screen-body > .wf-cell");
+  expect(Math.abs((await boxOf(tables.nth(1))).height - (base + 3 * 40))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await boxOf(tables.nth(2))).height - (base + 3 * 48 + extra + 2 * allDay))).toBeLessThanOrEqual(1);
+});
+
 test("AI 用の説明の、文字の幅と、セルとバッジの余白が、実際に合う", async ({ app }) => {
   const guide: string = await readFile(new URL("../scripts/ai-guide.md", import.meta.url), "utf8");
   const line = guide.split("\n").find((text) => text.startsWith("幅を見積もるときは"))!;

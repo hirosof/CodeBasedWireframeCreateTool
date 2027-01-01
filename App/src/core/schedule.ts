@@ -80,6 +80,13 @@ export function listDates({ year, month, date }: PlainDate, count: number, style
   });
 }
 
+/** hourHeight を省略したときの値。auto でも、これより低くしない */
+export const DEFAULT_HOUR_HEIGHT = 48;
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+/** すべての長さを割り切れる、一番長い単位（分） */
+export const commonUnit = (lengths: readonly number[]) => lengths.reduce(gcd);
+
 export interface Period {
   /** 0:00 からの分 */
   from: number;

@@ -13,6 +13,8 @@ export type FormatResult = { edits: Edit[] } | { error: Diagnostic };
 const INDENT = " ".repeat(4);
 /** 表の行やセル、<br> のある文字を1行にまとめる上限（字下げを含む文字数） */
 const MAX_LINE = 100;
+/** 短くても改行して書く、<br> の数 */
+const MANY_BREAKS = 2;
 const ONE_LINE_ELEMENTS = ["tr", "th", "td"];
 
 // 全角空白は文字として扱うため、\s は使わない
@@ -180,7 +182,10 @@ function render(source: string): string {
     }
     if (items.length === 0 || (hasText && !hasElement) || (hasElement && readsText(name))) {
       const flat = renderFlat(item);
-      if (hasElement || !isLong(flat) || !items.some(({ text }) => text.includes(BREAK))) return flat;
+      const breaks = items.reduce((count, { text }) => count + text.split(BREAK).length - 1, 0);
+      // 表は行が並んでいるほうが読みやすいため、セルは長いときだけ分ける
+      const splits = breaks >= MANY_BREAKS && !ONE_LINE_ELEMENTS.includes(name);
+      if (hasElement || breaks === 0 || !(splits || isLong(flat))) return flat;
       const lines = items.map((child) =>
         child.kind === "text" ? renderLines(child, depth + 1) : renderFlat(child),
       );

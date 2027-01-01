@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CalendarNode, TimetableNode } from "./model";
 import { innerNodes } from "./nodes";
 import { parseScreen } from "./parse";
-import { countDays, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide } from "./schedule";
+import { commonUnit, countDays, listDates, listWeekdays, listWeeks, parseDate, parseMonth, parseTime, placeSideBySide } from "./schedule";
 
 function read<T>(xml: string) {
   const { screen, diagnostics } = parseScreen(`<screen>${xml}</screen>`);
@@ -38,6 +38,12 @@ describe("日付と時刻", () => {
     expect(titles("long")[2]).toBe("5/1（土曜日）");
     expect(titles("none")).toEqual(["29", "30", "5/1", "2"]);
     expect(listDates({ year: 2027, month: 12, date: 31 }, 2, "none").map(({ title }) => title)).toEqual(["31", "1/1"]);
+  });
+
+  it("長さを割り切れる単位を求める", () => {
+    expect(commonUnit([540])).toBe(540);
+    expect(commonUnit([540, 0, 90, 30])).toBe(30);
+    expect(commonUnit([540, 7])).toBe(1);
   });
 
   it("重なる予定だけを並べ、空いた列を使い、続けて重なるものは同じ幅にする", () => {
@@ -166,6 +172,16 @@ describe("timetable", () => {
     const { node, messages } = read<TimetableNode>(xml);
     expect(messages).toEqual([expect.stringContaining(message)]);
     expect(node.lanes).toHaveLength(count);
+  });
+
+  it("hourHeight は、1以上の整数か auto を読む", () => {
+    expect(read<TimetableNode>('<timetable hourHeight="auto"/>')).toMatchObject({ node: { hourHeight: "auto" }, messages: [] });
+    for (const value of ["0", "1.5", "fill"]) {
+      expect(read<TimetableNode>(`<timetable hourHeight="${value}"/>`)).toMatchObject({
+        node: { hourHeight: 48 },
+        messages: [expect.stringContaining("1以上の整数か auto")],
+      });
+    }
   });
 
   it("範囲の前後が逆なら、既定の範囲で描く", () => {
