@@ -62,6 +62,29 @@ test("等倍と暗い背景を選べる", async ({ app, page }) => {
   expect(image.drawn).toBeGreaterThan(BUTTON / 2);
 });
 
+test("背景をプレビューに合わせ、最初の選択を設定で決める", async ({ app, page }) => {
+  await app.paste(SCREEN);
+  const setBackground = async (group: string, name: string) => {
+    await app.button("設定").click();
+    await app.dialog("設定").getByRole("group", { name: group, exact: true }).getByRole("radio", { name, exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  const brightness = ({ corner }: { corner: number[] }) => Math.max(...corner.slice(0, 3));
+
+  // 手元を暗くしただけでは、白いまま
+  await setBackground("ワイヤーフレームの背景", "ダーク");
+  expect(brightness(await exportPng(app, page))).toBe(255);
+  expect(brightness(await exportPng(app, page, ["プレビューに合わせる（今は暗い）"]))).toBeLessThan(100);
+  // ダイアログでの選択は、その1回だけ
+  expect(brightness(await exportPng(app, page))).toBe(255);
+
+  await setBackground("書き出す画像の背景", "プレビューに合わせる");
+  expect(brightness(await exportPng(app, page))).toBeLessThan(100);
+  await setBackground("ワイヤーフレームの背景", "ライト");
+  expect(brightness(await exportPng(app, page))).toBe(255);
+});
+
 test("表示中の dialog を重ねて描く", async ({ app, page }) => {
   await app.paste(SCREEN);
   await app.preview.getByRole("combobox", { name: "表示するダイアログ" }).click();

@@ -59,7 +59,7 @@
   - [7.1 コード欄](requirements/editor.md#71-コード欄)
   - [7.2 設定](requirements/editor.md#72-設定)
   - [7.3 ダークモード](requirements/editor.md#73-ダークモード)
-  - [7.4 リファレンス](requirements/editor.md#74-リファレンス)
+  - [7.4 ヘルプ](requirements/editor.md#74-ヘルプ)
   - [7.5 プレビューのサイズ表示](requirements/editor.md#75-プレビューのサイズ表示)
   - [7.6 表示する dialog の選択](requirements/editor.md#76-表示する-dialog-の選択)
   - [7.7 画面と共通部品の一覧](requirements/editor.md#77-画面と共通部品の一覧)
@@ -87,7 +87,7 @@
   - [10.2 設計上の決めごと](requirements/development.md#102-設計上の決めごと)
   - [10.3 選定の経緯](requirements/development.md#103-選定の経緯)
   - [10.4 画面データ](requirements/development.md#104-画面データ)
-  - [10.5 リファレンスのデータ](requirements/development.md#105-リファレンスのデータ)
+  - [10.5 ヘルプのデータ](requirements/development.md#105-ヘルプのデータ)
   - [10.6 公開と配布](requirements/development.md#106-公開と配布)
   - [10.7 AI 用の説明ファイル](requirements/development.md#107-ai-用の説明ファイル)
   - [10.8 画面の自動確認](requirements/development.md#108-画面の自動確認)
@@ -145,7 +145,7 @@ AI は本ツールの**開発**に使用します。ツール自体に AI 機能
 - タグと属性の補完、エラーと警告の表示
 - コードの整形
 - 自動保存と復元、設定、ダークモード
-- 書き方を調べるリファレンス
+- 書き方と使い方を調べるヘルプ
 - PNG 出力
 - ブラウザ版の公開と、Tauri 版のインストーラー
 

@@ -50,16 +50,16 @@ PC での利用を前提にしていますが、スマートフォンでも、�
 </screen>
 ```
 
-使える部品と属性は、アプリ内の「リファレンス」で確かめられます。コード欄で F1 キーを押すと、カーソル位置の要素の説明が開きます。
+使える部品と属性は、アプリ内の「ヘルプ」の「書き方」で確かめられます。コード欄で F1 キーを押すと、カーソル位置の要素の説明が開きます。気づきにくい操作とショートカットは、同じ「ヘルプ」の「使い方」にあります。
 
 ### AI に書かせる
 
-ChatGPT や Claude などの AI に、このツールで開けるコードを書かせるための説明を用意しています。中身は同じで、使う AI に合わせて選びます。
+ChatGPT や Claude などの AI に、このツールで開けるコードを書かせるための説明を用意しています。中身は同じで、使う AI に合わせて選びます。アプリの「ヘルプ」の「AI への頼み方」からも、アプリと同じバージョンのものを保存できます。
 
 | AI | 渡すもの | 渡し方 |
 |---|---|---|
-| スキルをアップロードできる AI のアプリ（Claude、ChatGPT、Gemini で確認） | [Releases](https://github.com/hirosof/CodeBasedWireframeCreateTool/releases) の `ai-skill.zip` | 展開せずに、スキルかプラグインとしてアップロードする。一度入れれば、頼むたびに渡さなくてよい |
-| Claude Code など、スキルを読む AI | Releases の `ai-skill.zip` | 展開してできる `codebased-wireframe` フォルダーを、使うプロジェクトの `.claude/skills/` に置く |
+| スキルをアップロードできる AI のアプリ（Claude、ChatGPT、Gemini で確認） | [Releases](https://github.com/hirosof/CodeBasedWireframeCreateTool/releases) の `ai-skill.zip` | 展開せずに、AI のアプリの、スキルを追加する画面からアップロードする（チャットに添付するのではない）。アプリによっては、プラグインとして追加する。追加する画面の場所は、使用している AI のマニュアルを参照する。一度入れれば、頼むたびに渡さなくてよい |
+| Claude Code など、スキルを読む AI | Releases の `ai-skill.zip` | 展開してできる `codebased-wireframe` フォルダーを、使うプロジェクトにおけるスキルの配置場所に置く。例えば、Claude Code の場合は `.claude/skills/` に配置する。それ以外の場合は、使用している AI のマニュアルを参照する |
 | そのほかの AI | Releases の `ai-guide.md` | ファイルを添付する。URL を読める AI には、[公開ページの説明](https://hirosof.github.io/CodeBasedWireframeCreateTool/ai-guide.md)の URL を渡してもよい |
 
 あとは「ログイン画面のワイヤーフレームを作って」のように頼みます。AI がファイルを作った場合は「開く」で、コードを返した場合は「新規」の「コードを貼り付け」で開きます。ファイルを作れる AI でも、「ファイルを作らず、コードブロックで返して」と頼めば、貼り付けて開けます。

@@ -5,7 +5,7 @@ import { ALL_ELEMENTS, PART_NAMES } from "./spec";
 import type { AttrSpec, PROJECT_SPECS, STRUCTURE_SPECS } from "./spec";
 
 /*
- * リファレンスと補完に出す説明文と記述例。
+ * ヘルプの「書き方」と補完に出す説明文と記述例。
  * 使える値や書ける場所は spec.ts から作り、ここには書かない。
  * 値は、そのとおりに書くものだけを `auto` のようなコードにし、自分で決めるものは言葉で書いて例を添える。
  * 文中の `<tabs>` のような要素名は、その要素の説明へのリンクになる。
@@ -2027,17 +2027,18 @@ export function renderExample(example: Example): {
 
 export type Entry = { kind: "element"; name: ElementName } | { kind: "topic"; id: TopicId };
 
-export interface SearchHit {
-  entry: Entry;
+export interface SearchHit<T = Entry> {
+  entry: T;
   /** 名前が検索語に一致した属性 */
   attrs: string[];
 }
 
-const fold = (text: string) => text.normalize("NFKC").toLowerCase();
+/** 大文字と小文字、全角と半角の違いをなくす */
+export const fold = (text: string) => text.normalize("NFKC").toLowerCase();
 
-interface IndexItem {
-  entry: Entry;
-  /** 名前と別名 */
+interface IndexItem<T = Entry> {
+  entry: T;
+  /** 名前と別名。`body` と同じく、fold した文字 */
   names: string[];
   attrs: string[];
   body: string;
@@ -2072,11 +2073,11 @@ const SEARCH_INDEX: IndexItem[] = [
 ];
 
 /** すべての語を含む項目を探す。名前、属性名、説明文の順に近いものを先に出す */
-export function searchReference(query: string): SearchHit[] {
+export function rankMatches<T>(items: readonly IndexItem<T>[], query: string): SearchHit<T>[] {
   const terms = fold(query).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [];
-  const hits: (SearchHit & { rank: number })[] = [];
-  for (const { entry, names, attrs, body } of SEARCH_INDEX) {
+  const hits: (SearchHit<T> & { rank: number })[] = [];
+  for (const { entry, names, attrs, body } of items) {
     const ranks = terms.map((term) => {
       if (names[0] === term) return 0;
       if (names.some((name) => name.includes(term))) return 1;
@@ -2089,3 +2090,5 @@ export function searchReference(query: string): SearchHit[] {
   }
   return hits.sort((a, b) => a.rank - b.rank).map(({ entry, attrs }) => ({ entry, attrs }));
 }
+
+export const searchReference = (query: string): SearchHit[] => rankMatches(SEARCH_INDEX, query);

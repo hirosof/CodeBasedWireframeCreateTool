@@ -535,6 +535,7 @@ export function useDocument(options: {
   const saveScreen = (title: string, source: string) =>
     saveExport(suggestFileName(title, "wfdata"), encodeText(source, file.value.format));
 
+  /** 編集中のファイルとは別のものを保存する。取り消されたら false */
   async function saveExport(name: string, content: FileContent): Promise<boolean> {
     const target = await platform.saveAs(name, content);
     if (!target) return false;
@@ -601,6 +602,7 @@ export function useDocument(options: {
     saveScreen: exclusive(saveScreen),
     saveImage: exclusive(saveImage),
     saveImages: exclusive(saveImages),
+    saveExport: exclusive(saveExport),
     save: exclusive(() => save()),
     saveAs: exclusive(() => saveAs()),
     leaveAll: exclusive(leaveAll),

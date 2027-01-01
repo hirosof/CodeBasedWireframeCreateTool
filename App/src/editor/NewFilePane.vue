@@ -4,14 +4,16 @@ import UTabs from "@nuxt/ui/components/Tabs.vue";
 import { useMediaQuery } from "@vueuse/core";
 import { computed, ref, useTemplateRef } from "vue";
 import { newFileCode } from "../core/newFile";
+import type { GuideKind } from "../core/guideName";
 import type { StartingFile } from "../document/useDocument";
+import GuideButton from "./GuideButton.vue";
 import NewForm from "./NewForm.vue";
 import PasteField from "./PasteField.vue";
 import SampleList from "./SampleList.vue";
 
 /** 「新規作成」のタブの中身。ファイルを開くか、始め方を選ぶ */
 const props = defineProps<{ narrow: boolean }>();
-const emit = defineEmits<{ open: []; start: [file: StartingFile] }>();
+const emit = defineEmits<{ open: []; start: [file: StartingFile]; saveGuide: [kind: GuideKind] }>();
 
 type StartTab = "form" | "sample" | "paste";
 const TABS: { label: string; value: StartTab; slot: StartTab }[] = [
@@ -113,6 +115,11 @@ defineExpose({
       <template #paste>
         <div class="flex h-full flex-col gap-2 px-4 py-4 md:px-1">
           <p class="text-sm text-muted">AI が書いたコードなどを、新しいファイルとして開きます</p>
+          <div class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="mr-auto">AI に書いてもらうときは、先に説明ファイルを渡します</span>
+            <GuideButton kind="skill" @save="emit('saveGuide', $event)" />
+            <GuideButton kind="guide" @save="emit('saveGuide', $event)" />
+          </div>
           <PasteField ref="paste" class="min-h-0 flex-1" :project="null" />
         </div>
       </template>

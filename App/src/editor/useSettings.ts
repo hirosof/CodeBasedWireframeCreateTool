@@ -2,12 +2,17 @@ import { useColorMode, useStorage } from "@vueuse/core";
 import { computed } from "vue";
 import { settingsStorage } from "../platform/settingsStore";
 
+/** 書き出す画像の背景。match はプレビューに合わせる */
+export type PngBackground = "light" | "dark" | "match";
+
 export interface Settings {
   confirmClose: boolean;
   startup: "restore" | "new";
   theme: "auto" | "light" | "dark";
   /** ワイヤーフレームの背景。match は配色に合わせる */
   wireframe: "match" | "light" | "dark";
+  /** 書き出しのダイアログで、最初に選んでおく背景 */
+  pngBackground: PngBackground;
   /** コードの長い行を折り返すか */
   wrapLines: boolean;
   /** プレビューを、幅に合わせて縮めるか。狭い画面では使わない */
@@ -26,7 +31,15 @@ export function mergeSettings(
 /** アプリの設定。.wfdata や .wfproj には書かない */
 export const settings = useStorage<Settings>(
   "wireframe-settings",
-  { confirmClose: true, startup: "restore", theme: "auto", wireframe: "match", wrapLines: false, fitPreview: false },
+  {
+    confirmClose: true,
+    startup: "restore",
+    theme: "auto",
+    wireframe: "match",
+    pngBackground: "light",
+    wrapLines: false,
+    fitPreview: false,
+  },
   settingsStorage,
   { mergeDefaults: mergeSettings },
 );

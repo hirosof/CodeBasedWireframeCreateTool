@@ -10,6 +10,8 @@ import type { ImagePlan } from "../core/images";
 import type { Diagnostic, Span } from "../core/model";
 import { projectFileTitle, projectName } from "../core/project";
 import { suggestFileName } from "../core/textFile";
+import { guideFileName } from "../core/guideName";
+import type { GuideKind } from "../core/guideName";
 import { createZip } from "../core/zip";
 import type { ZipFile } from "../core/zip";
 import { useDocument } from "../document/useDocument";
@@ -41,7 +43,7 @@ import PasteDialog from "./PasteDialog.vue";
 import PngDialog from "./PngDialog.vue";
 import type { PngImages, PngScope, PngStyle } from "./PngDialog.vue";
 import ProblemList from "./ProblemList.vue";
-import ReferencePane from "./reference/ReferencePane.vue";
+import HelpPane from "./help/HelpPane.vue";
 import { describeScreenSize } from "./screenSize";
 import ScreenSizeLabel from "./ScreenSizeLabel.vue";
 import SettingsDialog from "./SettingsDialog.vue";
@@ -63,7 +65,7 @@ import { pasteRequest } from "./usePastePrompt";
 import type { CompletionScope } from "./schema";
 import type { Params } from "../core/template";
 import { usePartInspector } from "./usePartInspector";
-import { useReference } from "./useReference";
+import { useHelp } from "./useHelp";
 import { useNarrow } from "./useNarrow";
 import { useWaitingFiles } from "./useWaitingFiles";
 import { colorMode, settings, wireframeDark } from "./useSettings";
@@ -150,7 +152,7 @@ const { shown: screen, choose: chooseTab } = useTabView(
 );
 const broken = computed(() => entries.current.value?.broken ?? false);
 
-/** 横に並べられない幅か。コード、プレビュー、リファレンスを1つずつ表示する */
+/** 横に並べられない幅か。コード、プレビュー、ヘルプを1つずつ表示する */
 const narrow = useNarrow();
 
 // 狭いときは重ねて出すため、自動では開かない
@@ -344,6 +346,10 @@ async function savePng({ images, zipName }: PngImages, style: PngStyle) {
   return saved === true;
 }
 
+/** AI 用の説明ファイルを保存する。中身は大きいため、使うときに読み込む */
+const saveGuide = (kind: GuideKind) =>
+  void doc.saveExport(guideFileName(kind), async () => (await import("../core/guideFiles")).createGuideFile(kind));
+
 async function copyPng(image: ImagePlan, style: PngStyle) {
   try {
     // Safari では、押した直後に書き込みを始める必要があるため、画像ができるのを待たずに渡す
@@ -409,30 +415,30 @@ void guardClose({
   },
 });
 
-const reference = useReference();
-const { visible: referenceVisible, page: referencePage, query: referenceQuery } = reference;
+const help = useHelp();
+const { visible: helpVisible, page: helpPage, query: helpQuery } = help;
 
-type Pane = "code" | "preview" | "reference";
+type Pane = "code" | "preview" | "help";
 const PANES: { value: Pane; label: string }[] = [
   { value: "code", label: "コード" },
   { value: "preview", label: "プレビュー" },
-  { value: "reference", label: "リファレンス" },
+  { value: "help", label: "ヘルプ" },
 ];
 /** 狭いときに、コードを表示しているか */
 const codeShown = ref(true);
 const pane = computed((): Pane => {
   if (codeShown.value) return "code";
-  return referenceVisible.value ? "reference" : "preview";
+  return helpVisible.value ? "help" : "preview";
 });
 function showPane(next: Pane) {
   codeShown.value = next === "code";
-  referenceVisible.value = next === "reference";
+  helpVisible.value = next === "help";
 }
-// F1 で開いたときや、開いたまま狭くなったときも、リファレンスを見せる
+// F1 で開いたときや、開いたまま狭くなったときも、ヘルプを見せる
 watch(
-  [narrow, referenceVisible],
+  [narrow, helpVisible],
   () => {
-    if (narrow.value && referenceVisible.value) codeShown.value = false;
+    if (narrow.value && helpVisible.value) codeShown.value = false;
   },
 );
 
@@ -454,7 +460,7 @@ async function setCodeHidden(hidden: boolean) {
 // 非表示の間はスクロール位置が失われるため、控えておいて戻す
 const previewBody = useTemplateRef("previewBody");
 let previewScroll = { left: 0, top: 0 };
-watch(referenceVisible, async (visible) => {
+watch(helpVisible, async (visible) => {
   if (!previewBody.value) return;
   if (visible) {
     previewScroll = { left: previewBody.value.scrollLeft, top: previewBody.value.scrollTop };
@@ -494,7 +500,7 @@ const sizeMarked = computed(() => !narrow.value || dialogViews.value.length === 
 /** 高さを超えた理由を出しているか。その間は、画面の破線を目立たせる */
 const sizeNoteOpen = ref(false);
 watch(
-  [selected, revision, referenceVisible, compactSize, () => screenSize.value?.exceeded == null],
+  [selected, revision, helpVisible, compactSize, () => screenSize.value?.exceeded == null],
   () => (sizeNoteOpen.value = false),
 );
 
@@ -620,8 +626,8 @@ void watchPassedFiles(
 
 function handleHelpKey() {
   if (settingsOpen.value || covered.value || starting.value) return;
-  if (editor.value?.hasFocus()) reference.openAt(editor.value.locateCursor() ?? null);
-  else reference.toggle();
+  if (editor.value?.hasFocus()) help.openAt(editor.value.locateCursor() ?? null);
+  else help.toggle();
 }
 
 useEventListener(window, "keydown", (event) => {
@@ -695,6 +701,7 @@ watch(
       :narrow="narrow"
       @open="doc.open()"
       @start="doc.start"
+      @save-guide="saveGuide"
     />
     <nav v-if="narrow && !starting" class="pane-header pane-tabs switcher" aria-label="表示の切り替え">
       <button
@@ -824,9 +831,9 @@ watch(
         <PaneSplitter v-if="!single" v-model="splitRatio" :width="splitWidth" />
         <section
           :class="['pane', { concealed: narrow && codeShown }]"
-          :aria-label="referenceVisible ? 'リファレンス' : 'プレビュー'"
+          :aria-label="helpVisible ? 'ヘルプ' : 'プレビュー'"
         >
-          <header ref="previewHeader" v-if="!narrow || !referenceVisible" class="pane-header pane-tabs">
+          <header ref="previewHeader" v-if="!narrow || !helpVisible" class="pane-header pane-tabs">
             <UButton
               v-if="!narrow && codeHidden"
               ref="showButton"
@@ -843,8 +850,8 @@ watch(
               v-if="!narrow"
               type="button"
               class="pane-tab"
-              :aria-pressed="!referenceVisible"
-              @click="referenceVisible = false"
+              :aria-pressed="!helpVisible"
+              @click="helpVisible = false"
             >
               プレビュー
             </button>
@@ -853,24 +860,24 @@ watch(
               type="button"
               class="pane-tab"
               title="F1"
-              :aria-pressed="referenceVisible"
-              @click="referenceVisible = true"
+              :aria-pressed="helpVisible"
+              @click="helpVisible = true"
             >
-              リファレンス
+              ヘルプ
             </button>
             <DialogSelect
               v-if="narrow && dialogViews.length > 0"
               v-model="selectedDialog"
               :views="dialogViews"
             />
-            <span v-if="broken && !referenceVisible" class="pane-note" role="status">
+            <span v-if="broken && !helpVisible" class="pane-note" role="status">
               {{
                 screen || varsTable
                   ? "XML に誤りがあるため、直前の表示を残しています"
                   : "XML に誤りがあるため、表示できません"
               }}
             </span>
-            <div v-if="!referenceVisible" class="pane-tools">
+            <div v-if="!helpVisible" class="pane-tools">
               <ScreenSizeLabel
                 v-if="screenSize"
                 v-model:open="sizeNoteOpen"
@@ -918,12 +925,12 @@ watch(
             </div>
           </header>
           <div
-            v-if="!narrow && !referenceVisible && dialogViews.length > 0"
+            v-if="!narrow && !helpVisible && dialogViews.length > 0"
             class="pane-header dialog-row"
           >
             <DialogSelect v-model="selectedDialog" :views="dialogViews" />
           </div>
-          <div v-show="!referenceVisible" ref="previewBody" :class="['pane-body preview', { fitting }]">
+          <div v-show="!helpVisible" ref="previewBody" :class="['pane-body preview', { fitting }]">
             <VarsTable v-if="varsTable" :vars="varsTable" />
             <!-- 縮めても元の大きさの場所を取るため、外側で縮めた後の大きさにする -->
             <div
@@ -957,13 +964,14 @@ watch(
               <InspectionOverlay v-if="inspection" :inspection="inspection" @jump="jumpToCode" />
             </div>
           </div>
-          <ReferencePane
-            v-show="referenceVisible"
-            v-model:query="referenceQuery"
+          <HelpPane
+            v-show="helpVisible"
+            v-model:query="helpQuery"
             class="pane-body"
-            :page="referencePage"
-            :visible="referenceVisible"
-            @open="reference.open($event)"
+            :page="helpPage"
+            :visible="helpVisible"
+            @open="help.open($event)"
+            @save-guide="saveGuide"
           />
         </section>
       </main>
@@ -974,6 +982,8 @@ watch(
       v-if="pngScopes.length > 0"
       v-model:open="pngOpen"
       :scopes="pngScopes"
+      :initial-background="settings.pngBackground"
+      :preview-dark="wireframeDark"
       :save="savePng"
       :copy="copyPng"
     />

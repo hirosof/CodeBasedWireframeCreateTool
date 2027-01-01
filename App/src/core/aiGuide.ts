@@ -10,7 +10,7 @@ import type { ElementName, Example, TopicDoc } from "./reference";
 import { SAMPLES } from "./samples";
 
 /*
- * AI 用の説明ファイルの内容を作る。アプリの画面では使わない。
+ * AI 用の説明ファイルの内容を作る。アプリから保存するものは guideFiles.ts で、ここから作る。
  * 手で書く部分は scripts/ai-guide.md に置き、npm run ai-guide で書き出す。
  */
 

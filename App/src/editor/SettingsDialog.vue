@@ -40,6 +40,11 @@ const WIREFRAME_ITEMS = [
   { label: "ライト", value: "light" },
   { label: "ダーク", value: "dark" },
 ];
+const PNG_ITEMS = [
+  { label: "白", value: "light" },
+  { label: "暗い", value: "dark" },
+  { label: "プレビューに合わせる", value: "match" },
+];
 </script>
 
 <template>
@@ -73,6 +78,13 @@ const WIREFRAME_ITEMS = [
           orientation="horizontal"
           :ui="{ fieldset: 'gap-x-6' }"
           :items="WIREFRAME_ITEMS"
+        />
+        <URadioGroup
+          v-model="settings.pngBackground"
+          legend="書き出す画像の背景"
+          orientation="horizontal"
+          :ui="{ fieldset: 'gap-x-6' }"
+          :items="PNG_ITEMS"
         />
         <div class="flex flex-col gap-2">
           <URadioGroup

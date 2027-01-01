@@ -77,7 +77,7 @@ test("「新規作成」の間は、保存や一覧を使えず、エラー表�
   await expect(app.newFile.getByRole("textbox", { name: "名前" })).not.toBeFocused();
   await page.keyboard.press("F1");
   await page.keyboard.press("Control+s");
-  await expect(page.getByRole("region", { name: "リファレンス" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "ヘルプ" })).toHaveCount(0);
   await expect(app.newFile).toBeVisible();
 
   await app.write(screenWith("文字"));

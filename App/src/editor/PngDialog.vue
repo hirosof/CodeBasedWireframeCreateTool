@@ -8,6 +8,7 @@ import { planImages } from "../core/images";
 import type { ImagePlan, ImageSource } from "../core/images";
 import { checkState, listBlocks } from "./checkGroups";
 import { KIND_LABELS } from "./useEntryActions";
+import type { PngBackground } from "./useSettings";
 
 export interface PngStyle {
   dark: boolean;
@@ -43,25 +44,33 @@ export type PngScope =
 const props = defineProps<{
   /** 最初のものを初期値にする */
   scopes: PngScope[];
+  /** 最初に選んでおく背景 */
+  initialBackground: PngBackground;
+  /** プレビューを暗く表示しているか */
+  previewDark: boolean;
   /** 画像を作って保存する。保存したら true */
   save: (target: PngImages, style: PngStyle) => Promise<boolean>;
   copy: (image: ImagePlan, style: PngStyle) => Promise<void>;
 }>();
 const open = defineModel<boolean>("open", { required: true });
 
-const BACKGROUND_ITEMS = [
+const backgroundItems = computed(() => [
   { label: "白", value: "light" },
   { label: "暗い", value: "dark" },
-];
+  { label: `プレビューに合わせる（今は${props.previewDark ? "暗い" : "白"}）`, value: "match" },
+]);
 const SCALE_ITEMS = [
   { label: "等倍", value: "1" },
   { label: "2倍", value: "2" },
 ];
 const scopeIndex = ref("0");
-const background = ref("light");
+const background = ref<PngBackground>("light");
 const scale = ref("2");
 const style = computed(
-  (): PngStyle => ({ dark: background.value === "dark", scale: Number(scale.value) }),
+  (): PngStyle => ({
+    dark: background.value === "match" ? props.previewDark : background.value === "dark",
+    scale: Number(scale.value),
+  }),
 );
 const chosen = ref<ReadonlySet<number>>(new Set());
 /** 一覧と同じ順に並べる */
@@ -125,7 +134,7 @@ function reset(value: boolean) {
   chosen.value = new Set(
     choices.value.filter(({ source }) => source.kind === "screen" && source.screen).map(({ id }) => id),
   );
-  background.value = "light";
+  background.value = props.initialBackground;
   scale.value = "2";
 }
 // 最初に開いたときは、開いた状態で作られる
@@ -206,7 +215,7 @@ async function run(kind: "save" | "copy") {
           legend="背景"
           orientation="horizontal"
           :ui="{ fieldset: 'gap-x-6' }"
-          :items="BACKGROUND_ITEMS"
+          :items="backgroundItems"
         />
         <URadioGroup
           v-model="scale"

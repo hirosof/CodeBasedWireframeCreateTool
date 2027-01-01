@@ -275,7 +275,7 @@ const withUse = (name: string, { attrs, children }: ElementSpec): ElementSpec =>
   return { attrs, children: [...new Set([...children, ...added])] };
 };
 
-/** .wfproj で使えるすべての要素。補完とリファレンスで使う */
+/** .wfproj で使えるすべての要素。補完とヘルプで使う */
 export const ALL_ELEMENTS: Record<string, ElementSpec> = Object.fromEntries(
   Object.entries({ ...ELEMENTS, ...PROJECT_SPECS }).map(([name, spec]) => [name, withUse(name, spec)]),
 );

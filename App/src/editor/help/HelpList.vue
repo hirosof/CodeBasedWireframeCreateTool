@@ -1,23 +1,24 @@
 <script setup lang="ts">
 import { ELEMENT_DOCS, TOPIC_DOCS } from "../../core/reference";
-import type { Entry, SearchHit } from "../../core/reference";
+import { USAGE_DOCS } from "../../core/usage";
+import type { HelpEntry, HelpHit } from "../../core/usage";
 import DocText from "./DocText.vue";
 
-defineProps<{ hits: SearchHit[] }>();
-const emit = defineEmits<{ open: [entry: Entry, attr?: string] }>();
+defineProps<{ hits: readonly HelpHit[] }>();
+const emit = defineEmits<{ open: [entry: HelpEntry, attr?: string] }>();
 
-const titleOf = (entry: Entry) =>
-  entry.kind === "element" ? entry.name : TOPIC_DOCS[entry.id].title;
-const summaryOf = (entry: Entry) =>
-  (entry.kind === "element" ? ELEMENT_DOCS[entry.name] : TOPIC_DOCS[entry.id]).summary;
+function describe(entry: HelpEntry): { title: string; summary: string } {
+  if (entry.kind === "element") return { title: entry.name, summary: ELEMENT_DOCS[entry.name].summary };
+  return entry.kind === "topic" ? TOPIC_DOCS[entry.id] : USAGE_DOCS[entry.id];
+}
 </script>
 
 <template>
   <ul>
-    <li v-for="{ entry, attrs } in hits" :key="titleOf(entry)" class="row">
+    <li v-for="{ entry, attrs } in hits" :key="describe(entry).title" class="row">
       <button type="button" class="entry" @click="emit('open', entry)">
-        <span :class="['title', { code: entry.kind === 'element' }]">{{ titleOf(entry) }}</span>
-        <DocText :text="summaryOf(entry)" />
+        <span :class="['title', { code: entry.kind === 'element' }]">{{ describe(entry).title }}</span>
+        <DocText :text="describe(entry).summary" />
       </button>
       <div v-if="attrs.length > 0" class="attrs">
         属性：
@@ -55,7 +56,8 @@ const summaryOf = (entry: Entry) =>
 }
 
 .title {
-  flex: 0 0 8em;
+  /* 項目の名前は10文字まで */
+  flex: 0 0 10em;
   color: var(--ui-primary);
 }
 
@@ -64,7 +66,7 @@ const summaryOf = (entry: Entry) =>
 }
 
 .attrs {
-  padding: 0 8px 5px calc(8em + 20px);
+  padding: 0 8px 5px calc(10em + 20px);
 }
 
 .attr {

@@ -20,6 +20,7 @@ const wireframeType = (extensions: readonly string[]): FileType => ({
 export function saveType(name: string): FileType {
   if (/\.png$/i.test(name)) return { description: "PNG 画像", mime: "image/png", extensions: [".png"] };
   if (/\.zip$/i.test(name)) return { description: "ZIP ファイル", mime: "application/zip", extensions: [".zip"] };
+  if (/\.md$/i.test(name)) return { description: "Markdown", mime: "text/markdown", extensions: [".md"] };
   return wireframeType([/\.wfproj$/i.test(name) ? ".wfproj" : ".wfdata"]);
 }
 export const openType = wireframeType;

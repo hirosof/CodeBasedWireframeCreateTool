@@ -59,10 +59,10 @@ test.describe("狭い画面", () => {
   });
 });
 
-test("リファレンスで、大文字を含む要素の名前からも説明へ移れる", async ({ app, page }) => {
+test("ヘルプで、大文字を含む要素の名前からも説明へ移れる", async ({ app, page }) => {
   await app.write(SCREEN);
   await expect(app.preview).toBeVisible();
-  await page.getByRole("button", { name: "リファレンス", exact: true }).click();
+  await page.getByRole("button", { name: "ヘルプ", exact: true }).click();
   await page.locator(".entry", { hasText: "tabs" }).first().click();
   await expect(page.getByRole("heading", { name: "tabs", level: 2 })).toBeVisible();
   await page.getByRole("button", { name: "<tabItem>", exact: true }).first().click();

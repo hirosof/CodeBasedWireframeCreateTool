@@ -1,0 +1,84 @@
+<project version="1" name="ヘルプ">
+    <component name="広い画面の外枠" previewWidth="1280">
+        <header padding="6 8" gap="4" align="center">
+            <button>≡</button>
+            <button>新規</button>
+            <button>開く</button>
+            <button>保存</button>
+            <button>別名で保存</button>
+            <button>書き出し</button>
+            <spacer />
+            <button>設定</button>
+        </header>
+        <divider />
+        <row padding="6 8 0 8"><tabs><item>会員サイト.wfproj ×</item></tabs></row>
+        <row height="fill">
+            <column width="560" height="fill" padding="8 12" gap="8">
+                <text>コード</text>
+                <textarea width="fill" height="fill" value="&lt;screen version=&quot;1&quot; name=&quot;ログイン&quot;&gt;
+    &lt;main padding=&quot;24&quot;&gt;
+        &lt;heading&gt;ログイン&lt;/heading&gt;
+    &lt;/main&gt;
+&lt;/screen&gt;" />
+            </column>
+            <divider />
+            <column width="fill" height="fill">
+                <row padding="4 12 0 12"><tabs width="fill" selected="ヘルプ"><item>プレビュー</item><item>ヘルプ</item></tabs></row>
+                <slot />
+            </column>
+        </row>
+        <divider />
+        <footer padding="6 12"><text>問題はありません</text></footer>
+    </component>
+
+    <component name="切り替えと検索">
+        <param name="選択" default="書き方" />
+        <param name="検索" default="" />
+        <row padding="8 12" gap="12" align="center">
+            <tabs variant="pill" selected="{選択}"><item>書き方</item><item>使い方</item></tabs>
+            <input width="fill" placeholder="ヘルプを検索" value="{検索}" />
+        </row>
+        <divider />
+    </component>
+
+    <component name="行">
+        <param name="名前" />
+        <param name="説明" />
+        <param name="幅" default="144" />
+        <row padding="6 8" gap="12"><link width="{幅}">{名前}</link><text width="fill">{説明}</text></row>
+        <divider />
+    </component>
+
+    <component name="使い方の一覧">
+        <heading level="3">始める・保存する</heading>
+        <use component="行"><set name="名前" value="AI への頼み方" /><set name="説明" value="説明ファイルの渡し方と、返ってきたコードの開き方" /></use>
+        <use component="行"><set name="名前" value="開くと保存" /><set name="説明" value="開き方のいろいろと、環境による保存の違い" /></use>
+        <use component="行"><set name="名前" value="複数のファイル" /><set name="説明" value="タブでの切り替えと、自動保存される範囲" /></use>
+        <heading level="3" margin="16 0 0 0">画面を作る</heading>
+        <use component="行"><set name="名前" value="コードを書く" /><set name="説明" value="候補、整形、エラーの場所への移動" /></use>
+        <use component="行"><set name="名前" value="画面の一覧" /><set name="説明" value="並べ替え、複製、フォルダー、右クリックの操作" /></use>
+        <use component="行"><set name="名前" value="プロジェクトに変える" /><set name="説明" value="1画面のファイルに、画面や共通部品を足す" /></use>
+        <use component="行"><set name="名前" value="ほかから取り込む" /><set name="説明" value="別のファイルや貼ったコードから、選んで加える" /></use>
+        <use component="行"><set name="名前" value="全体の値" /><set name="説明" value="アプリ名など、何度も出る文字を1か所で決める" /></use>
+        <heading level="3" margin="16 0 0 0">見る・渡す</heading>
+        <use component="行"><set name="名前" value="プレビューの見方" /><set name="説明" value="幅に合わせる、コードを隠す、ダイアログとタブの切り替え" /></use>
+        <use component="行"><set name="名前" value="部品を調べる" /><set name="説明" value="実際の大きさと、コードの場所を調べる" /></use>
+        <use component="行"><set name="名前" value="破線の意味" /><set name="説明" value="オレンジと赤の破線が出る理由と、なくし方" /></use>
+        <use component="行"><set name="名前" value="画像の書き出し" /><set name="説明" value="範囲の選び方と、画像に入るもの" /></use>
+        <heading level="3" margin="16 0 0 0">一覧で見る</heading>
+        <use component="行"><set name="名前" value="ショートカット" /><set name="説明" value="キーの一覧" /></use>
+    </component>
+
+    <screen name="広い画面" width="1280" height="840">
+        <use component="広い画面の外枠" height="fill">
+            <use component="切り替えと検索"><set name="選択" value="使い方" /></use>
+            <column padding="12"><use component="使い方の一覧" /></column>
+        </use>
+    </screen>
+
+    <screen name="狭い画面" width="390" height="auto">
+        <row padding="4 12 0 12"><tabs width="fill" selected="ヘルプ"><item>コード</item><item>プレビュー</item><item>ヘルプ</item></tabs></row>
+        <use component="切り替えと検索"><set name="選択" value="使い方" /></use>
+        <column padding="12"><use component="使い方の一覧" /></column>
+    </screen>
+</project>

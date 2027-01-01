@@ -19,8 +19,8 @@ test("コードとプレビューを切り替え、隠した側は見えない",
   await expect(drawn).toBeVisible();
   await expect(app.code).toBeHidden();
 
-  await pane("リファレンス").tap();
-  await expect(page.getByRole("region", { name: "リファレンス" })).toBeVisible();
+  await pane("ヘルプ").tap();
+  await expect(page.getByRole("region", { name: "ヘルプ" })).toBeVisible();
   await expect(drawn).toBeHidden();
   await expect(app.code).toBeHidden();
 });
