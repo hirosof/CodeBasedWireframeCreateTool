@@ -126,11 +126,12 @@ test("AI 用の説明の、カレンダーと時間割の高さの計算が、�
   const numbersOf = (start: string) =>
     [...guide.split("\n").find((text) => text.startsWith(start))!.matchAll(/\d+/g)].map(([value]) => Number(value));
   const [date, event, , three] = numbersOf("- 予定が収まる");
+  const [, text, note] = numbersOf("- 日に `<text>`");
   const [base, extra, , allDay] = numbersOf("- 日か見出しのある時間割");
   expect(date + event * 3).toBe(three);
   const events = (count: number) => "<event>予定</event>".repeat(count);
   await app.write(`<screen version="1" name="予定" width="703" height="auto">
-    <calendar month="2027-04" cellHeight="1"><day date="5">${events(1)}</day><day date="12">${events(3)}</day></calendar>
+    <calendar month="2027-04" cellHeight="1"><day date="5">${events(1)}</day><day date="12">${events(3)}</day><day date="19"><text>○</text></day><day date="26"><text variant="note">休</text></day></calendar>
     <timetable date="2027-04-12" days="2" end="12:00" hourHeight="40" />
     <timetable date="2027-04-12" days="2" end="12:00"><day date="12">${events(1)}</day><day date="13">${events(2)}</day></timetable>
 </screen>`);
@@ -138,6 +139,8 @@ test("AI 用の説明の、カレンダーと時間割の高さの計算が、�
   await expect(days).toHaveCount(35);
   expect((await boxOf(days.nth(7))).height).toBe(date + event);
   expect((await boxOf(days.nth(14))).height).toBe(three);
+  expect((await boxOf(days.nth(21))).height).toBe(text);
+  expect((await boxOf(days.nth(28))).height).toBe(note);
   const tables = app.preview.locator(".wf-screen-body > .wf-cell");
   expect(Math.abs((await boxOf(tables.nth(1))).height - (base + 3 * 40))).toBeLessThanOrEqual(1);
   expect(Math.abs((await boxOf(tables.nth(2))).height - (base + 3 * 48 + extra + 2 * allDay))).toBeLessThanOrEqual(1);
