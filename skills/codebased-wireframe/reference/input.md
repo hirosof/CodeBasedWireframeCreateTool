@@ -59,6 +59,7 @@
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：なし
 - `value` と `placeholder` の中で改行するには、`&#10;` と書きます。コードの中で直接改行しても、空白として扱います。
+- `&#10;` のすぐ後に書いた半角スペースは、行頭の字下げとして残ります。ほかの所では、連続する空白を1つにまとめます。
 - 行が増えて収まらなければ、欄が下に伸びます。
 
 | 属性 | 説明 | 値 | 省略したとき |
@@ -77,6 +78,10 @@
 
 ```xml
 <textarea label="備考" value="1行目&#10;2行目" />
+```
+
+```xml
+<textarea label="SQL" value="SELECT&#10;    id,&#10;    name&#10;FROM users;" />
 ```
 
 ## select
@@ -120,6 +125,7 @@
 
 - 書ける場所：`<row>`・`<column>`・`<grid>`・`<header>`・`<footer>`・`<main>`・`<sidebar>`・`<box>`・`<dialog>`・`<for>`・`<screen>`・`<tabItem>`・`<th>`・`<td>`・`<day>`・`<component>`・`<use>`・`<slot>`・`<content>`
 - 中に書けるもの：文字・`<br>`
+- 文字は省けます。表のセルなどに、四角だけを置けます。
 
 | 属性 | 説明 | 値 | 省略したとき |
 | --- | --- | --- | --- |

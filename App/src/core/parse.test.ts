@@ -397,6 +397,11 @@ describe("入力と表示の部品", () => {
     expect(first('<textarea value="a&#10;b\nc\r\nd\te"/>')).toMatchObject({ value: "a\nb c d e" });
   });
 
+  it("属性値の &#10; の後の空白は残し、そこで直接改行したときの空白は除く", () => {
+    expect(first('<textarea value="a&#10;  b"/>')).toMatchObject({ value: "a\n  b" });
+    expect(first('<textarea value="a&#10;\n    b&#xA; \r\n\tc&#10;&#10;\n  d"/>')).toMatchObject({ value: "a\nb\nc\n\nd" });
+  });
+
   it("入力欄の文字と、見出しの位置を読む", () => {
     expect(first('<input textAlign="end"/>')).toMatchObject({ textAlign: "end" });
     expect(first("<input/>")).toMatchObject({ textAlign: "start" });

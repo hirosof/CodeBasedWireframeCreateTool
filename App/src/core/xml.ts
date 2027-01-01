@@ -75,11 +75,15 @@ export function parseXml(source: string, expected = "screen", several = false): 
   /**
    * `&lt;` などを文字に戻す。単独の `&` は誤りとして記録する。
    * 属性値では、XML の決まりに合わせて、直接書いた改行とタブを空白にする。`&#10;` は改行として残る。
+   * `&#10;` の後で直接改行したときの空白は、行頭の字下げと区別できるよう、ここで除く。
    */
   function decode(span: Span, inAttr = false): string {
-    const pattern = inAttr ? /&(?:[^\s&;<]*;)?|\r\n?|[\n\t]/g : /&(?:[^\s&;<]*;)?/g;
+    const pattern = inAttr
+      ? /&#(?:10|x0*[aA]);[ \t]*[\r\n][ \t\r\n]*|&(?:[^\s&;<]*;)?|\r\n?|[\n\t]/g
+      : /&(?:[^\s&;<]*;)?/g;
     return slice(span).replace(pattern, (raw, offset: number) => {
       if (!raw.startsWith("&")) return " ";
+      if (/[\r\n]/.test(raw)) return "\n";
       const at = { from: span.from + offset, to: span.from + offset + raw.length };
       if (raw === "&") {
         error(at, "「&」は「&amp;」と書いてください");

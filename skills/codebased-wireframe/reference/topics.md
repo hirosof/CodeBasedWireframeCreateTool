@@ -100,14 +100,16 @@
 
 ## 専用の部品がない画面
 
-グラフ、ガントチャートなどの書き方。
+グラフ、ガントチャート、箱を線でつなぐ図などの書き方。
 
 | 描きたいもの | 書き方 |
 | --- | --- |
 | グラフ、地図 | `<image>` に説明の文字を入れる |
 | ガントチャート | 1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く |
+| 箱を線でつなぐ図（ER図、画面遷移図など） | 箱を `<box>` にし、間に `<divider>` を置く。矢印は `<text>→</text>` と書く |
 
 - ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。
+- 箱をつなぐ線は、横と縦だけです。斜めや、途中で折れる線は描けません。まっすぐつなげるように箱を並べます。縦の線は、高さを決めた `<row>` の中に `<divider>` を置きます。
 
 ```xml
 <column gap="8">
@@ -129,6 +131,35 @@
         <spacer width="1fr" />
         <badge width="2fr">進行中</badge>
         <spacer width="1fr" />
+    </row>
+</column>
+```
+
+```xml
+<column>
+    <row align="center">
+        <box title="顧客" width="140" padding="8"><text>PK 顧客番号</text></box>
+        <column width="80">
+            <row justify="between" padding="0 4">
+                <text variant="note">1</text>
+                <text variant="note">N</text>
+            </row>
+            <divider />
+            <text variant="note" textAlign="center">注文する</text>
+        </column>
+        <box title="注文" width="140" padding="8"><text>PK 注文番号</text></box>
+    </row>
+    <row height="40">
+        <spacer width="290" />
+        <divider />
+        <column padding="0 4" justify="between">
+            <text variant="note">1</text>
+            <text variant="note">N</text>
+        </column>
+    </row>
+    <row>
+        <spacer width="220" />
+        <box title="注文明細" width="140" padding="8"><text>PK 明細番号</text></box>
     </row>
 </column>
 ```

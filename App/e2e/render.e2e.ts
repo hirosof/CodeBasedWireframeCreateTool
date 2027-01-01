@@ -72,6 +72,37 @@ test("すべての部品を、書いた順に大きさを持って描く", async
   }
 });
 
+test("textarea は、行頭の字下げだけを残す", async ({ app }) => {
+  await app.write(`<screen version="1" name="字下げ" width="400" height="auto" gap="8">
+    <textarea value="a&#10;b" />
+    <textarea value="  a  b&#10;    c   d&#10;
+        e" />
+    <textarea placeholder="a&#10;    b" />
+    <input value="a  b" />
+</screen>`);
+  const values = app.preview.locator(".wf-value");
+  await expect(values).toHaveCount(4);
+  // 空白が見た目に残るかを、行ごとの文字の左端で確かめる
+  const lines = (i: number) =>
+    values.nth(i).evaluate((element) => {
+      const text = element.firstChild as Text;
+      const origin = element.getBoundingClientRect().left;
+      return [...text.data.matchAll(/^ *(?=[^ \n])/gm)].map(({ 0: indent, index }) => {
+        const range = document.createRange();
+        range.setStart(text, index + indent.length);
+        range.setEnd(text, index + indent.length + 1);
+        return range.getBoundingClientRect().left - origin;
+      });
+    });
+  const plain = await lines(0);
+  const [first, indented, next] = await lines(1);
+  expect(first).toBeCloseTo(plain[0], 0);
+  expect(indented).toBeGreaterThan(plain[1] + 8);
+  expect(next).toBeCloseTo(plain[1], 0);
+  expect(await values.nth(1).textContent()).toBe("a b\n    c d\ne");
+  expect((await lines(2))[1]).toBeGreaterThan(plain[1] + 8);
+});
+
 test("AI 用の説明の「高さの目安」が、実際の高さに合う", async ({ app }) => {
   const guide: string = await readFile(new URL("../scripts/ai-guide.md", import.meta.url), "utf8");
   const section = guide.split("### 高さの目安")[1].split("\n## ")[0];

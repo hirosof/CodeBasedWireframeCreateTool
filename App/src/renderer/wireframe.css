@@ -347,7 +347,7 @@
 
 /* `&#10;` で書いた改行を表示する */
 .wf-control-textarea .wf-value {
-  white-space: pre-line;
+  white-space: pre-wrap;
 }
 
 .wf-placeholder {

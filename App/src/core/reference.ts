@@ -482,11 +482,13 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
     },
     notes: [
       "`value` と `placeholder` の中で改行するには、`&#10;` と書きます。コードの中で直接改行しても、空白として扱います。",
+      "`&#10;` のすぐ後に書いた半角スペースは、行頭の字下げとして残ります。ほかの所では、連続する空白を1つにまとめます。",
       "行が増えて収まらなければ、欄が下に伸びます。",
     ],
     examples: [
       { xml: `<textarea label="備考" placeholder="自由に入力" height="120" />` },
       { xml: `<textarea label="備考" value="1行目&#10;2行目" />` },
+      { xml: `<textarea label="SQL" value="SELECT&#10;    id,&#10;    name&#10;FROM users;" />` },
     ],
   },
   select: {
@@ -519,6 +521,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
   checkbox: {
     summary: "チェックボックス",
     keywords: ["チェック", "選択", "フォーム"],
+    notes: ["文字は省けます。表のセルなどに、四角だけを置けます。"],
     examples: [
       {
         xml: `<checkbox checked="true">通知を受け取る</checkbox>
@@ -1203,7 +1206,10 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
         omitted: "一番上の行の `<th>` と同じ。そこにもなければ `start`（左）",
       },
     },
-    notes: ["文字も部品も置けます。複数あれば、8px の間隔で横に並びます。"],
+    notes: [
+      "文字も部品も置けます。複数あれば、8px の間隔で横に並びます。",
+      "入力欄などに `width=\"fill\"` を書くと、セルの幅いっぱいに広がります。",
+    ],
     examples: [
       {
         xml: `<table>
@@ -1410,7 +1416,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "共通のメニューは、`selected` で画面ごとに選択中の項目を変えられます。入れ子の内側の項目も指定でき、閉じた親は開いて描きます。中で呼び出した、別の共通部品のメニューにも届きます。",
       "`selected` の項目は、`<menu>` と `<tabs>` の両方から探します。同じ名前の項目が複数あると警告し、最初のものを選択中にします。両方を変えるときは、片方を `<param>` で渡します。",
       "中に `height=\"fill\"` の部品があっても、`<use>` にも `height=\"fill\"` を書かないと、残りいっぱいには広がりません。",
-      "`<component>` の側にも `selected` があれば、`<use>` を優先します。どれも選ばない画面があるときは、`<component>` には書かずにおきます。",
+      "共通部品の中の `<menu>` や `<tabs>` にも `selected` が書いてあれば、`<use>` を優先します。どれも選ばない画面があるときは、`<menu>` や `<tabs>` には書かずにおきます。",
       "中の文字や値を変えるには、`<set>` で値を渡します。",
       "共通部品に `<slot>` があれば、中に部品を書いて差し込めます。画面の外枠は、`height=\"fill\"` を付けて置きます。`selected` は、差し込んだ部品には効きません。",
     ],
@@ -1532,6 +1538,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "`<component>` の中で、部品を並べられる所に書きます。`<for>` の中と、`<list>` や `<table>` などの直下には書けません。",
       "`<calendar>` と `<timetable>` の直下にも書けます。そこに差し込めるのは、部品ではなく、`<day>` か `<lane>` です。",
       "差し込んだ部品は、そこに直接書いたのと同じように並びます。幅や高さの `fill` も、そのまま使えます。",
+      "外枠は2段に重ねられます。共通部品の中で別の外枠を `<use>` で呼び出し、その中に `<slot />` を書きます。",
       "中に部品を書いておくと、何も渡されなかったときに、代わりに表示します。書かなければ、何も表示しません。",
       "共通部品だけを表示しているときは、空の差し込み口の場所を、点線の枠で示します。`<calendar>` と `<timetable>` の直下では、枠を出しません。",
       "文字や値だけを変えるには、`<param>` を使います。",
@@ -1630,7 +1637,7 @@ export const ELEMENT_DOCS: Record<ElementName, ElementDoc> = {
       "文字と、属性の値に使えます。`商品{番号}` のように、前後に文字を付けられます。",
       "`<component>` 自身では、`gap`・`padding`・`align`・`justify` に使えます。`<use>` の `component` には使えません。",
       "値が空の属性は、書かなかったのと同じになります。`variant` などに「指定なし」を渡すときは、空にするか `default` と書きます。",
-      "`<param>` にない `{名前}` は、そのまま表示して警告します。`<param>` のない共通部品では、`{ }` は普通の文字です。",
+      "`<param>` にない `{名前}` は、そのまま表示して警告します。`<param>` のない共通部品と `<screen>` では、`{ }` は普通の文字です。ただし、番号を宣言した `<for>` の中では警告します。",
       "中で別の共通部品を呼び出すときは、`<set>` で渡し直します。自動では伝わりません。",
       "どこでも同じ値は、`<vars>` にまとめると、渡さずに `%名前%` で使えます。",
     ],
@@ -1819,15 +1826,17 @@ export const TOPIC_DOCS = {
   },
   noParts: {
     title: "専用の部品がない画面",
-    summary: "グラフ、ガントチャートなどの書き方",
-    keywords: ["代わり", "代用", "グラフ", "地図", "ガントチャート", "工程表", "スケジュール"],
+    summary: "グラフ、ガントチャート、箱を線でつなぐ図などの書き方",
+    keywords: ["代わり", "代用", "グラフ", "地図", "ガントチャート", "工程表", "スケジュール", "ER図", "画面遷移図", "フローチャート", "線", "矢印", "図"],
     columns: ["描きたいもの", "書き方"],
     rows: [
       ["グラフ、地図", "`<image>` に説明の文字を入れる"],
       ["ガントチャート", "1行を `<row>` にし、`<spacer>` と `<badge>` の幅を比率で書く"],
+      ["箱を線でつなぐ図（ER図、画面遷移図など）", "箱を `<box>` にし、間に `<divider>` を置く。矢印は `<text>→</text>` と書く"],
     ],
     notes: [
       "ガントチャートの幅の比率は、どの行も合計を見出しの数に揃えます。下の例は4週なので、合計を4にしています。",
+      "箱をつなぐ線は、横と縦だけです。斜めや、途中で折れる線は描けません。まっすぐつなげるように箱を並べます。縦の線は、高さを決めた `<row>` の中に `<divider>` を置きます。",
     ],
     examples: [
       {
@@ -1850,6 +1859,34 @@ export const TOPIC_DOCS = {
         <spacer width="1fr" />
         <badge width="2fr">進行中</badge>
         <spacer width="1fr" />
+    </row>
+</column>`,
+      },
+      {
+        xml: `<column>
+    <row align="center">
+        <box title="顧客" width="140" padding="8"><text>PK 顧客番号</text></box>
+        <column width="80">
+            <row justify="between" padding="0 4">
+                <text variant="note">1</text>
+                <text variant="note">N</text>
+            </row>
+            <divider />
+            <text variant="note" textAlign="center">注文する</text>
+        </column>
+        <box title="注文" width="140" padding="8"><text>PK 注文番号</text></box>
+    </row>
+    <row height="40">
+        <spacer width="290" />
+        <divider />
+        <column padding="0 4" justify="between">
+            <text variant="note">1</text>
+            <text variant="note">N</text>
+        </column>
+    </row>
+    <row>
+        <spacer width="220" />
+        <box title="注文明細" width="140" padding="8"><text>PK 明細番号</text></box>
     </row>
 </column>`,
       },
