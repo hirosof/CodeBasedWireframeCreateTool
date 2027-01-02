@@ -989,10 +989,13 @@ watch(
       v-model:open="pngOpen"
       :scopes="pngScopes"
       :initial-background="settings.pngBackground"
+      :initial-text="settings.pngText"
+      :initial-fill="settings.pngFill"
       :initial-scale="settings.pngScale"
       :preview-dark="wireframeDark"
       :save="savePng"
       :copy="copyPng"
+      :create="createPng"
     />
     <CodeDialog
       v-model:open="exportOpen"

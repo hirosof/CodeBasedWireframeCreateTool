@@ -10,7 +10,7 @@ test.use({
   },
 });
 
-/** 画像の大きさ、左上の色、左上と違う色の画素の数 */
+/** 画像の大きさ、左上の色、左上と違う色の画素の数、ボタン（CLEAR では帯も）の塗りの色 */
 const inspect = (page: Page, base64: string) =>
   page.evaluate(async (data) => {
     const image = new Image();
@@ -25,7 +25,9 @@ const inspect = (page: Page, base64: string) =>
     const at = (i: number) => pixels.slice(i, i + 4).join();
     let drawn = 0;
     for (let i = 0; i < pixels.length; i += 4) if (at(i) !== at(0)) drawn++;
-    return { width, height, corner: [...pixels.slice(0, 4)], drawn };
+    const button = [...context.getImageData(width * 0.075, height * 0.1, 1, 1).data];
+    const band = [...context.getImageData(width * 0.5, height * 0.52, 1, 1).data];
+    return { width, height, corner: [...pixels.slice(0, 4)], drawn, button, band };
   }, base64);
 
 async function exportPng(app: App, page: Page, options: string[] = []) {
@@ -60,6 +62,46 @@ test("等倍と暗い背景を選べる", async ({ app, page }) => {
   expect(image).toMatchObject({ width: 400, height: 300 });
   expect(Math.max(...image.corner.slice(0, 3)), "左上の明るさ").toBeLessThan(100);
   expect(image.drawn).toBeGreaterThan(BUTTON / 2);
+});
+
+test("背景を透明にし、文字の色と、見出しの帯の塗りを選べる", async ({ app, page }) => {
+  await app.paste(`<screen version="1" name="画像の確認" width="400" height="300" padding="20" gap="20">
+    <button variant="primary" width="200" height="100">ボタン</button>
+    <box title="a"><text>中身</text></box>
+</screen>`);
+  const black = await exportPng(app, page, ["透明"]);
+  expect(black).toMatchObject({ width: 800, height: 600, corner: [0, 0, 0, 0], button: [68, 68, 68, 255] });
+  // 文字の色を、うすく重ねる
+  expect(black.band[3] / 255).toBeCloseTo(0.12, 1);
+  expect(Math.max(...black.band.slice(0, 3))).toBeLessThan(60);
+
+  await app.button("書き出し").click();
+  const dialog = app.dialog("PNG に書き出す");
+  const sample = dialog.getByRole("group", { name: "見え方", exact: true });
+  await expect(dialog.getByRole("group", { name: "文字の色", exact: true })).toHaveCount(0);
+  await expect(sample).toHaveCount(0);
+  await dialog.getByRole("radio", { name: "透明", exact: true }).click();
+  await expect(sample.getByRole("img")).toBeVisible();
+  await expect(sample).toHaveCSS("background-color", "rgb(207, 227, 247)");
+  await dialog.getByRole("group", { name: "文字の色", exact: true }).getByRole("radio", { name: "白" }).click();
+  await expect(sample).toHaveCSS("background-color", "rgb(21, 96, 130)");
+  await dialog.getByRole("button", { name: "キャンセル" }).click();
+
+  // 設定で決めた文字の色と塗りを使う
+  await app.button("設定").click();
+  const settings = app.dialog("設定");
+  const choose = (group: string, name: string) =>
+    settings.getByRole("group", { name: group, exact: true }).getByRole("radio", { name, exact: true }).click();
+  await choose("背景", "透明");
+  await choose("文字の色", "白");
+  await choose("見出しの帯などの塗り", "なくす");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const white = await exportPng(app, page);
+  expect(white).toMatchObject({ corner: [0, 0, 0, 0], button: [212, 212, 212, 255], band: [0, 0, 0, 0] });
+  // ダイアログでの選択は、その1回だけ
+  expect((await exportPng(app, page, ["暗い"])).corner[3]).toBe(255);
+  expect((await exportPng(app, page)).corner[3]).toBe(0);
 });
 
 test("背景をプレビューに合わせ、最初の選択を設定で決める", async ({ app, page }) => {

@@ -2,6 +2,7 @@
 import UModal from "@nuxt/ui/components/Modal.vue";
 import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import { computed } from "vue";
+import PngBackgroundFields from "./PngBackgroundFields.vue";
 import { settings } from "./useSettings";
 
 const open = defineModel<boolean>("open", { required: true });
@@ -39,11 +40,6 @@ const WIREFRAME_ITEMS = [
   { label: "配色に合わせる", value: "match" },
   { label: "ライト", value: "light" },
   { label: "ダーク", value: "dark" },
-];
-const PNG_ITEMS = [
-  { label: "白", value: "light" },
-  { label: "暗い", value: "dark" },
-  { label: "プレビューに合わせる", value: "match" },
 ];
 const SCALE_ITEMS = [
   { label: "等倍", value: "1" },
@@ -87,12 +83,10 @@ const SCALE_ITEMS = [
             <h3 id="settings-png" class="font-semibold">画像の書き出しの既定値</h3>
             <p class="text-sm text-muted">書き出すときにも選び直せます</p>
           </div>
-          <URadioGroup
-            v-model="settings.pngBackground"
-            legend="背景"
-            orientation="horizontal"
-            :ui="{ fieldset: 'gap-x-6' }"
-            :items="PNG_ITEMS"
+          <PngBackgroundFields
+            v-model:background="settings.pngBackground"
+            v-model:text="settings.pngText"
+            v-model:fill="settings.pngFill"
           />
           <URadioGroup
             v-model="settings.pngScale"

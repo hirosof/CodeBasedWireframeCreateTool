@@ -17,6 +17,8 @@
   --wf-image: #f5f5f5;
   --wf-image-line: #bbb;
   --wf-shade: rgb(0 0 0 / 25%);
+  /* 背景を透明にしても、塗りを残す所 */
+  --wf-solid: #fff;
 
   all: initial;
   /* 狭い画面でプレビューを隠したとき、一緒に隠れるようにする */
@@ -48,6 +50,30 @@
   --wf-image: #303030;
   --wf-image-line: #5c5c5c;
   --wf-shade: rgb(0 0 0 / 50%);
+  --wf-solid: #262626;
+}
+
+/* 書き出す画像の背景を透明にするときの色。貼る先の色になじむよう、文字の色を透かす */
+.wf-clear {
+  --wf-bg: transparent;
+  --wf-muted: color-mix(in srgb, var(--wf-fg) 65%, transparent);
+  --wf-note: color-mix(in srgb, var(--wf-fg) 80%, transparent);
+  --wf-line: color-mix(in srgb, var(--wf-fg) 55%, transparent);
+  --wf-line-light: color-mix(in srgb, var(--wf-fg) 40%, transparent);
+  --wf-control-line: color-mix(in srgb, var(--wf-fg) 70%, transparent);
+  --wf-image-line: color-mix(in srgb, var(--wf-fg) 35%, transparent);
+}
+
+.wf-clear-faint {
+  --wf-surface: color-mix(in srgb, var(--wf-fg) 12%, transparent);
+  --wf-selected: color-mix(in srgb, var(--wf-fg) 22%, transparent);
+  --wf-image: color-mix(in srgb, var(--wf-fg) 6%, transparent);
+}
+
+.wf-clear-none {
+  --wf-surface: transparent;
+  --wf-selected: transparent;
+  --wf-image: transparent;
 }
 
 .wf-screen * {
@@ -177,7 +203,7 @@
 }
 
 .wf-dialog {
-  background: var(--wf-bg);
+  background: var(--wf-solid);
 }
 
 .wf-column,
@@ -486,7 +512,7 @@
   height: 16px;
   border: 2px solid var(--wf-strong);
   border-radius: 50%;
-  background: var(--wf-bg);
+  background: var(--wf-solid);
 }
 
 .wf-progress {
@@ -532,10 +558,10 @@
   display: grid;
   place-items: center;
   border: 1px solid var(--wf-line);
-  background:
+  --wf-image-cross:
     linear-gradient(to top right, transparent calc(50% - 0.5px), var(--wf-image-line) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    linear-gradient(to bottom right, transparent calc(50% - 0.5px), var(--wf-image-line) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    var(--wf-image);
+    linear-gradient(to bottom right, transparent calc(50% - 0.5px), var(--wf-image-line) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+  background: var(--wf-image-cross), var(--wf-image);
 }
 
 .wf-image-auto {
@@ -545,6 +571,24 @@
 .wf-image-text {
   padding: 2px 6px;
   background: var(--wf-image);
+}
+
+/* 文字の所を切り抜けるよう、線だけを分ける。--wf-cross は toPng が決める */
+.wf-clear .wf-image {
+  position: relative;
+  background: var(--wf-image);
+}
+
+.wf-clear .wf-image::before {
+  position: absolute;
+  inset: 0;
+  background: var(--wf-image-cross);
+  clip-path: var(--wf-cross, none);
+  content: "";
+}
+
+.wf-clear .wf-image-text {
+  background: none;
 }
 
 .wf-list-item {
@@ -834,6 +878,11 @@
 }
 
 /* 空の予定でも、1行分の高さを取る */
+/* 予定どうしを分ける縁が、貼る先の色から浮くのを防ぐ */
+.wf-clear .wf-event.wf-primary {
+  border-color: transparent;
+}
+
 .wf-event-line {
   flex: none;
   min-height: 20px;

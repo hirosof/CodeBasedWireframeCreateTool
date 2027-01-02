@@ -7,11 +7,15 @@ import { computed, ref, watch } from "vue";
 import { planImages } from "../core/images";
 import type { ImagePlan, ImageSource } from "../core/images";
 import { checkState, listBlocks } from "./checkGroups";
+import PngBackgroundFields from "./PngBackgroundFields.vue";
+import PngSample from "./PngSample.vue";
 import { KIND_LABELS } from "./useEntryActions";
-import type { PngBackground, PngScale } from "./useSettings";
+import type { PngBackground, PngFill, PngScale, PngText } from "./useSettings";
 
 export interface PngStyle {
   dark: boolean;
+  /** 背景を透明にするときの塗り。透明にしないなら null */
+  clear: PngFill | null;
   scale: number;
 }
 
@@ -44,8 +48,10 @@ export type PngScope =
 const props = defineProps<{
   /** 最初のものを初期値にする */
   scopes: PngScope[];
-  /** 最初に選んでおく背景 */
+  /** 最初に選んでおく背景と、透明のときの文字の色と塗り */
   initialBackground: PngBackground;
+  initialText: PngText;
+  initialFill: PngFill;
   /** 最初に選んでおく解像度 */
   initialScale: PngScale;
   /** プレビューを暗く表示しているか */
@@ -53,24 +59,28 @@ const props = defineProps<{
   /** 画像を作って保存する。保存したら true */
   save: (target: PngImages, style: PngStyle) => Promise<boolean>;
   copy: (image: ImagePlan, style: PngStyle) => Promise<void>;
+  /** 画像を作るだけで、保存しない。見本に使う */
+  create: (image: ImagePlan, style: PngStyle) => Promise<Blob>;
 }>();
 const open = defineModel<boolean>("open", { required: true });
 
-const backgroundItems = computed(() => [
-  { label: "白", value: "light" },
-  { label: "暗い", value: "dark" },
-  { label: `プレビューに合わせる（今は${props.previewDark ? "暗い" : "白"}）`, value: "match" },
-]);
 const SCALE_ITEMS = [
   { label: "等倍", value: "1" },
   { label: "2倍", value: "2" },
 ];
 const scopeIndex = ref("0");
 const background = ref<PngBackground>("light");
+const text = ref<PngText>("black");
+const fill = ref<PngFill>("faint");
 const scale = ref<PngScale>("2");
+const dark = computed(() => {
+  if (background.value === "match") return props.previewDark;
+  return background.value === "clear" ? text.value === "white" : background.value === "dark";
+});
 const style = computed(
   (): PngStyle => ({
-    dark: background.value === "match" ? props.previewDark : background.value === "dark",
+    dark: dark.value,
+    clear: background.value === "clear" ? fill.value : null,
     scale: Number(scale.value),
   }),
 );
@@ -137,6 +147,8 @@ function reset(value: boolean) {
     choices.value.filter(({ source }) => source.kind === "screen" && source.screen).map(({ id }) => id),
   );
   background.value = props.initialBackground;
+  text.value = props.initialText;
+  fill.value = props.initialFill;
   scale.value = props.initialScale;
 }
 // 最初に開いたときは、開いた状態で作られる
@@ -212,13 +224,20 @@ async function run(kind: "save" | "copy") {
             </div>
           </div>
         </div>
-        <URadioGroup
-          v-model="background"
-          legend="背景"
-          orientation="horizontal"
-          :ui="{ fieldset: 'gap-x-6' }"
-          :items="backgroundItems"
-        />
+        <PngBackgroundFields
+          v-model:background="background"
+          v-model:text="text"
+          v-model:fill="fill"
+          :match-note="`（今は${previewDark ? '暗い' : '白'}）`"
+        >
+          <PngSample
+            v-if="target.images.length > 0"
+            :image="target.images[0]"
+            :image-style="style"
+            :several="target.images.length > 1"
+            :create="create"
+          />
+        </PngBackgroundFields>
         <URadioGroup
           v-model="scale"
           legend="解像度"

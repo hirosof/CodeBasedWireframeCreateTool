@@ -1,9 +1,16 @@
 import { useColorMode, useStorage } from "@vueuse/core";
 import { computed } from "vue";
 import { settingsStorage } from "../platform/settingsStore";
+import type { ClearFill } from "../renderer/toPng";
 
-/** 書き出す画像の背景。match はプレビューに合わせる */
-export type PngBackground = "light" | "dark" | "match";
+/** 書き出す画像の背景。clear は透明、match はプレビューに合わせる */
+export type PngBackground = "light" | "dark" | "clear" | "match";
+
+/** 背景が透明な画像の、文字と線の色 */
+export type PngText = "black" | "white";
+
+/** 背景が透明な画像の、見出しの帯などの塗り */
+export type PngFill = ClearFill;
 
 /** 書き出す画像の倍率 */
 export type PngScale = "1" | "2";
@@ -16,6 +23,9 @@ export interface Settings {
   wireframe: "match" | "light" | "dark";
   /** 書き出しのダイアログで、最初に選んでおく背景 */
   pngBackground: PngBackground;
+  /** 背景が透明なときに、最初に選んでおく文字の色と塗り */
+  pngText: PngText;
+  pngFill: PngFill;
   /** 書き出しのダイアログで、最初に選んでおく解像度（倍率） */
   pngScale: PngScale;
   /** コードの長い行を折り返すか */
@@ -42,6 +52,8 @@ export const settings = useStorage<Settings>(
     theme: "auto",
     wireframe: "match",
     pngBackground: "light",
+    pngText: "black",
+    pngFill: "faint",
     pngScale: "2",
     wrapLines: false,
     fitPreview: false,
