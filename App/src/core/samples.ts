@@ -5,6 +5,8 @@ import { createProjectParser, splitProject } from "./project";
 export interface Sample {
   title: string;
   description: string;
+  /** 選ぶ画面で見るだけでは、分からないこと */
+  note?: string;
   code: string;
 }
 
@@ -221,6 +223,7 @@ export const SAMPLES: readonly Sample[] = [
   {
     title: "中身が収まらない画面",
     description: "高さの決め方による、伸びるときの表示の違い",
+    note: "ここでは、3つとも同じに見えます。開くと、破線の有無や色と、プレビューの右上に出るサイズの表示で、違いが分かります。",
     code: `<project version="1" name="中身が収まらない画面">
     <screen name="高さを決める" width="480" height="280">
         <!-- 一覧の3画面は、高さの決め方だけが違います -->

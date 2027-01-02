@@ -45,6 +45,7 @@ const scale = computed(() =>
         @click="index = i"
       />
     </div>
+    <p v-if="sample.note" class="text-sm">{{ sample.note }}</p>
     <!-- 縦のスクロールバーが出て幅が変わり、縮め方が行き来するのを防ぐため、場所を空けておく -->
     <div
       ref="body"

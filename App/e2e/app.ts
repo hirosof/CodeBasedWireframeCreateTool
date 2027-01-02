@@ -48,7 +48,10 @@ export class App {
   /** コード全体を書き換える。「新規作成」を表示していれば、先にファイルを作る */
   async write(xml: string) {
     if (await this.newFile.isVisible()) await this.newFile.getByRole("button", { name: "作成" }).click();
-    await this.code.fill(xml);
+    // fill は、ブラウザの選択だけを変える。コード欄が気づく前に表示が更新されると、選択が外れて先頭に足される
+    await this.code.focus();
+    await this.page.keyboard.press("ControlOrMeta+a");
+    await this.page.keyboard.insertText(xml);
   }
 
   /** 開いているダイアログ。閉じる途中のものは除く */

@@ -54,6 +54,22 @@ test.describe("プロジェクト", () => {
     await expect(app.problems).toContainText("問題はありません");
   });
 
+  test("共通部品を複製しても、画面は元のものを呼び出したまま", async ({ app }) => {
+    await app.choose("カードの操作", "複製");
+    await expect(entries(app)).toHaveText(["一覧", "詳細", "カード", "カード (2)"]);
+    await expect(current(app)).toHaveText("カード (2)");
+    await expect(app.code).toContainText('name="カード (2)"');
+    await app.write('<component name="カード (2)"><text>別の案</text></component>');
+    await expect(app.preview.getByText("別の案")).toBeVisible();
+
+    await entries(app).filter({ hasText: "一覧" }).click();
+    await expect(app.preview.getByText("カードの文字")).toBeVisible();
+    await expect(app.code).toContainText('<use component="カード" />');
+    await app.write('<screen name="一覧" width="400" height="300"><use component="カード (2)" /></screen>');
+    await expect(app.preview.getByText("別の案")).toBeVisible();
+    await expect(app.problems).toContainText("問題はありません");
+  });
+
   test("並べ替えと削除ができる", async ({ app }) => {
     await app.choose("詳細の操作", "上へ");
     await expect(entries(app)).toHaveText(["詳細", "一覧", "カード"]);
@@ -153,7 +169,7 @@ test.describe("フォルダー", () => {
 
   test("XML に誤りがある間は、動かせない", async ({ app, page }) => {
     await entries(app).filter({ hasText: "小さい一覧" }).click();
-    await app.code.fill('<screen name="小さい一覧" folder="スマホ"><text></screen>');
+    await app.write('<screen name="小さい一覧" folder="スマホ"><text></screen>');
     await expect(current(app)).toContainText("●");
     await app.list.getByRole("button", { name: "小さい一覧の操作" }).click();
     await expect(page.getByRole("menuitem", { name: "フォルダーへ移動" })).toBeDisabled();
@@ -166,7 +182,7 @@ test.describe("フォルダー", () => {
 
   test("コードに folder を書くと移り、今ある名前を補完で選べる", async ({ app, page }) => {
     await expect(current(app)).toHaveText("設定");
-    await app.code.fill('<screen name="設定" folder=></screen>');
+    await app.write('<screen name="設定" folder=></screen>');
     await app.code.press("Control+Home");
     for (let i = 0; i < '<screen name="設定" folder='.length; i++) await page.keyboard.press("ArrowRight");
     await page.keyboard.type('"');
@@ -422,10 +438,17 @@ test.describe("新規作成", () => {
     await expect(option("一覧画面")).toHaveAttribute("aria-selected", "true");
     await expect(shown.getByText("ユーザー一覧").first()).toBeVisible();
 
+    // 3つの画面が同じに見えるサンプルだけ、違いの見方を添える
+    const note = pane.getByText("ここでは、3つとも同じに見えます");
+    await expect(note).toHaveCount(0);
+    await option("中身が収まらない画面").click();
+    await expect(note).toBeVisible();
+
     // 押しただけでは開かない。プロジェクトは、画面を切り替えられる
     await option("値を渡す共通部品とくり返し").click();
     const second = pane.getByRole("button", { name: "商品一覧", exact: true });
     await expect(second).toHaveAttribute("aria-pressed", "false");
+    await expect(note).toHaveCount(0);
     await expect(shown.getByText("商品5", { exact: true })).toHaveCount(0);
     await second.click();
     await expect(shown.getByText("商品5", { exact: true })).toBeAttached();

@@ -148,7 +148,7 @@ function menuOf(item: NamedView, index: number, count: number, folders: readonly
     onSelect: () => emit("export", item),
   };
   return [
-    item.kind === "screen" ? [rename, duplicate, exporting] : [rename],
+    item.kind === "screen" ? [rename, duplicate, exporting] : [rename, duplicate],
     [
       { label: "上へ", disabled: index === 0, onSelect: () => emit("move", item, -1) },
       { label: "下へ", disabled: index === count - 1, onSelect: () => emit("move", item, 1) },
