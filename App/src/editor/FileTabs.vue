@@ -14,7 +14,14 @@ async function showCurrent() {
   row.value?.querySelector("[data-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 onMounted(showCurrent);
-watch(() => props.tabs.find(({ current }) => current)?.id, showCurrent);
+// 名前や未保存の印が変わって幅が増えたときも、端が隠れないようにする
+watch(
+  () => {
+    const tab = props.tabs.find(({ current }) => current);
+    return [tab?.id, tab?.name, tab?.dirty, tab?.closable];
+  },
+  showCurrent,
+);
 
 /** 縦にしか回せないマウスでも、横にスクロールできるようにする */
 function scrollSideways(event: WheelEvent) {

@@ -103,6 +103,7 @@ test("入りきらないときは横にスクロールし、表示中のタブ�
   for (const name of ["一", "二", "三", "四", "五", "六", "七", "八"]) await app.paste(screenWith(name));
   await expect(app.file("新規ファイル")).toHaveCount(8);
   await expect(app.file("新規ファイル").last()).toBeInViewport({ ratio: 1 });
+  await expect(app.files.getByRole("button", { name: "「新規ファイル」を閉じる" }).last()).toBeInViewport({ ratio: 1 });
   await expect(app.file("新規ファイル").first()).not.toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(800);
 
