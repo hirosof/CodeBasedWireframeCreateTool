@@ -92,18 +92,18 @@ const doc = useDocument({
   dialogs: {
     confirmUnsaved: async (name) =>
       (await ask("未保存の変更があります", `「${name}」の変更を保存しますか？`, [
-        { label: "キャンセル", value: "cancel" },
-        { label: "保存しない", value: "discard" },
         { label: "保存する", value: "save", primary: true },
+        { label: "保存しない", value: "discard" },
+        { label: "キャンセル", value: "cancel" },
       ])) ?? "cancel",
     confirmAllUnsaved: async (names) =>
       (await ask(
         "未保存の変更があります",
         `次の${names.length}個のファイルの変更を保存しますか？`,
         [
-          { label: "キャンセル", value: "cancel" },
-          { label: "保存しない", value: "discard" },
           { label: "すべて保存する", value: "save", primary: true },
+          { label: "保存しない", value: "discard" },
+          { label: "キャンセル", value: "cancel" },
         ],
         names,
       )) ?? "cancel",
@@ -112,9 +112,9 @@ const doc = useDocument({
         "ファイルがほかで変更されています",
         `「${name}」は、開いた後にほかのソフトなどで変更されました。上書きすると、その変更は失われます。`,
         [
-          { label: "キャンセル", value: "cancel" },
-          { label: "上書きする", value: "overwrite" },
           { label: "別名で保存", value: "saveAs", primary: true },
+          { label: "上書きする", value: "overwrite" },
+          { label: "キャンセル", value: "cancel" },
         ],
       )) ?? "cancel",
     notify: (kind, message, details) => {
@@ -395,8 +395,8 @@ onMounted(async () => {
       ? `次の${names.length}個のファイルの、前回保存していない内容を復元しますか？`
       : `「${names[0]}」の、前回保存していない内容を復元しますか？`,
     [
-      { label: "破棄する", value: "discard" },
       { label: several ? "すべて復元する" : "復元する", value: "restore", primary: true },
+      { label: "破棄する", value: "discard" },
     ],
     several ? names : [],
   );
@@ -989,6 +989,7 @@ watch(
       v-model:open="pngOpen"
       :scopes="pngScopes"
       :initial-background="settings.pngBackground"
+      :initial-scale="settings.pngScale"
       :preview-dark="wireframeDark"
       :save="savePng"
       :copy="copyPng"

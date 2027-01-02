@@ -45,57 +45,80 @@ const PNG_ITEMS = [
   { label: "暗い", value: "dark" },
   { label: "プレビューに合わせる", value: "match" },
 ];
+const SCALE_ITEMS = [
+  { label: "等倍", value: "1" },
+  { label: "2倍", value: "2" },
+];
 </script>
 
 <template>
   <UModal v-model:open="open" title="設定" description="変更はすぐに反映されます">
     <template #body>
       <div class="flex flex-col gap-6">
-        <URadioGroup
-          v-model="confirmClose"
-          legend="未保存のまま閉じるとき"
-          orientation="horizontal"
-          :ui="{ fieldset: 'gap-x-6' }"
-          :items="CONFIRM_ITEMS"
-        />
-        <URadioGroup
-          v-model="settings.startup"
-          legend="起動したとき"
-          orientation="horizontal"
-          :ui="{ fieldset: 'gap-x-6' }"
-          :items="STARTUP_ITEMS"
-        />
-        <URadioGroup
-          v-model="settings.theme"
-          legend="配色"
-          orientation="horizontal"
-          :ui="{ fieldset: 'gap-x-6' }"
-          :items="THEME_ITEMS"
-        />
-        <URadioGroup
-          v-model="settings.wireframe"
-          legend="ワイヤーフレームの背景"
-          orientation="horizontal"
-          :ui="{ fieldset: 'gap-x-6' }"
-          :items="WIREFRAME_ITEMS"
-        />
-        <URadioGroup
-          v-model="settings.pngBackground"
-          legend="書き出す画像の背景"
-          orientation="horizontal"
-          :ui="{ fieldset: 'gap-x-6' }"
-          :items="PNG_ITEMS"
-        />
-        <div class="flex flex-col gap-2">
+        <section class="flex flex-col gap-5 border-b border-default pb-6" aria-labelledby="settings-view">
+          <h3 id="settings-view" class="font-semibold">表示</h3>
           <URadioGroup
-            v-model="wrapLines"
-            legend="コードの長い行"
+            v-model="settings.theme"
+            legend="配色"
             orientation="horizontal"
             :ui="{ fieldset: 'gap-x-6' }"
-            :items="WRAP_ITEMS"
+            :items="THEME_ITEMS"
           />
-          <p class="text-sm text-muted">コード欄では、Alt+Z でも切り替えられます</p>
-        </div>
+          <URadioGroup
+            v-model="settings.wireframe"
+            legend="ワイヤーフレームの背景"
+            orientation="horizontal"
+            :ui="{ fieldset: 'gap-x-6' }"
+            :items="WIREFRAME_ITEMS"
+          />
+          <div class="flex flex-col gap-2">
+            <URadioGroup
+              v-model="wrapLines"
+              legend="コードの長い行"
+              orientation="horizontal"
+              :ui="{ fieldset: 'gap-x-6' }"
+              :items="WRAP_ITEMS"
+            />
+            <p class="text-sm text-muted">コード欄では、Alt+Z でも切り替えられます</p>
+          </div>
+        </section>
+        <section class="flex flex-col gap-5 border-b border-default pb-6" aria-labelledby="settings-png">
+          <div>
+            <h3 id="settings-png" class="font-semibold">画像の書き出しの既定値</h3>
+            <p class="text-sm text-muted">書き出すときにも選び直せます</p>
+          </div>
+          <URadioGroup
+            v-model="settings.pngBackground"
+            legend="背景"
+            orientation="horizontal"
+            :ui="{ fieldset: 'gap-x-6' }"
+            :items="PNG_ITEMS"
+          />
+          <URadioGroup
+            v-model="settings.pngScale"
+            legend="解像度"
+            orientation="horizontal"
+            :ui="{ fieldset: 'gap-x-6' }"
+            :items="SCALE_ITEMS"
+          />
+        </section>
+        <section class="flex flex-col gap-5 border-b border-default pb-6" aria-labelledby="settings-session">
+          <h3 id="settings-session" class="font-semibold">起動と終了</h3>
+          <URadioGroup
+            v-model="settings.startup"
+            legend="起動したとき"
+            orientation="horizontal"
+            :ui="{ fieldset: 'gap-x-6' }"
+            :items="STARTUP_ITEMS"
+          />
+          <URadioGroup
+            v-model="confirmClose"
+            legend="未保存のまま閉じるとき"
+            orientation="horizontal"
+            :ui="{ fieldset: 'gap-x-6' }"
+            :items="CONFIRM_ITEMS"
+          />
+        </section>
         <p class="text-sm text-muted select-text">CodeBasedWireframeCreateTool<br />{{ version }}</p>
       </div>
     </template>

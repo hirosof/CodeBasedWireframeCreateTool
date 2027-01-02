@@ -5,6 +5,9 @@ import { settingsStorage } from "../platform/settingsStore";
 /** 書き出す画像の背景。match はプレビューに合わせる */
 export type PngBackground = "light" | "dark" | "match";
 
+/** 書き出す画像の倍率 */
+export type PngScale = "1" | "2";
+
 export interface Settings {
   confirmClose: boolean;
   startup: "restore" | "new";
@@ -13,6 +16,8 @@ export interface Settings {
   wireframe: "match" | "light" | "dark";
   /** 書き出しのダイアログで、最初に選んでおく背景 */
   pngBackground: PngBackground;
+  /** 書き出しのダイアログで、最初に選んでおく解像度（倍率） */
+  pngScale: PngScale;
   /** コードの長い行を折り返すか */
   wrapLines: boolean;
   /** プレビューを、幅に合わせて縮めるか。狭い画面では使わない */
@@ -37,6 +42,7 @@ export const settings = useStorage<Settings>(
     theme: "auto",
     wireframe: "match",
     pngBackground: "light",
+    pngScale: "2",
     wrapLines: false,
     fitPreview: false,
   },

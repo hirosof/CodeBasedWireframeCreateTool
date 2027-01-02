@@ -8,7 +8,7 @@ import { planImages } from "../core/images";
 import type { ImagePlan, ImageSource } from "../core/images";
 import { checkState, listBlocks } from "./checkGroups";
 import { KIND_LABELS } from "./useEntryActions";
-import type { PngBackground } from "./useSettings";
+import type { PngBackground, PngScale } from "./useSettings";
 
 export interface PngStyle {
   dark: boolean;
@@ -46,6 +46,8 @@ const props = defineProps<{
   scopes: PngScope[];
   /** 最初に選んでおく背景 */
   initialBackground: PngBackground;
+  /** 最初に選んでおく解像度 */
+  initialScale: PngScale;
   /** プレビューを暗く表示しているか */
   previewDark: boolean;
   /** 画像を作って保存する。保存したら true */
@@ -65,7 +67,7 @@ const SCALE_ITEMS = [
 ];
 const scopeIndex = ref("0");
 const background = ref<PngBackground>("light");
-const scale = ref("2");
+const scale = ref<PngScale>("2");
 const style = computed(
   (): PngStyle => ({
     dark: background.value === "match" ? props.previewDark : background.value === "dark",
@@ -135,7 +137,7 @@ function reset(value: boolean) {
     choices.value.filter(({ source }) => source.kind === "screen" && source.screen).map(({ id }) => id),
   );
   background.value = props.initialBackground;
-  scale.value = "2";
+  scale.value = props.initialScale;
 }
 // 最初に開いたときは、開いた状態で作られる
 watch(open, reset, { immediate: true });
@@ -259,13 +261,13 @@ async function run(kind: "save" | "copy") {
         :loading="running === 'copy'"
         @click="run('copy')"
       />
-      <UButton label="キャンセル" color="neutral" variant="outline" @click="open = false" />
       <UButton
         label="書き出す"
         :disabled="target.images.length === 0"
         :loading="running === 'save'"
         @click="run('save')"
       />
+      <UButton label="キャンセル" color="neutral" variant="outline" @click="open = false" />
     </template>
   </UModal>
 </template>

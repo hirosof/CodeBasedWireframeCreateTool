@@ -142,12 +142,12 @@ const added = computed(() => countAdded(plan.value));
       </div>
     </template>
     <template #footer>
-      <UButton label="キャンセル" color="neutral" variant="outline" @click="importRequest?.resolve(null)" />
       <UButton
         :label="added === 0 ? '取り込む' : `${added}${added < 10 ? 'つ' : '個'}取り込む`"
         :disabled="added === 0"
         @click="importRequest?.resolve(selected)"
       />
+      <UButton label="キャンセル" color="neutral" variant="outline" @click="importRequest?.resolve(null)" />
     </template>
   </UModal>
 </template>

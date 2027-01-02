@@ -41,13 +41,13 @@ function submit() {
       </form>
     </template>
     <template #footer>
-      <UButton label="キャンセル" color="neutral" variant="outline" @click="nameRequest?.resolve(null)" />
       <UButton
         type="submit"
         form="name-form"
         :label="request?.action"
         :disabled="trimmed === '' || Boolean(problem)"
       />
+      <UButton label="キャンセル" color="neutral" variant="outline" @click="nameRequest?.resolve(null)" />
     </template>
   </UModal>
 </template>

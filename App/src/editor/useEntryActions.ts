@@ -118,8 +118,8 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
       "プロジェクト全体を置き換えますか？",
       `今の画面、共通部品、全体の値はすべて消え、貼ったコードの内容になります。この操作は、Ctrl+Z では戻せません。${name === null ? "" : `保存するまで、「${name}」は変わりません。`}`,
       [
-        { label: "キャンセル", value: "cancel" },
         { label: "置き換える", value: "replace", primary: true },
+        { label: "キャンセル", value: "cancel" },
       ],
     );
     if (answer === "replace") doc.replaceProject(result.project);
@@ -132,8 +132,8 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
       "プロジェクトに変えますか？",
       `${KIND_LABELS[kind === "both" ? "screen" : kind]}を追加するには、今の画面を入れた新しいプロジェクト（.wfproj）に変えます。元の .wfdata ファイルは残ります。`,
       [
-        { label: "キャンセル", value: "cancel" },
         { label: "プロジェクトに変える", value: "convert", primary: true },
+        { label: "キャンセル", value: "cancel" },
       ],
     );
     return answer === "convert";
@@ -188,8 +188,8 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
     const uses = item.vars ? countVarUses(project, item.vars) : 0;
     if (uses > 0) notes.unshift(`${uses}か所で使われていて、消すと、「%名前%」の文字のまま表示されます。`);
     const answer = await ask(`「${VARS_LABEL}」を削除しますか？`, notes.join(""), [
-      { label: "キャンセル", value: "cancel" },
       { label: "削除する", value: "remove", primary: true },
+      { label: "キャンセル", value: "cancel" },
     ]);
     if (answer !== "remove") return;
     const { project: removed, next } = removeEntry(doc.project.value!, item.id);
@@ -286,8 +286,8 @@ export function useEntryActions(doc: Doc, { items, refresh }: ReturnType<typeof 
       `${KIND_LABELS[item.kind]}「${item.name || "名前なし"}」を削除しますか？`,
       notes.join(""),
       [
-        { label: "キャンセル", value: "cancel" },
         { label: "削除する", value: "remove", primary: true },
+        { label: "キャンセル", value: "cancel" },
       ],
     );
     if (answer !== "remove") return;

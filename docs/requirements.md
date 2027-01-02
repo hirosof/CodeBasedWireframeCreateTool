@@ -71,6 +71,7 @@
   - [7.13 幅に合わせる](requirements/editor.md#713-幅に合わせる)
   - [7.14 タブの切り替え](requirements/editor.md#714-タブの切り替え)
   - [7.15 複数のファイルを開く](requirements/editor.md#715-複数のファイルを開く)
+  - [7.16 ダイアログのボタン](requirements/editor.md#716-ダイアログのボタン)
 - [8. エラーと警告](requirements/editor.md#8-エラーと警告)
 - [9. 保存と出力](requirements/editor.md#9-保存と出力)
   - [9.1 操作](requirements/editor.md#91-操作)

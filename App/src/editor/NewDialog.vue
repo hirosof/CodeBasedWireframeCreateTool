@@ -38,13 +38,13 @@ const form = useTemplateRef<InstanceType<typeof NewForm>>("form");
       />
     </template>
     <template #footer>
+      <UButton type="submit" form="new-form" label="追加" :disabled="!form?.ready" />
       <UButton
         label="キャンセル"
         color="neutral"
         variant="outline"
         @click="newRequest?.resolve(null)"
       />
-      <UButton type="submit" form="new-form" label="追加" :disabled="!form?.ready" />
     </template>
   </UModal>
 </template>

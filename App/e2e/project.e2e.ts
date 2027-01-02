@@ -474,6 +474,32 @@ test.describe("新規作成", () => {
   });
 });
 
+test("ダイアログのボタンは、主なものを左、キャンセルを右端に並べる", async ({ app, page }) => {
+  await app.paste(PROJECT);
+  const check = async (title: string, labels: string[]) => {
+    const dialog = app.dialog(title);
+    await expect(dialog).toBeVisible();
+    const buttons = dialog.locator("[data-slot=footer] button");
+    await expect(buttons).toHaveText(labels);
+    const lefts = await buttons.evaluateAll((all) => all.map((button) => button.getBoundingClientRect().left));
+    expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await app.choose("カードの操作", "名前の変更");
+  await check("共通部品の名前の変更", ["変更", "キャンセル"]);
+  await app.choose("画面を追加", "新しい画面");
+  await check("画面の追加", ["追加", "キャンセル"]);
+  await app.choose("詳細の操作", "削除");
+  await check("画面「詳細」を削除しますか？", ["削除する", "キャンセル"]);
+  await app.choose("プロジェクトの操作", "コードを貼り付け");
+  await check("コードを貼り付け", ["入れる", "キャンセル"]);
+  await app.button("書き出し").click();
+  await check("PNG に書き出す", ["画像をコピー", "書き出す", "キャンセル"]);
+  await app.files.getByRole("button", { name: "「新規ファイル」を閉じる" }).click();
+  await check("未保存の変更があります", ["保存する", "保存しない", "キャンセル"]);
+});
+
 /** 閉じる途中の表示を1コマずつ控える。閉じ終わったら、開いていたときの表示と一緒に返す */
 async function recordClosing(page: Page, close: () => Promise<void>) {
   const opened = await page.evaluateHandle(() => {

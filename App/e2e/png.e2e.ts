@@ -79,10 +79,26 @@ test("背景をプレビューに合わせ、最初の選択を設定で決め�
   // ダイアログでの選択は、その1回だけ
   expect(brightness(await exportPng(app, page))).toBe(255);
 
-  await setBackground("書き出す画像の背景", "プレビューに合わせる");
+  await setBackground("背景", "プレビューに合わせる");
   expect(brightness(await exportPng(app, page))).toBeLessThan(100);
   await setBackground("ワイヤーフレームの背景", "ライト");
   expect(brightness(await exportPng(app, page))).toBe(255);
+});
+
+test("解像度の最初の選択を設定で決め、ダイアログでは1回だけ変える", async ({ app, page }) => {
+  await app.paste(SCREEN);
+  await app.button("設定").click();
+  const group = app.dialog("設定").getByRole("group", { name: "解像度", exact: true });
+  await expect(group.getByRole("radio", { name: "2倍" })).toBeChecked();
+  await group.getByRole("radio", { name: "等倍" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  expect((await exportPng(app, page)).width).toBe(400);
+  expect((await exportPng(app, page, ["2倍"])).width).toBe(800);
+  expect((await exportPng(app, page)).width).toBe(400);
+  await page.reload();
+  expect((await exportPng(app, page)).width).toBe(400);
 });
 
 test("表示中の dialog を重ねて描く", async ({ app, page }) => {

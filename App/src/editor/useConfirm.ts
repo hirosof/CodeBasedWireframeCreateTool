@@ -17,7 +17,7 @@ interface ConfirmRequest {
 
 export const confirmRequest = shallowRef<ConfirmRequest | null>(null);
 
-/** 選択肢を示して答えを待つ。閉じられたら null */
+/** 選択肢を示して答えを待つ。主なボタンを最初、キャンセルを最後に渡す。閉じられたら null */
 export function ask<T extends string>(
   title: string,
   message: string,

@@ -31,8 +31,8 @@ const emit = defineEmits<{ action: [] }>();
     </template>
     <template #footer>
       <CopyButton :text="code" label="すべてコピー" size="md" />
-      <UButton label="閉じる" color="neutral" variant="outline" @click="open = false" />
       <UButton v-if="action" :label="action" @click="emit('action')" />
+      <UButton label="閉じる" color="neutral" variant="outline" @click="open = false" />
     </template>
   </UModal>
 </template>

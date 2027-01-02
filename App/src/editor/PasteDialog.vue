@@ -59,15 +59,15 @@ function submit() {
     </template>
     <template #footer>
       <UButton
+        :label="replaces ? '次へ' : '入れる'"
+        :disabled="accepted === null"
+        @click="submit"
+      />
+      <UButton
         label="キャンセル"
         color="neutral"
         variant="outline"
         @click="pasteRequest?.resolve(null)"
-      />
-      <UButton
-        :label="replaces ? '次へ' : '入れる'"
-        :disabled="accepted === null"
-        @click="submit"
       />
     </template>
   </UModal>
