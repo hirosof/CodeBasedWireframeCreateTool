@@ -153,6 +153,40 @@ test("表示中の dialog を重ねて描く", async ({ app, page }) => {
   expect(image.corner.slice(0, 3)).not.toEqual([255, 255, 255]);
 });
 
+test("画面の状態を選ぶ。最初はすべて選び、1枚だけなら PNG にする", async ({ app, page }) => {
+  await app.paste(`<screen version="1" name="詳細" width="100" height="100">
+    <dialog name="編集"><dialog name="破棄" /></dialog><dialog name="編集" />
+</screen>`);
+  await app.button("書き出し").click();
+  const dialog = app.dialog("PNG に書き出す");
+  await dialog.getByRole("radio", { name: "この画面の状態を選ぶ", exact: true }).click();
+  const group = dialog.getByRole("group", { name: "書き出す状態", exact: true });
+  const check = (name: string) => group.getByRole("checkbox", { name, exact: true });
+  const list = dialog.getByRole("list", { name: "書き出す画像" }).getByRole("listitem");
+  await expect(list).toHaveText(["詳細.png", "詳細_編集.png", "詳細_編集_破棄.png", "詳細_編集 (2).png"]);
+
+  await check("編集").first().click();
+  await check("ダイアログなし").click();
+  await expect(check("すべて")).toHaveAttribute("aria-checked", "mixed");
+  // 番号は、選び方で変わらない
+  await expect(list).toHaveText(["詳細_編集_破棄.png", "詳細_編集 (2).png"]);
+  const copy = dialog.getByRole("button", { name: "画像をコピー" });
+  await expect(copy).toBeDisabled();
+  await check("編集").last().click();
+  await expect(copy).toBeEnabled();
+  const downloading = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "書き出す" }).click();
+  expect((await downloading).suggestedFilename()).toBe("詳細_編集_破棄.png");
+
+  // 選択は覚えない
+  await app.button("書き出し").click();
+  await dialog.getByRole("radio", { name: "この画面の状態を選ぶ", exact: true }).click();
+  await expect(list).toHaveCount(4);
+  await check("すべて").click();
+  await expect(list).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "書き出す" })).toBeDisabled();
+});
+
 test("フォルダーごと選び、ZIP の中も同じように分ける", async ({ app, page }) => {
   await app.paste(`<project version="1" name="分類">
     <screen name="設定" width="100" height="100" />

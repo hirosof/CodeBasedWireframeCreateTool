@@ -33,6 +33,12 @@ interface PngChoice {
   source: ImageSource;
 }
 
+/** 選べる状態の1つ。dialog なしか、dialog を表示した状態 */
+interface PngState {
+  name: string;
+  image: ImagePlan;
+}
+
 /** 書き出す範囲の1つ */
 export type PngScope =
   | (PngImages & {
@@ -43,7 +49,8 @@ export type PngScope =
       skipped: string[];
     })
   /** 一覧から選ぶ範囲。zipName は、複数枚になったときに使う */
-  | { label: string; choices: PngChoice[]; zipName: string };
+  | { label: string; choices: PngChoice[]; zipName: string }
+  | { label: string; states: PngState[]; zipName: string };
 
 const props = defineProps<{
   /** 最初のものを初期値にする */
@@ -85,6 +92,10 @@ const style = computed(
   }),
 );
 const chosen = ref<ReadonlySet<number>>(new Set());
+/** 選んだ状態の番号 */
+const chosenStates = ref<ReadonlySet<number>>(new Set());
+const states = computed(() => props.scopes.flatMap((item) => ("states" in item ? item.states : [])));
+const statesState = computed(() => checkState(chosenStates.value.size, states.value.length));
 /** 一覧と同じ順に並べる */
 const choices = computed(() => {
   const items = props.scopes.flatMap((item) => ("choices" in item ? item.choices : []));
@@ -98,18 +109,24 @@ const chosenImages = computed(() =>
   planImages(choices.value.filter(({ id }) => chosen.value.has(id)).map(({ source }) => source)),
 );
 
+/** 一覧で選んだ画像。一覧のない範囲なら null */
+function listChosen(item: PngScope): ImagePlan[] | null {
+  if ("choices" in item) return chosenImages.value;
+  // 番号の付いたファイル名が、選び方で変わらないよう、名前を決めた後の画像から選ぶ
+  return "states" in item ? item.states.filter((_, i) => chosenStates.value.has(i)).map(({ image }) => image) : null;
+}
 const scopeItems = computed(() =>
   props.scopes.map((item, i) => ({
     label: item.label,
-    description: "choices" in item ? `${chosenImages.value.length}枚` : item.note,
+    description: "note" in item ? item.note : `${listChosen(item)?.length}枚`,
     value: String(i),
   })),
 );
 const scope = computed(() => props.scopes[Number(scopeIndex.value)] ?? props.scopes[0]);
 const target = computed(() => {
   const { value: item } = scope;
-  if (!("choices" in item)) return item;
-  const images = chosenImages.value;
+  if ("images" in item) return item;
+  const images = listChosen(item) ?? [];
   return { images, zipName: images.length > 1 ? item.zipName : null, skipped: [] };
 });
 
@@ -130,13 +147,19 @@ const groups = computed(() =>
     .filter(({ blocks }) => blocks.length > 0),
 );
 
-function choose(ids: readonly number[], value: boolean | "indeterminate") {
-  const next = new Set(chosen.value);
+function change(before: ReadonlySet<number>, ids: Iterable<number>, value: boolean | "indeterminate") {
+  const next = new Set(before);
   for (const id of ids) {
     if (value === true) next.add(id);
     else next.delete(id);
   }
-  chosen.value = next;
+  return next;
+}
+function choose(ids: readonly number[], value: boolean | "indeterminate") {
+  chosen.value = change(chosen.value, ids, value);
+}
+function chooseStates(ids: Iterable<number>, value: boolean | "indeterminate") {
+  chosenStates.value = change(chosenStates.value, ids, value);
 }
 
 // 前回の選択に気づかず、意図しない画像を作るのを防ぐ
@@ -146,6 +169,7 @@ function reset(value: boolean) {
   chosen.value = new Set(
     choices.value.filter(({ source }) => source.kind === "screen" && source.screen).map(({ id }) => id),
   );
+  chosenStates.value = new Set(states.value.keys());
   background.value = props.initialBackground;
   text.value = props.initialText;
   fill.value = props.initialFill;
@@ -178,6 +202,27 @@ async function run(kind: "save" | "copy") {
     <template #body>
       <div class="flex flex-col gap-6">
         <URadioGroup v-model="scopeIndex" legend="範囲" :items="scopeItems" />
+        <div
+          v-if="'states' in scope"
+          class="-mt-3 flex max-h-60 flex-col gap-2 overflow-y-auto rounded border border-default px-3 py-3"
+          role="group"
+          aria-label="書き出す状態"
+        >
+          <UCheckbox
+            label="すべて"
+            :model-value="statesState"
+            @update:model-value="(value) => chooseStates(states.keys(), value)"
+          />
+          <UCheckbox
+            v-for="(state, i) in states"
+            :key="i"
+            class="ml-6"
+            :label="state.name"
+            :model-value="chosenStates.has(i)"
+            :ui="{ wrapper: 'min-w-0', label: 'break-words font-normal' }"
+            @update:model-value="(value) => chooseStates([i], value)"
+          />
+        </div>
         <div
           v-if="'choices' in scope"
           class="-mt-3 flex max-h-60 flex-col gap-4 overflow-y-auto rounded border border-default px-3 py-3"

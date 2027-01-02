@@ -3,7 +3,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useElementSize, useEventListener, useMediaQuery, useStorage, watchDebounced } from "@vueuse/core";
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
-import { imageTitle } from "../core/dialogs";
+import { imageTitle, listDialogs } from "../core/dialogs";
 import { groupByFolder } from "../core/folders";
 import { fitsContent, planImages } from "../core/images";
 import type { ImagePlan } from "../core/images";
@@ -303,11 +303,12 @@ function listPngScopes(): PngScope[] {
   const images = planImages([{ ...source(current), folder: "" }]);
   // 1枚だけなら「表示中の1枚」で足りる
   if (images.length > 1) {
+    const views = listDialogs(images[0].screen);
+    const labelOf = ({ dialogs }: ImagePlan) =>
+      views.find(({ layers }) => layers.at(-1) === dialogs.at(-1))?.label ?? "ダイアログなし";
     scopes.push({
-      label: current.kind === "screen" ? "この画面のすべての状態" : "この共通部品のすべての状態",
-      note: `${images.length}枚`,
-      images,
-      skipped: [],
+      label: current.kind === "screen" ? "この画面の状態を選ぶ" : "この共通部品の状態を選ぶ",
+      states: images.map((image) => ({ name: labelOf(image), image })),
       zipName: current.fileTitle,
     });
   }
