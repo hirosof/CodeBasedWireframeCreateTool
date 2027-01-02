@@ -8,7 +8,8 @@ import GuideButton from "../GuideButton.vue";
 import DocText from "./DocText.vue";
 import HelpList from "./HelpList.vue";
 
-const props = defineProps<{ id: UsageId }>();
+/** embedded は、見出しのあるダイアログの中に出すとき。ほかの項目へは移れない */
+const props = defineProps<{ id: UsageId; embedded?: boolean }>();
 const emit = defineEmits<{ open: [entry: HelpEntry]; saveGuide: [kind: GuideKind] }>();
 
 const doc = computed(() => USAGE_DOCS[props.id]);
@@ -18,7 +19,7 @@ const related = computed(() => (doc.value.related ?? []).map((entry): HelpHit =>
 
 <template>
   <article>
-    <h2>{{ doc.title }}</h2>
+    <h2 v-if="!embedded">{{ doc.title }}</h2>
     <section v-for="(section, i) in doc.sections" :key="i">
       <h3 v-if="section.title">{{ section.title }}</h3>
       <p v-for="text in section.texts" :key="text"><DocText :text="text" @open="openElement" /></p>
@@ -42,7 +43,7 @@ const related = computed(() => (doc.value.related ?? []).map((entry): HelpHit =>
         <li v-for="note in section.notes" :key="note"><DocText :text="note" @open="openElement" /></li>
       </ul>
     </section>
-    <section v-if="related.length > 0">
+    <section v-if="!embedded && related.length > 0">
       <h3>関連する説明</h3>
       <HelpList :hits="related" @open="(entry) => emit('open', entry)" />
     </section>

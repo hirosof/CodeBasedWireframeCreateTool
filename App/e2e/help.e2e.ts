@@ -91,6 +91,17 @@ test.describe("説明ファイル", () => {
     expect(await save("ガイドを保存")).toMatch(/^CodeBasedWireframeCreateTool_.+_ai-guide\.md$/);
     await expect(page.getByText(/_ai-guide\.md」に書き出しました/).first()).toBeVisible();
 
+    // ヘルプを開けないため、同じ説明をダイアログで読めるようにしている
+    await pane.getByRole("button", { name: "くわしい渡し方" }).click();
+    const dialog = page.getByRole("dialog", { name: "AI への頼み方" });
+    await expect(dialog.getByRole("heading", { name: "Claude で使うときの注意" })).toBeVisible();
+    await expect(dialog.getByText("関連する説明")).toHaveCount(0);
+    const downloading = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "スキルを保存" }).first().click();
+    expect((await downloading).suggestedFilename()).toMatch(/_ai-skill\.zip$/);
+    await dialog.getByText("閉じる", { exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
     await app.paste(screenWith("文字"));
     await page.getByRole("button", { name: "ヘルプ", exact: true }).click();
     await page.getByRole("group", { name: "ヘルプの種類" }).getByRole("button", { name: "使い方" }).click();
@@ -98,5 +109,17 @@ test.describe("説明ファイル", () => {
     expect(await save("スキルを保存")).toMatch(/^CodeBasedWireframeCreateTool_.+_ai-skill\.zip$/);
     // 編集中のファイルには影響しない
     await expect(app.code).toContainText("文字");
+  });
+
+  test("狭い画面の「新規作成」では、ダイアログから保存し、貼り付け欄を広く残す", async ({ app, page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    const pane = await app.openPaste();
+    await expect(pane.getByRole("button", { name: "ガイドを保存" })).toHaveCount(0);
+    expect((await pane.getByRole("textbox", { name: "コード" }).boundingBox())!.height).toBeGreaterThan(200);
+
+    await pane.getByRole("button", { name: "渡し方と保存" }).click();
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("dialog", { name: "AI への頼み方" }).getByRole("button", { name: "ガイドを保存" }).click();
+    expect((await downloading).suggestedFilename()).toMatch(/_ai-guide\.md$/);
   });
 });

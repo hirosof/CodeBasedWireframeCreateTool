@@ -7,6 +7,7 @@ import { newFileCode } from "../core/newFile";
 import type { GuideKind } from "../core/guideName";
 import type { StartingFile } from "../document/useDocument";
 import GuideButton from "./GuideButton.vue";
+import GuideDialog from "./GuideDialog.vue";
 import NewForm from "./NewForm.vue";
 import PasteField from "./PasteField.vue";
 import SampleList from "./SampleList.vue";
@@ -22,6 +23,13 @@ const TABS: { label: string; value: StartTab; slot: StartTab }[] = [
   { label: "コードを貼り付け", value: "paste", slot: "paste" },
 ];
 const tab = ref<StartTab>("form");
+
+/** スキルが何かは説明せず、使う AI で選べるようにする */
+const GUIDES: { kind: GuideKind; title: string; usage: string }[] = [
+  { kind: "skill", title: "スキルを使える AI", usage: "一度追加すれば、次からは渡さずに頼めます" },
+  { kind: "guide", title: "そのほかの AI、分からないとき", usage: "頼むたびに、チャットに添付します" },
+];
+const guideOpen = ref(false);
 
 const form = useTemplateRef<InstanceType<typeof NewForm>>("form");
 const paste = useTemplateRef<InstanceType<typeof PasteField>>("paste");
@@ -115,15 +123,34 @@ defineExpose({
       <template #paste>
         <div class="flex h-full flex-col gap-2 px-4 py-4 md:px-1">
           <p class="text-sm text-muted">AI が書いたコードなどを、新しいファイルとして開きます</p>
-          <div class="flex flex-wrap items-center gap-2 text-sm">
-            <span class="mr-auto">AI に書いてもらうときは、先に説明ファイルを渡します</span>
-            <GuideButton kind="skill" @save="emit('saveGuide', $event)" />
-            <GuideButton kind="guide" @save="emit('saveGuide', $event)" />
+          <div class="flex flex-col gap-2 rounded-md border border-default px-3 py-2.5 text-sm">
+            <div class="flex items-center justify-between gap-3">
+              <p>AI に書いてもらうときは、先に{{ narrow ? "" : "、書き方の" }}説明ファイルを渡します</p>
+              <UButton
+                class="shrink-0"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :label="narrow ? '渡し方と保存' : 'くわしい渡し方'"
+                @click="guideOpen = true"
+              />
+            </div>
+            <!-- 狭い画面では、貼り付け欄が低くなりすぎないよう、ダイアログの中だけに置く -->
+            <template v-if="!narrow">
+              <div v-for="{ kind, title, usage } in GUIDES" :key="kind" class="flex items-center justify-between gap-3">
+                <div>
+                  <p class="font-medium">{{ title }}</p>
+                  <p class="text-muted">{{ usage }}</p>
+                </div>
+                <GuideButton class="shrink-0" :kind="kind" @save="emit('saveGuide', $event)" />
+              </div>
+            </template>
           </div>
           <PasteField ref="paste" class="min-h-0 flex-1" :project="null" />
         </div>
       </template>
     </UTabs>
+    <GuideDialog v-model:open="guideOpen" @save-guide="emit('saveGuide', $event)" />
     <footer v-if="hasFooter" class="footer">
       <UButton
         v-if="tab === 'form'"
