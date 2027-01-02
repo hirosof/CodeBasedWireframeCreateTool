@@ -22,6 +22,7 @@ const toPicked = (path: string): PickedFile => ({
 
 export const tauriPlatform: FilePlatform = {
   canOverwrite: true,
+  receivesNewKey: true,
   async open(extensions, multiple) {
     const chosen = await open({ filters: filters(openType(extensions)), multiple, directory: false });
     return [chosen ?? []].flat().map(toPicked);

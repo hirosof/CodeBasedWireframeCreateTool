@@ -87,6 +87,26 @@ test("渡されたファイルをタブで開き、同じものなら切り替�
   await expect(app.files.locator(names)).toHaveCount(2);
 });
 
+test("Ctrl+N で「新規作成」を開き、設定を開いている間は受け付けない", async ({ app, page }) => {
+  await pass(page, { "一.wfdata": screenWith("一つ目") });
+  await expect(app.newFile).toHaveCount(0);
+  await expect(app.button("新規")).toHaveAttribute("title", "Ctrl+N");
+  await app.button("設定").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Control+n");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(app.newFile).toHaveCount(0);
+
+  await app.code.click();
+  await page.keyboard.press("Control+n");
+  await expect(app.newFile).toBeVisible();
+  await expect(app.newFile.getByRole("textbox", { name: "名前" })).toBeFocused();
+  // もう一度押しても、増やさない
+  await page.keyboard.press("Control+n");
+  await expect(app.files.locator("button[title]:not([aria-label])")).toHaveCount(2);
+});
+
 test("開けないものは、理由を知らせる", async ({ app, page }) => {
   await pass(page, { "メモ.txt": "文字", "ない.wfdata": null, "三.wfdata": screenWith("三つ目") });
   await expect(app.preview.getByText("三つ目")).toBeVisible();

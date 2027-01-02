@@ -5,8 +5,8 @@ import USlideover from "@nuxt/ui/components/Slideover.vue";
 import { computed, ref } from "vue";
 import type { FileTab } from "../document/useDocument";
 
-/** 狭い画面で、タブの行の代わりに出す。押すと、下から一覧が出る */
-const props = defineProps<{ tabs: readonly FileTab[] }>();
+/** 狭い画面で、タブの行の代わりに出す。押すと、下から一覧が出る。compact なら、行にせずツールバーの中に置く */
+const props = defineProps<{ tabs: readonly FileTab[]; compact?: boolean }>();
 const emit = defineEmits<{ select: [id: number]; close: [id: number] }>();
 
 const open = ref(false);
@@ -25,8 +25,24 @@ function close({ id, dirty }: FileTab) {
 </script>
 
 <template>
-  <nav class="file-switcher" aria-label="開いているファイル">
-    <button type="button" class="shown-file" aria-haspopup="dialog" :aria-expanded="open" @click="open = true">
+  <component :is="compact ? 'div' : 'nav'" :class="compact ? 'min-w-0' : 'file-switcher'" :aria-label="compact ? undefined : '開いているファイル'">
+    <UButton
+      v-if="compact"
+      color="neutral"
+      variant="ghost"
+      size="sm"
+      trailing-icon="i-lucide-chevron-down"
+      class="max-w-full gap-1 px-1.5"
+      :title="shown?.path ?? shown?.name"
+      aria-haspopup="dialog"
+      :aria-expanded="open"
+      @click="open = true"
+    >
+      <span class="file-name">
+        <span v-if="shown?.dirty" role="img" aria-label="未保存の変更あり">● </span>{{ shown?.name }}
+      </span>
+    </UButton>
+    <button v-else type="button" class="shown-file" aria-haspopup="dialog" :aria-expanded="open" @click="open = true">
       <span class="file-name">
         <span v-if="shown?.dirty" role="img" aria-label="未保存の変更あり">● </span>{{ shown?.name }}
       </span>
@@ -63,7 +79,7 @@ function close({ id, dirty }: FileTab) {
         </ul>
       </template>
     </USlideover>
-  </nav>
+  </component>
 </template>
 
 <style scoped>

@@ -128,7 +128,7 @@ const doc = useDocument({
     },
   },
 });
-const { code, text, project, selected, unsplit, dirty, displayName, revision, starting, tabs } = doc;
+const { code, text, project, selected, unsplit, displayName, revision, starting, tabs } = doc;
 const entries = useEntries(doc);
 const actions = useEntryActions(doc, entries);
 /** 全体の値を選んでいる間に、プレビューの代わりに出す表 */
@@ -653,11 +653,13 @@ useEventListener(window, "keydown", (event) => {
   }
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
   const key = event.key.toLowerCase();
-  if (key !== "s" && !(key === "o" && !event.shiftKey)) return;
+  const plain = !event.shiftKey && (key === "o" || (key === "n" && props.platform.receivesNewKey));
+  if (key !== "s" && !plain) return;
   event.preventDefault();
   if (covered.value) return;
   if (key === "o") void doc.open();
-  else void (event.shiftKey ? doc.saveAs() : doc.save());
+  else if (key === "s") void (event.shiftKey ? doc.saveAs() : doc.save());
+  else if (!settingsOpen.value) void startNew();
 });
 
 watch(
@@ -670,9 +672,8 @@ watch(
 <template>
   <div class="flex h-full flex-col">
     <AppToolbar
-      :file-name="narrow && tabs.length === 1 ? displayName : null"
-      :dirty="dirty"
       :can-overwrite="platform.canOverwrite"
+      :receives-new-key="platform.receivesNewKey"
       :editing="project && entries.current.value ? label(entries.current.value.name) : null"
       :list-open="listOpen && !unsplit"
       :has-list="!unsplit && !starting"
@@ -687,7 +688,12 @@ watch(
       :has-screen="hasScreen"
       @png="openPng"
       @settings="settingsOpen = true"
-    />
+    >
+      <template v-if="narrow && tabs.length === 1">
+        <span v-if="starting" class="truncate px-2">{{ displayName }}</span>
+        <FileSwitcher v-else compact :tabs="tabs" @select="doc.activate" @close="doc.close" />
+      </template>
+    </AppToolbar>
     <FileTabs v-if="!narrow" :tabs="tabs" @select="doc.activate" @close="doc.close" />
     <FileSwitcher v-else-if="tabs.length > 1" :tabs="tabs" @select="doc.activate" @close="doc.close" />
     <p v-if="narrow && !autosaves" class="autosave-notice text-warning">

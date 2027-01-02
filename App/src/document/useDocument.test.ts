@@ -18,6 +18,7 @@ let suggested: string[];
 function setup(canOverwrite = true) {
   const platform: FilePlatform = {
     canOverwrite,
+    receivesNewKey: false,
     isSame: async (a, b) => a === b,
     pathOf: (ref) => `場所/${ref}`,
     open: async (_, multiple) => {

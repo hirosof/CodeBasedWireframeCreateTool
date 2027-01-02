@@ -157,7 +157,7 @@
             <use component="開く案内（狭い画面）" />
             <use component="始め方のタブ" selected="コードを貼り付け" />
             <column height="fill" padding="14 16" gap="8">
-                <text variant="note">AI が書いたコードなどを、新しいファイルとして開きます</text>
+                <text variant="note">AI などが書いた本ツール用のコードを、新しいファイルとして開きます</text>
                 <box padding="8 12">
                     <row gap="12" align="center"><text width="fill">AI に書いてもらうときは、先に説明ファイルを渡します</text><button height="40">渡し方と保存</button></row>
                 </box>

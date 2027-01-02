@@ -122,7 +122,7 @@ defineExpose({
       </template>
       <template #paste>
         <div class="flex h-full flex-col gap-2 px-4 py-4 md:px-1">
-          <p class="text-sm text-muted">AI が書いたコードなどを、新しいファイルとして開きます</p>
+          <p class="text-sm text-muted">AI などが書いた本ツール用のコードを、新しいファイルとして開きます</p>
           <div class="flex flex-col gap-2 rounded-md border border-default px-3 py-2.5 text-sm">
             <div class="flex items-center justify-between gap-3">
               <p>AI に書いてもらうときは、先に{{ narrow ? "" : "、書き方の" }}説明ファイルを渡します</p>

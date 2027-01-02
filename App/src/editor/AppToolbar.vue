@@ -2,18 +2,17 @@
 import UButton from "@nuxt/ui/components/Button.vue";
 
 const props = defineProps<{
-  /** ファイル名を、ほかの行に出しているときは null */
-  fileName: string | null;
   /** プロジェクトで編集中の画面か共通部品の名前 */
   editing: string | null;
   listOpen: boolean;
   /** 一覧に出すものがあるか */
   hasList: boolean;
-  dirty: boolean;
   /** 保存できるファイルを表示しているか */
   canSave: boolean;
   /** 上書きできない環境では、保存がダウンロードになる */
   canOverwrite: boolean;
+  /** 「新規」を Ctrl+N で押せるか */
+  receivesNewKey: boolean;
   autosaves: boolean;
   /** 画像にできる画面があるか */
   hasScreen: boolean;
@@ -30,7 +29,8 @@ const named = (label: string, title?: string) =>
 </script>
 
 <template>
-  <header class="toolbar flex items-center gap-1 border-b border-default px-2 py-1">
+  <!-- 幅320で指で操作すると、ボタン8個でちょうどいっぱいになるため、隙間をなくす -->
+  <header class="toolbar flex items-center gap-1 border-b border-default px-2 py-1 max-[339px]:gap-0 max-[339px]:px-0">
     <UButton
       v-bind="button"
       icon="i-lucide-menu"
@@ -40,7 +40,7 @@ const named = (label: string, title?: string) =>
       :disabled="!hasList"
       @click="emit('toggleList')"
     />
-    <UButton v-bind="{ ...button, ...named('新規') }" icon="i-lucide-file-plus" @click="emit('new')" />
+    <UButton v-bind="{ ...button, ...named('新規', receivesNewKey ? 'Ctrl+N' : undefined) }" icon="i-lucide-file-plus" @click="emit('new')" />
     <UButton
       v-bind="{ ...button, ...named('開く', 'Ctrl+O') }"
       icon="i-lucide-folder-open"
@@ -65,12 +65,11 @@ const named = (label: string, title?: string) =>
       :disabled="!hasScreen"
       @click="emit('png')"
     />
-    <div class="ml-auto flex min-w-0 items-center gap-3 px-2 text-sm">
+    <div :class="['ml-auto flex min-w-0 items-center gap-3 text-sm', { 'px-2': !narrow }]">
       <!-- 狭いときは入りきらないため、EditorShell がバーの下に出す -->
       <span v-if="!autosaves && !narrow" class="text-warning">別のタブで開いているため、自動保存していません</span>
-      <span v-if="fileName !== null" class="truncate">
-        <span v-if="dirty" role="img" aria-label="未保存の変更あり" title="未保存の変更あり">● </span>{{ fileName }}
-      </span>
+      <!-- ファイルの名前。ほかの行に出しているときは空 -->
+      <slot />
       <span v-if="editing !== null && !narrow" class="truncate">編集中: {{ editing }}</span>
     </div>
     <UButton v-bind="button" icon="i-lucide-settings" aria-label="設定" title="設定" @click="emit('settings')" />

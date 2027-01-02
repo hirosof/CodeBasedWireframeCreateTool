@@ -57,6 +57,8 @@ export const toBytes = async (content: FileContent) =>
 export interface FilePlatform {
   /** 開いたファイルに上書きできるか。できなければ保存はダウンロードになる */
   canOverwrite: boolean;
+  /** Ctrl+N を受け取れるか。ブラウザでは、新しいウィンドウを開くのに使われる */
+  receivesNewKey: boolean;
   /** ファイルを選ぶ。取り消されたら空になる */
   open(extensions: readonly string[], multiple: boolean): Promise<PickedFile[]>;
   /** 同じファイルを指しているか */

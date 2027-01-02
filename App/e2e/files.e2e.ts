@@ -139,4 +139,31 @@ test.describe("狭い画面", () => {
     await expect(app.files).toHaveCount(0);
     await expect(app.code).toContainText("一つ目");
   });
+
+  test("1つだけのときは、上部のファイル名から閉じる", async ({ app, page }) => {
+    const bar = page.getByRole("banner");
+    const name = bar.getByRole("button", { name: "新規ファイル" });
+    // 「新規作成」だけのときは、閉じるものがない
+    await expect(bar).toContainText("新規作成");
+    await expect(bar.getByRole("button", { name: "新規作成" })).toHaveCount(0);
+
+    await app.paste(screenWith("一つ目"));
+    await name.tap();
+    const sheet = app.dialog("開いているファイル");
+    await expect(sheet.getByRole("listitem")).toHaveCount(1);
+    await sheet.getByRole("button", { name: "「新規ファイル」を閉じる" }).tap();
+    const confirm = app.dialog("未保存の変更があります");
+    await confirm.getByRole("button", { name: "キャンセル" }).tap();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(app.code).toContainText("一つ目");
+
+    await name.tap();
+    await sheet.getByRole("button", { name: "「新規ファイル」を閉じる" }).tap();
+    await confirm.getByRole("button", { name: "保存しない" }).tap();
+    await expect(app.newFile).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // 一覧を閉じた後も、ほかの操作ができる
+    await app.newFile.getByRole("button", { name: "作成" }).tap();
+    await expect(name).toBeVisible();
+  });
 });

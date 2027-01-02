@@ -39,20 +39,26 @@ test("一覧は重ねて出し、選ぶと閉じる", async ({ app, page }) => {
   await expect(app.preview.getByText("詳細の文字")).toBeVisible();
 });
 
-test("ツールバーのボタンが、はみ出さず、文字も潰れない", async ({ app, page }) => {
-  await app.paste(PROJECT);
-  const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(width).toBeLessThanOrEqual(390);
-  for (const button of await page.getByRole("banner").getByRole("button").all()) {
-    const box = (await button.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(390);
-    // 入りきらない文字は、はみ出す代わりに潰れて消える
-    const crushed = await button.evaluate((element) =>
-      [...element.querySelectorAll("span")].filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent),
-    );
-    expect(crushed).toEqual([]);
-  }
-});
+for (const width of [320, 390]) {
+  test(`ツールバーのボタンが、幅${width}でもはみ出さず、重ならず、文字も潰れない`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await app.paste(PROJECT);
+    let end = 0;
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    for (const button of await page.getByRole("banner").getByRole("button").all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(end - 0.5);
+      end = box.x + box.width;
+      expect(end).toBeLessThanOrEqual(width + 0.5);
+      // 入りきらない文字は、はみ出す代わりに潰れて消える
+      const crushed = await button.evaluate((element) =>
+        // ファイル名は長さが決まらないため、末尾を省く
+        [...element.querySelectorAll("span:not(.file-name)")].filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent),
+      );
+      expect(crushed).toEqual([]);
+    }
+  });
+}
 
 for (const width of [320, 390]) {
   test(`新規作成のタブと下のボタンが、幅${width}でも1行に収まる`, async ({ app, page }) => {

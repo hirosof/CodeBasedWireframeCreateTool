@@ -36,11 +36,12 @@ function submit() {
 </script>
 
 <template>
+  <!-- 右の余白は、説明が閉じるボタンに重ならないようにするため -->
   <UModal
     :open="pasteRequest !== null"
     title="コードを貼り付け"
-    description="AI が書いたコードなどを、今のプロジェクトに入れます"
-    :ui="{ content: 'max-w-2xl', footer: 'justify-end' }"
+    description="AI などが書いた本ツール用のコードを、今のプロジェクトに入れます"
+    :ui="{ content: 'max-w-2xl', wrapper: 'pe-10', footer: 'justify-end' }"
     @update:open="(open: boolean) => !open && pasteRequest?.resolve(null)"
   >
     <template #body>

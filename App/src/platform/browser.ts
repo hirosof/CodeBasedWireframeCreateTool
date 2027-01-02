@@ -47,6 +47,7 @@ async function writeHandle(handle: FileSystemFileHandle, bytes: Uint8Array<Array
 /** Chrome・Edge 系：開いたファイルに上書きできる */
 export const overwritePlatform: FilePlatform = {
   canOverwrite: true,
+  receivesNewKey: false,
   async open(extensions, multiple) {
     const handles = await orNull(window.showOpenFilePicker!({ ...picker(openType(extensions)), multiple }));
     return (handles ?? []).map((handle) => ({
@@ -83,6 +84,7 @@ export const overwritePlatform: FilePlatform = {
 /** Firefox・Safari：保存のたびにダウンロードする */
 export const downloadPlatform: FilePlatform = {
   canOverwrite: false,
+  receivesNewKey: false,
   open: (_, multiple) =>
     new Promise((resolve) => {
       const input = document.createElement("input");
